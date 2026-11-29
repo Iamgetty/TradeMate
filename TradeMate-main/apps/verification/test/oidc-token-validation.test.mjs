@@ -37,6 +37,22 @@ test('validates an allowlisted RS256 issuer, audience and subject', async () => 
   assert.equal(identity.audience, audience);
 });
 
+test('returns tenant, product and scope claims only after signature validation', async () => {
+  const identity = await validator().validate(token({
+    tenant_id: 'tenant-acme',
+    products: ['kyc', 'kyb'],
+    scopes: ['verification:create'],
+  }));
+  assert.equal(identity.tenantId, 'tenant-acme');
+  assert.deepEqual(identity.productIds, ['kyc', 'kyb']);
+  assert.deepEqual(identity.scopes, ['verification:create']);
+  await assert.rejects(() => validator().validate(token({
+    tenant_id: 'tenant-acme',
+    products: ['kyc', 'kyc'],
+    scopes: ['verification:create'],
+  })), OidcTokenValidationError);
+});
+
 test('rejects wrong issuer, audience, expired and not-yet-valid tokens', async () => {
   const instance = validator();
   await assert.rejects(() => instance.validate(token({ iss: 'https://attacker.example/' })), OidcTokenValidationError);
