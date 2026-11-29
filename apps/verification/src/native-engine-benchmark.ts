@@ -39,7 +39,8 @@ export interface SyntheticBenchmarkMetrics {
  * not a model qualification, and not a production decision policy. Callers must
  * source fixtures from a reviewed synthetic corpus. Only aggregate counts leave
  * this function; no fixture bytes, per-fixture decisions, scores, or identifiers
- * are returned. Mutable fixture buffers are best-effort cleared on every path.
+ * are returned. Mutable Uint8Array fixture buffers are best-effort cleared on
+ * every path after a fixture array is accepted.
  */
 export async function runSyntheticStageBenchmark(
   adapter: SyntheticBenchmarkAdapter,
@@ -58,17 +59,22 @@ export async function runSyntheticStageBenchmark(
     liveness: new Set(['LIVENESS_FAILED']),
   };
 
-  if (!adapter || !Object.hasOwn(positiveSignal, adapter.key) ||
-      !Array.isArray(fixtures) || fixtures.length === 0 || fixtures.length > 10_000) {
-    throw new TypeError('A supported stage and a bounded synthetic fixture set are required.');
+  if (!Array.isArray(fixtures)) {
+    throw new TypeError('A bounded synthetic fixture array is required.');
   }
-  for (const fixture of fixtures) {
+
+  try {
+    if (!adapter || !Object.hasOwn(positiveSignal, adapter.key) ||
+        fixtures.length === 0 || fixtures.length > 10_000) {
+      throw new TypeError('A supported stage and a bounded synthetic fixture set are required.');
+    }
+    for (const fixture of fixtures) {
     if (!fixture || fixture.synthetic !== true || !(fixture.bytes instanceof Uint8Array) ||
         fixture.bytes.byteLength === 0 || fixture.bytes.byteLength > 5 * 1024 * 1024 ||
         (fixture.label !== 'positive' && fixture.label !== 'negative')) {
-      throw new TypeError('The benchmark accepts only bounded, explicitly synthetic fixtures.');
+        throw new TypeError('The benchmark accepts only bounded, explicitly synthetic fixtures.');
+      }
     }
-  }
 
   let positiveCount = 0, negativeCount = 0;
   let trueAccepts = 0, falseRejects = 0, falseAccepts = 0, trueRejects = 0;
@@ -112,12 +118,11 @@ export async function runSyntheticStageBenchmark(
     }
   } finally {
     for (const fixture of fixtures) {
-      try { fixture.bytes.fill(0); } catch { /* best-effort clearing */ }
+      try { if (fixture?.bytes instanceof Uint8Array) fixture.bytes.fill(0); } catch { /* best-effort clearing */ }
     }
   }
 
   const total = positiveCount + negativeCount;
-  const decided = trueAccepts + falseRejects + falseAccepts + trueRejects;
   return {
     stage: adapter.key,
     fixtureCount: total,
