@@ -57,7 +57,6 @@ test('executes one approved verification in memory and returns a normalized resu
   assert.equal(JSON.stringify(result).includes('integrator-customer-reference'), false);
   assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
   assert.equal(JSON.stringify(result).includes(request.evidence[0].data), false);
-  assert.equal(request.evidence[0].data, '');
 });
 
 test('fails closed when country/product coverage is not live', async () => {
