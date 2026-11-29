@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createWorker } from 'tesseract.js';
 import {
   createLocalTesseractMrzExtractor,
   verifyLocalTesseractRuntimeAssets,
@@ -21,7 +22,31 @@ test('real local Tesseract engine exactly recognizes the non-personal synthetic 
   const image = createSyntheticMrzPng();
   assert.ok(image.length > 0 && image.length <= 5 * 1024 * 1024);
   const runtimeAssets = { manifestPath, manifestSha256 };
-  await verifyLocalTesseractRuntimeAssets(runtimeAssets);
+  const paths = await verifyLocalTesseractRuntimeAssets(runtimeAssets);
+
+  // Keep this direct engine assertion so a future adapter regression reports the
+  // actual synthetic OCR output instead of collapsing every failure to null.
+  const worker = await createWorker('eng', 1, {
+    ...paths,
+    cacheMethod: 'none',
+    logger: () => undefined,
+    errorHandler: () => undefined,
+  });
+  let directText = '';
+  try {
+    await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<' });
+    const result = await worker.recognize(image, {
+      rectangle: { left: 0, top: 192, width: 1200, height: 128 },
+    }, { text: true });
+    directText = result.data.text ?? '';
+  } finally {
+    await worker.terminate();
+  }
+  const normalizedDirectText = directText.replace(/\r/g, '').split('\n')
+    .map(line => line.replace(/\s/g, '').toUpperCase()).filter(Boolean).join('\n');
+  assert.equal(normalizedDirectText, expectedLines.join('\n'),
+    `direct Tesseract output was ${JSON.stringify(directText)}`);
+
   const extractor = createLocalTesseractMrzExtractor(undefined, { runtimeAssets });
   const recognized = await extractor({
     kind: 'government_id',
