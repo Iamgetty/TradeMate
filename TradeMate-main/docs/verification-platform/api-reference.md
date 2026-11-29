@@ -64,7 +64,7 @@ The subject reference is an opaque integrator reference and is not echoed in the
 | `kyb` | `business_registry`, `business_ownership` | `business_registration` |
 | `biometric` | `face_match`, `liveness` | Same evidence requirements as above |
 
-Evidence media types are `image/jpeg`, `image/png` and `application/pdf`; selfies cannot be PDFs. The validator allows up to four evidence items, 5 MiB decoded per item, 10 MiB decoded total and a 14 MiB HTTP body. Evidence is accepted as base64 and held only for the request lifecycle.
+Evidence media types are `image/jpeg`, `image/png` and `application/pdf`; selfies cannot be PDFs. The validator allows up to four evidence items, 5 MiB decoded per item, 10 MiB decoded total and a 14 MiB HTTP body. It checks the initial file-signature bytes against the declared media type before provider invocation. This is signature sniffing, not full file parsing or malware/polyglot detection; each approved provider adapter must still perform strict format/content validation and safe decoding. Evidence is accepted as base64 and held only for the request lifecycle.
 
 The remaining catalogue products do not yet have request contracts or provider integrations. Catalogue presence is not availability.
 
@@ -95,7 +95,7 @@ The remaining catalogue products do not yet have request contracts or provider i
 }
 ```
 
-Only normalized outcomes and minimum operational metadata are returned. Submitted evidence, subject reference, raw provider payload and provider exception details are excluded. The verification ID is ephemeral; no result history or retrieval endpoint is provided.
+Only normalized outcomes and minimum operational metadata are returned. Submitted evidence, subject reference, raw provider payload and provider exception details are excluded. Provider reason codes are mapped to a fixed platform vocabulary; unknown or identifier-bearing values are rejected. The verification ID is ephemeral; no result history or retrieval endpoint is provided.
 
 ## Error responses
 
@@ -115,6 +115,6 @@ Every response uses `Cache-Control: no-store`. Errors do not include evidence, p
 
 The HTTP route is deliberately disabled unless the server is created with an explicit OIDC validator, approved country coverage registry and approved provider adapters. The default executable service currently starts without this runtime and therefore returns 503 for verification POST requests.
 
-Before enabling a live route, provider adapters must validate actual file signatures/content (not just MIME labels), enforce provider-specific evidence constraints, meet legal/contractual/data-transfer approvals, avoid all persistence and logging, and return only normalized output. Issuer onboarding, key custody/rotation procedures, rate limiting, deployment configuration and jurisdiction approvals remain release gates.
+Before enabling a live route, provider adapters must perform full file-format/content validation and safe decoding beyond the generic prefix signature check, enforce provider-specific evidence constraints, meet legal/contractual/data-transfer approvals, avoid all persistence and logging, and return only normalized output. Issuer onboarding, key custody/rotation procedures, rate limiting, deployment configuration and jurisdiction approvals remain release gates.
 
 No identity evidence is written to disk, a database, logs, traces, analytics, caches, durable queues or backups. Mutable buffers are cleared where practical; managed runtimes do not guarantee physical memory erasure.
