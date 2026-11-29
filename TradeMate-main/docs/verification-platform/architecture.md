@@ -20,7 +20,7 @@ Required attribution:
 
 The badge is attribution only. It is not a verification result, certification, guarantee or assurance claim. The integrating business controls its placement and must display it only alongside the corresponding successful verification outcome. Its design must not overstate the API's actual result or assurance level.
 
-The final Metadusk Identity mark artwork and production-ready watermark asset are design deliverables still to be completed. No dashboard or broader visual platform is required.
+The final Metadusk Identity brand-mark artwork and production-ready watermark asset are design deliverables still to be completed. No dashboard or broader visual platform is required.
 
 ## Stateless verification and absolute no-storage rule
 
