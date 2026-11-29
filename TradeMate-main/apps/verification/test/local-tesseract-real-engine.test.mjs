@@ -39,7 +39,7 @@ test('real local Tesseract engine recognizes a synthetic MRZ fixture offline', {
     }],
   });
   assert.ok(recognized, 'real OCR must produce two valid 44-character MRZ lines');
-  const lines = recognized.split('\\n');
+  const lines = recognized.split('\n');
   assert.equal(lines.length, 2);
   assert.ok(lines.every(line => line.length === 44 && /^[A-Z0-9<]+$/.test(line)));
 });
