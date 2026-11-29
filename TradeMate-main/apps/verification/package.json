@@ -1,5 +1,5 @@
 {
-  "name": "@metadusk/metadusk-identity-service",
+  "name": "@metadusk/identity-service",
   "version": "0.2.0",
   "private": true,
   "description": "Metadusk Identity provider-neutral verification infrastructure service",
