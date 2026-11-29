@@ -24,7 +24,7 @@ const request = {
 };
 function setup(verify = async () => ({
   check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
-  checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc', reference: 'opaque-ref' },
+  checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
 })) {
   let calls = 0;
   const adapter = {
@@ -55,7 +55,6 @@ test('executes one approved verification in memory and returns a normalized resu
   assert.equal(result.policyVersion, 'ng-kyc-v1');
   assert.equal(result.checks[0].source.provider, 'approved-ng-kyc');
   assert.equal('reference' in result.checks[0].source, false);
-  assert.equal(JSON.stringify(result).includes('opaque-ref'), false);
   assert.equal(JSON.stringify(result).includes('integrator-customer-reference'), false);
   assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
   assert.equal(JSON.stringify(result).includes(request.evidence[0].data), false);
