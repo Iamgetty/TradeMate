@@ -91,3 +91,37 @@ test('requires a validated tenant context and captured consent', async () => {
   }), VerificationRequestValidationError);
   assert.equal(calls(), 0);
 });
+
+
+test('clears subject references and evidence from provider-retained request objects', async () => {
+  let retainedRequest;
+  const { adapter } = setup(async (providerRequest) => {
+    retainedRequest = providerRequest;
+    return {
+      check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+      checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
+    };
+  });
+  await executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+  });
+  assert.ok(retainedRequest);
+  assert.equal(retainedRequest.subject.reference, '');
+  assert.equal(retainedRequest.evidence[0].data, '');
+});
+
+test('clears provider-retained request objects when provider execution fails', async () => {
+  let retainedRequest;
+  const { adapter } = setup(async (providerRequest) => {
+    retainedRequest = providerRequest;
+    throw new Error('provider failure');
+  });
+  await assert.rejects(() => executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+  }));
+  assert.ok(retainedRequest);
+  assert.equal(retainedRequest.subject.reference, '');
+  assert.equal(retainedRequest.evidence[0].data, '');
+});
