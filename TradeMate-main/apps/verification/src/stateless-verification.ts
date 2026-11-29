@@ -27,7 +27,7 @@ export async function executeStatelessVerification(
   options: StatelessVerificationOptions,
 ): Promise<VerificationResult> {
   const { tenantId, registry, adapters } = options;
-  const request = validateCreateVerificationRequest(options.request, (options.now ?? (() => new Date()))());
+  const request = validateCreateVerificationRequest(options.request, (options.now ?? (() => new Date()))(), options.productId);
   if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
       /[\u0000-\u001f\u007f]/.test(tenantId)) {
     throw new TypeError('A validated tenant context is required.');
