@@ -18,7 +18,7 @@ export interface StatelessVerificationOptions {
  * Execute one verification entirely within the request lifecycle.
  *
  * No case, result, evidence, provider response, idempotency record or audit
- * event is persisted. The returned result is delivered to the caller; VeriFire
+ * event is persisted. The returned result is delivered to the caller; Metadusk Identity
  * retains no result history. Provider adapters are required to be stateless
  * with respect to submitted identity data and must not log or persist it.
  */
