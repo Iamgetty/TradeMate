@@ -191,8 +191,13 @@ async function route(
   const url = new URL(request.url ?? '/', 'http://localhost');
 
   const verificationMatch = /^\/v1\/products\/([a-z][a-z0-9-]{1,63})\/verifications$/.exec(url.pathname);
-  if (verificationMatch && method === 'POST') {
-    await createVerification(request, response, runtime, verificationMatch[1]!, id);
+  if (verificationMatch) {
+    if (method === 'POST') {
+      await createVerification(request, response, runtime, verificationMatch[1]!, id);
+      return;
+    }
+    response.setHeader('allow', 'POST');
+    sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only POST is supported for verification requests.', requestId: id } });
     return;
   }
 
