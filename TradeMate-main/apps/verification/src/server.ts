@@ -256,7 +256,7 @@ async function route(request: IncomingMessage, response: ServerResponse, runtime
   const id = requestId();
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://localhost');
-  const tenantKeyMatch = /^\\/v1\\/tenants\\/([A-Za-z0-9_-]{1,128})\\/api-keys(?:\\/([A-Za-z0-9_-]{1,128}))?$/.exec(url.pathname);
+  const tenantKeyMatch = new RegExp('^/v1/tenants/([A-Za-z0-9_-]{1,128})/api-keys(?:/([A-Za-z0-9_-]{1,128}))?$').exec(url.pathname);
 
   if (method === 'POST' && url.pathname === '/v1/platform/tenants') {
     await provisionTenantRoute(request, response, id, runtime); return;
@@ -268,7 +268,7 @@ async function route(request: IncomingMessage, response: ServerResponse, runtime
     await revokeTenantKeyRoute(request, response, id, tenantKeyMatch[1]!, tenantKeyMatch[2], runtime); return;
   }
   if (method === 'POST') {
-    const verificationMatch = /^\\/v1\\/products\\/([a-z][a-z0-9-]*)\\/verifications$/.exec(url.pathname);
+    const verificationMatch = new RegExp('^/v1/products/([a-z][a-z0-9-]*)/verifications$').exec(url.pathname);
     if (verificationMatch) { await createVerification(request, response, id, verificationMatch[1]!, runtime); return; }
   }
   if (method !== 'GET' && method !== 'HEAD') {
@@ -294,7 +294,7 @@ async function route(request: IncomingMessage, response: ServerResponse, runtime
     }
     return;
   }
-  const versionMatch = /^\\/v1\\/products\\/([a-z][a-z0-9-]*)\\/versions$/.exec(url.pathname);
+  const versionMatch = new RegExp('^/v1/products/([a-z][a-z0-9-]*)/versions$').exec(url.pathname);
   if (versionMatch) {
     try {
       const catalogue = await loadCatalogue();
