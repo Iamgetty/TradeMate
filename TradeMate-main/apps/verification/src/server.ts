@@ -60,7 +60,7 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
       if (!product) { sendJson(response, 404, { error: { code: 'product_not_found', message: 'The requested product does not exist.', requestId: id } }, method === 'HEAD'); return; }
       sendJson(response, 200, { apiVersion: API_VERSION, product: product.id, versions: product.versions, requestId: id }, method === 'HEAD');
     } catch {
-      sendJson(response, 503, { error: { code: 'catalogue_unavailable', message: 'Product catalogue is temporarily unavailable.', requestId: id } });
+      sendJson(response, 503, { error: { code: 'catalogue_unavailable', message: 'Product catalogue is temporarily unavailable.', requestId: id } }, method === 'HEAD');
     }
     return;
   }
