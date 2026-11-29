@@ -66,7 +66,7 @@ export async function executeStatelessVerification(
     const verificationId = randomUUID();
 
     // Native multi-stage path is opt-in through runtime injection. It currently
-    // orchestrates engines only; real OCR/vision/liveness implementations are not bundled.
+    // uses the bundled local passport MRZ OCR stage when explicitly injected; authenticity, face-match and liveness engines must still be supplied.
     if (options.productId === 'kyc' && request.kind === 'face_match' && options.nativeVerificationStages) {
       const checks = await executeNativeVerificationPipeline(request, options.nativeVerificationStages, now);
       const completedAt = now();
