@@ -30,9 +30,10 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 ## Implemented controls
 
 - RS256-only JWT validation against explicit HTTPS issuer, audience and JWKS allowlists.
-- Redirects are rejected for JWKS fetches; fetches have a timeout; RSA keys below 2048 bits, duplicate key IDs, unsupported JOSE extensions and invalid NumericDate claims are rejected.
+- Redirects are rejected for JWKS fetches; fetches have a timeout; RSA keys below 2048 bits, duplicate key IDs, oversized/control-character JWT key IDs, unsupported JOSE extensions and invalid NumericDate claims are rejected.
 - Signed `tenant_id`, `products` and `scopes` claims are validated before the authorization helper grants `verification:create`.
 - Tenant/product authorization performs no database lookup and trusts no caller-supplied tenant or entitlement values.
+- The server-side TypeScript SDK replaces token-provider exceptions with a generic error so issuer secret text is not propagated.
 - Request body limit is 14 MiB; evidence is limited to four items, 5 MiB per item and 10 MiB total.
 - Strict request fields, ISO consent timestamp, evidence-type/product matching, base64 validation and initial JPEG/PNG/PDF signature sniffing against declared media type. Each adapter must additionally implement `validateEvidence()`; the executor calls it before provider verification, and rejects the request if it fails.
 - Country/product coverage must be explicitly `live` with all approval flags and an enabled approved adapter.
@@ -48,12 +49,12 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 |---|---|---|
 | Stolen bearer token | Short-lived signed JWT contract; backend-only use | Token lifetime policy, integrator secret handling guide, issuer compromise runbook and operational monitoring |
 | Forged tenant/product claims | Signature, issuer/audience validation; claims read only from validated token | Approve issuer onboarding and claim-grant governance |
-| Signing-key compromise | JWKS allowlist, key strength checks, bounded in-process cache | Rotation/withdrawal runbook; no immediate per-token revocation |
+| Signing-key compromise | JWKS allowlist, key strength checks, bounded in-process cache; onboarding/rotation/compromise runbook documented | Exercise the runbook and approve operational issuer contacts; no immediate per-token revocation |
 | Replay or duplicate request | Short-lived token and TLS deployment expectation | No durable replay prevention or idempotency; decide whether an approved stateless nonce/signature scheme is needed |
-| Cross-tenant access | Tenant ID comes only from signed claim; no caller-supplied tenant accepted | Add adversarial cross-tenant integration tests |
+| Cross-tenant access | Tenant ID comes only from signed claim; caller-supplied tenant overrides are rejected; HTTP tests cover two authenticated tenants | Independent adversarial review of the configured production deployment |
 | Oversized or malformed evidence | HTTP and per-item limits; strict envelope validation | Add rate limiting, full file parsing/decoder hardening, malformed/polyglot-file defenses and provider-specific size rules |
 | Malicious file or parser exploit | Provider adapters are not live; request type/MIME/size bounded | Validate actual file signatures, safely decode, isolate parser/provider workloads and test malformed/polyglot files |
-| PII leakage through logs/errors | No request logging; generic errors; response excludes evidence, subject and provider references | Add automated log/trace/analytics canary tests and review all deployment middleware |
+| PII leakage through logs/errors | Generic errors; response excludes evidence, subject and provider references; console canary test covers request/provider secrets | Extend canary coverage to deployment middleware, structured logs, traces, metrics labels and provider-specific telemetry before production |
 | Persistence by provider | Provider contract requires stateless/no-log behavior | Obtain contractual no-retention commitments and verify each provider's subprocessors, region and retention settings |
 | Memory remnants | Buffers and references cleared where practical | Managed runtimes cannot guarantee physical erasure; minimize copies/lifetime and document host/snapshot risks |
 | Denial of service | Bounded body and token sizes; JWKS timeout; bounded process-local tenant rate limiter | Add edge/gateway limits, concurrency limits, backpressure and operational alerts; process-local quotas are not shared across replicas and can reset on restart |
