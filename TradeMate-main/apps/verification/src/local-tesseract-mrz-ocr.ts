@@ -1,6 +1,6 @@
 import { createWorker } from 'tesseract.js';
 import type { CreateVerificationRequest } from './contracts.js';
-import type { MrzTextExtractor } from './native-mrz-stage.js';
+import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz-stage.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_OCR_TEXT_LENGTH = 256;
@@ -68,4 +68,10 @@ export function createLocalTesseractMrzExtractor(
       }
     }
   };
+}
+
+
+/** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */
+export function createLocalTesseractTd3PassportStage() {
+  return createTd3MrzValidationStage(createLocalTesseractMrzExtractor());
 }
