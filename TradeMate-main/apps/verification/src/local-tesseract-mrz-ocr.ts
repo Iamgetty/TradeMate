@@ -35,6 +35,8 @@ interface LocalTesseractAssetManifest {
   version: 1;
   corePath: string;
   langPath: string;
+  nodeWorkerPath: string;
+  nodeWorkerSha256: string;
   files: Record<string, string>;
 }
 
@@ -96,14 +98,15 @@ export async function verifyLocalTesseractRuntimeAssets(
       langPath: join(root, 'lang'),
     };
     if (manifest.version !== 1 || manifest.corePath !== expectedPaths.corePath ||
-        manifest.langPath !== expectedPaths.langPath ||
-        !manifest.files || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) {
+        manifest.langPath !== expectedPaths.langPath || !isAbsolute(manifest.nodeWorkerPath) ||
+        !isSha256(manifest.nodeWorkerSha256) || !manifest.files || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) {
       throw new Error('Invalid Tesseract manifest structure.');
     }
-    const [coreInfo, langInfo] = await Promise.all([
-      stat(manifest.corePath), stat(manifest.langPath),
+    const [coreInfo, langInfo, nodeWorkerInfo] = await Promise.all([
+      stat(manifest.corePath), stat(manifest.langPath), stat(manifest.nodeWorkerPath),
     ]);
-    if (!coreInfo.isDirectory() || !langInfo.isDirectory()) {
+    if (!coreInfo.isDirectory() || !langInfo.isDirectory() || !nodeWorkerInfo.isFile() ||
+        (await sha256File(manifest.nodeWorkerPath)).toLowerCase() !== manifest.nodeWorkerSha256.toLowerCase()) {
       throw new Error('Invalid Tesseract runtime asset layout.');
     }
     const coreFiles = await listRegularFiles(manifest.corePath);
