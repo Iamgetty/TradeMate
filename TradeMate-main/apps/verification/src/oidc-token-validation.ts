@@ -10,7 +10,7 @@ interface JwtClaims { iss: string; sub: string; aud: string | string[]; exp: num
 interface JwkSet { keys: Array<JsonWebKey & { kid?: string; use?: string; alg?: string }> }
 export interface OidcTokenValidatorOptions {
   issuers: readonly OidcIssuerConfiguration[]; fetcher?: typeof fetch; now?: () => number;
-  jwksCacheTtlMs?: number; clockSkewSeconds?: number;
+  jwksCacheTtlMs?: number; clockSkewSeconds?: number; maxTokenLifetimeSeconds?: number;
 }
 export class OidcTokenValidationError extends Error {
   constructor() { super('The supplied identity token is invalid or not authorized.'); this.name = 'OidcTokenValidationError'; }
@@ -46,6 +46,7 @@ export class OidcTokenValidator {
   private readonly now: () => number;
   private readonly cacheTtlMs: number;
   private readonly skew: number;
+  private readonly maxTokenLifetimeSeconds: number;
   private readonly cache = new Map<string, { expiresAt: number; keys: JwkSet['keys'] }>();
 
   constructor(options: OidcTokenValidatorOptions) {
@@ -60,9 +61,11 @@ export class OidcTokenValidator {
     this.now = options.now ?? Date.now;
     this.cacheTtlMs = options.jwksCacheTtlMs ?? 300_000;
     this.skew = options.clockSkewSeconds ?? 60;
+    this.maxTokenLifetimeSeconds = options.maxTokenLifetimeSeconds ?? 3_600;
     if (!Number.isInteger(this.cacheTtlMs) || this.cacheTtlMs < 1_000 ||
-        !Number.isInteger(this.skew) || this.skew < 0 || this.skew > 300)
-      throw new Error('OIDC validator cache or clock-skew configuration is invalid.');
+        !Number.isInteger(this.skew) || this.skew < 0 || this.skew > 300 ||
+        !Number.isInteger(this.maxTokenLifetimeSeconds) || this.maxTokenLifetimeSeconds < 60 || this.maxTokenLifetimeSeconds > 86_400)
+      throw new Error('OIDC validator cache, clock-skew or token-lifetime configuration is invalid.');
   }
 
   async validate(token: string): Promise<ValidatedOidcIdentity> {
@@ -93,7 +96,7 @@ export class OidcTokenValidator {
         !Number.isSafeInteger(claims.iat) || (claims.nbf !== undefined && !Number.isSafeInteger(claims.nbf))) throw new OidcTokenValidationError();
     const now = Math.floor(this.now() / 1000);
     if (claims.exp <= now - this.skew || claims.iat > now + this.skew ||
-        (claims.nbf !== undefined && claims.nbf > now + this.skew) || claims.exp <= claims.iat) throw new OidcTokenValidationError();
+        (claims.nbf !== undefined && claims.nbf > now + this.skew) || claims.exp <= claims.iat || claims.exp - claims.iat > this.maxTokenLifetimeSeconds) throw new OidcTokenValidationError();
     const jwk = await this.signingKey(config, header.kid);
     if (jwk.kty !== 'RSA' || (jwk.use !== undefined && jwk.use !== 'sig') || (jwk.alg !== undefined && jwk.alg !== 'RS256'))
       throw new OidcTokenValidationError();
