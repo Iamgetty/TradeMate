@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 const lines = [
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
-  '9876543210ZYXWVUTSRQPONMLKJHGFEDCBA<<<<<<<<<',
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
 ];
 
 /**
