@@ -1,4 +1,4 @@
-# VeriFire country institutional-access enquiry pack
+# Metadusk Identity country institutional-access enquiry pack
 
 **Status:** Research and outreach preparation only — no enquiries sent, no provider selected, no access granted.  
 **Markets:** Nigeria and Ghana  
@@ -6,8 +6,8 @@
 
 ## Guardrails
 
-- VeriFire is an API-first verification engine. The customer/installer owns its user interface, notices, consent capture and result presentation.
-- Customer-facing apps must call the customer's own backend. No authority credentials, aggregator secrets or VeriFire server-side keys may be exposed in browser/mobile code.
+- Metadusk Identity is an API-first verification engine. The customer/installer owns its user interface, notices, consent capture and result presentation.
+- Customer-facing apps must call the customer's own backend. No authority credentials, aggregator secrets or Metadusk Identity server-side keys may be exposed in browser/mobile code.
 - Do not collect or retain end-user passwords or national-ID portal credentials.
 - Do not send live identity data, biometric samples or production traffic during discovery.
 - Do not assume a provider, aggregator, authority or customer can authorize another party's access without explicit written approval.
@@ -46,7 +46,7 @@ Documented methods include `getPermissionByLevel`, `searchByNIN`, `searchByDemo`
 1. Is this Version 1.0 eNVS specification current and supported for new institutional integrations in 2026?
 2. Is eNVS a separate access programme from NINAuth, or must an enterprise first qualify through NINAuth and an approved Verification Partner/aggregator?
 3. What applicant categories qualify for eNVS credentials and organisation IDs? Does the applicant need a Nigerian physical presence or local incorporation?
-4. Can an eligible Nigerian customer remain the credential-holding applicant while authorizing VeriFire as a named processor/subprocessor to operate the server-side integration? Is prior written NIMC approval required?
+4. Can an eligible Nigerian customer remain the credential-holding applicant while authorizing Metadusk Identity as a named processor/subprocessor to operate the server-side integration? Is prior written NIMC approval required?
 5. Please provide the current service endpoint(s), WSDL or equivalent machine-readable interface contract, supported transport/security bindings, request/response examples, error catalogue and version/change policy.
 6. What VPN type, gateway ownership, IP allowlisting, network topology, certificate requirements, supported hosting regions and connection-monitoring controls are required?
 7. What are the credential issuance, rotation, reset, token lifetime, revocation and emergency-compromise procedures? Can credentials be restricted by user, organisation, method and field?
@@ -58,8 +58,8 @@ Documented methods include `getPermissionByLevel`, `searchByNIN`, `searchByDemo`
 
 ### Questions for NINAuth / NIMC
 
-1. Is VeriFire eligible to apply as the verification partner or enterprise applicant, given its current corporate structure and Nigerian physical-presence position?
-2. If a Nigerian customer is the approved enterprise applicant, may VeriFire act as its processor or subprocessor and operate the integration server-to-server? What written approval and contract clauses are required?
+1. Is Metadusk Identity eligible to apply as the verification partner or enterprise applicant, given its current corporate structure and Nigerian physical-presence position?
+2. If a Nigerian customer is the approved enterprise applicant, may Metadusk Identity act as its processor or subprocessor and operate the integration server-to-server? What written approval and contract clauses are required?
 3. Which approved aggregators currently support enterprise use, and how can their current authorization be independently verified?
 4. For each supported flow (QR, share code, raw-NIN matching), what exact APIs/SDKs, data fields, consent evidence, assurance level and user journey are required?
 5. Does the selected flow require the end user to use the NINAuth app or present a code? What accessibility and fallback options are authorized?
@@ -68,7 +68,7 @@ Documented methods include `getPermissionByLevel`, `searchByNIN`, `searchByDemo`
 8. Which party is controller, processor or independent controller for each data element and each audit record?
 9. What data is retained by NIMC, the aggregator and the enterprise; for how long; where; and under what deletion, legal-hold and data-subject request rules?
 10. NINAuth's published terms describe indefinite retention of verification transactions and consent/audit records, with archival after 90 days of inactivity. Do these terms apply to the proposed enterprise/partner service? Can a DPA or service agreement specify retention, deletion and lawful exceptions?
-11. Are biometric templates or raw biometric samples ever transmitted to or stored by the enterprise, aggregator or VeriFire? If not, what response metadata is returned?
+11. Are biometric templates or raw biometric samples ever transmitted to or stored by the enterprise, aggregator or Metadusk Identity? If not, what response metadata is returned?
 12. What audit scope, frequency, reporting format, independent-auditor requirements and remediation timelines apply?
 13. What security certifications, penetration-test evidence, encryption requirements, key-management controls and breach-notification SLAs are mandatory?
 14. Are data transfers outside Nigeria permitted for the proposed service? What NDPC transfer mechanism and approvals/evidence are required?
@@ -80,7 +80,7 @@ Documented methods include `getPermissionByLevel`, `searchByNIN`, `searchByDemo`
 
 Dear NINAuth Team,
 
-We are assessing a privacy-preserving, server-to-server identity-verification integration for Metadusk VeriFire. Before selecting an approved integration route, we would appreciate written clarification on eligibility and the required contracting structure.
+We are assessing a privacy-preserving, server-to-server identity-verification integration for Metadusk Metadusk Identity. Before selecting an approved integration route, we would appreciate written clarification on eligibility and the required contracting structure.
 
 In particular, please confirm:
 - whether a non-Nigerian technology platform may participate as an authorized processor/subprocessor for a Nigerian enterprise applicant;
@@ -115,7 +115,7 @@ Official references:
 ### Questions for NIA
 
 1. Can a foreign technology provider participate as an authorized processor/subprocessor for a Ghanaian institution that is the direct NIA contracting party?
-2. Must VeriFire itself be incorporated, registered or licensed in Ghana, or can a Ghanaian customer be the applicant and contract holder?
+2. Must Metadusk Identity itself be incorporated, registered or licensed in Ghana, or can a Ghanaian customer be the applicant and contract holder?
 3. What exact legal authority must an applicant demonstrate for each intended use case (KYC, lending, payments, marketplace onboarding, KYB)?
 4. What current DPC certification/registration evidence is required from the institution and from its processors/subprocessors?
 5. Which biometric modalities are supported (for example, face or fingerprint), and what are the liveness, device, quality and accessibility requirements?
@@ -134,11 +134,11 @@ Official references:
 
 Dear NIA IVSP Team,
 
-We are assessing a server-to-server integration with the NIA Identity Verification System Platform for Metadusk VeriFire, a headless verification service intended to support institutions through their own customer-facing applications and backend systems.
+We are assessing a server-to-server integration with the NIA Identity Verification System Platform for Metadusk Metadusk Identity, a headless verification service intended to support institutions through their own customer-facing applications and backend systems.
 
 Before submitting a formal application, please clarify:
-- whether a Ghanaian customer may be the direct NIA applicant and contracting institution while VeriFire participates as its authorized processor/subprocessor;
-- whether VeriFire itself must be incorporated, registered or licensed in Ghana;
+- whether a Ghanaian customer may be the direct NIA applicant and contracting institution while Metadusk Identity participates as its authorized processor/subprocessor;
+- whether Metadusk Identity itself must be incorporated, registered or licensed in Ghana;
 - the required legal authority, business/regulatory documents and DPC certification for the applicant and its technology providers;
 - supported real-time biometric modalities, consent requirements, technical specifications and sandbox access;
 - permitted fallback and exception handling where biometric verification is unavailable or unsuccessful;
@@ -207,11 +207,11 @@ Official references:
 
 Dear eCitizen / Health ID Support Team,
 
-We are assessing the official Health ID service for a potential institutional integration with Metadusk VeriFire, a headless, server-to-server verification platform. We understand from the public Health ID materials that authorized entities may use biometric eKYC with liveness and matching against NRB records.
+We are assessing the official Health ID service for a potential institutional integration with Metadusk Metadusk Identity, a headless, server-to-server verification platform. We understand from the public Health ID materials that authorized entities may use biometric eKYC with liveness and matching against NRB records.
 
 Before any technical or commercial commitment, please direct us to the responsible NRB/Health ID institutional onboarding team and clarify:
 - eligibility and application requirements for private-sector and foreign institutions;
-- whether a Kenyan customer can be the direct applicant and contracting party while VeriFire operates as an expressly authorized processor/subprocessor;
+- whether a Kenyan customer can be the direct applicant and contracting party while Metadusk Identity operates as an expressly authorized processor/subprocessor;
 - required local establishment, registration and approval status for the applicant and technology provider;
 - current API/SDK documentation, sandbox, certification and production access procedure;
 - biometric modalities, consent evidence, permitted attributes, and whether raw samples/templates are disclosed;
@@ -236,7 +236,7 @@ Separately, NIRA published a PKI-secured-services initiative seeking vetted, reg
 - e-consent for eKYC, where a citizen can consent to a third party's request for information in the National Identification Register through a fingerprint-matched, secure PKI workflow; and
 - point-of-service verification of digitally signed documents generated from the NIRA portal.
 
-The published initiative requests proposals describing workflows and PKI infrastructure. It is not proof that a general-purpose commercial API is available, that a current procurement/onboarding window is open, or that VeriFire has been selected/approved. It is, however, a promising institutional engagement path because it explicitly contemplates third-party eKYC providers and citizen-mediated consent.
+The published initiative requests proposals describing workflows and PKI infrastructure. It is not proof that a general-purpose commercial API is available, that a current procurement/onboarding window is open, or that Metadusk Identity has been selected/approved. It is, however, a promising institutional engagement path because it explicitly contemplates third-party eKYC providers and citizen-mediated consent.
 
 Official references:
 - [Registration of Persons (Access and Use of Information) Regulations, 2015](https://www.nira.go.ug/media/2022/08/Access-and-Use-of-Information.pdf)
@@ -259,7 +259,7 @@ Official references:
 1. Is the 2024 PKI-secured-services initiative still active, and is NIRA onboarding additional third-party providers for e-consent/eKYC?
 2. Is there a separate route for an institution to apply under the 2015 Access and Use Regulations without becoming a PKI service provider?
 3. Can a foreign technology provider apply directly, or must an eligible Ugandan institution be the applicant and contracting party?
-4. Can a Ugandan customer appoint VeriFire as a named processor/subprocessor to operate the integration, and what written NIRA approval is required?
+4. Can a Ugandan customer appoint Metadusk Identity as a named processor/subprocessor to operate the integration, and what written NIRA approval is required?
 5. What are the current application forms, eligibility criteria, supporting documents, fees and approval stages for commercial use?
 6. What lawful purposes and sectors are eligible, and are there restrictions on lending, fintech, telecoms, marketplaces or fraud prevention?
 7. What consent form and proof are required for each request? Can the customer's own interface collect consent and pass verifiable evidence to NIRA?
@@ -276,12 +276,12 @@ Official references:
 
 Dear NIRA Team,
 
-We are assessing a privacy-preserving institutional integration with the National Identification Register for Metadusk VeriFire, a headless verification platform. We reviewed the Registration of Persons (Access and Use of Information) Regulations, 2015 and NIRA's published PKI-secured-services initiative describing citizen e-consent for eKYC and point-of-service verification of digitally signed documents.
+We are assessing a privacy-preserving institutional integration with the National Identification Register for Metadusk Metadusk Identity, a headless verification platform. We reviewed the Registration of Persons (Access and Use of Information) Regulations, 2015 and NIRA's published PKI-secured-services initiative describing citizen e-consent for eKYC and point-of-service verification of digitally signed documents.
 
 Please advise:
 - whether NIRA is currently onboarding third-party providers under the PKI-secured-services initiative;
 - whether there is a separate institutional access route under the 2015 Regulations for an eligible Ugandan customer;
-- whether a Ugandan institution may be the applicant and contracting party while VeriFire is an expressly authorized processor/subprocessor;
+- whether a Ugandan institution may be the applicant and contracting party while Metadusk Identity is an expressly authorized processor/subprocessor;
 - the applicable eligibility, consent, purpose, application, fee and approval requirements;
 - current technical specifications, PKI/certificate requirements, sandbox and production certification;
 - permitted data fields, biometric handling, retention/deletion, audit and security obligations; and
@@ -307,7 +307,7 @@ Kind regards,
 | Security | Technical specifications, threat model, key management, audit and incident obligations | Open |
 | Technical | Official API docs, sandbox, test credentials, error semantics and SLA | Open |
 | Commercial | Verified pricing, minimums, support and termination terms | Open |
-| Product readiness | Installer-owned consent UI and backend-to-backend integration; no VeriFire-hosted customer UI | Open |
+| Product readiness | Installer-owned consent UI and backend-to-backend integration; no Metadusk Identity-hosted customer UI | Open |
 
 **No outreach has been sent.** These drafts are prepared for review and must be completed with the actual applicant entity, legal status and Nigerian/Ghanaian presence details before sending.
 
@@ -344,7 +344,7 @@ Official references:
 
 1. Is SDID currently accepting non-government institutional participants, or is access limited to NIDA and specifically authorized public institutions?
 2. Is there a separate statutory or contractual route for a regulated private-sector institution to request identity verification against SDID/NPR?
-3. Can a Rwandan institution be the direct applicant and contracting party while VeriFire is its named processor/subprocessor, and what written NIDA approval is required?
+3. Can a Rwandan institution be the direct applicant and contracting party while Metadusk Identity is its named processor/subprocessor, and what written NIDA approval is required?
 4. Must the technology provider be locally established, NDPO-registered or provide Rwanda-based hosting? What applies to a foreign processor?
 5. Does the multi-user framework permit private-sector customers to use awarded suppliers, or only the authorized government institutions named by NIDA/RISA?
 6. Has the primary procurement framework been awarded, and are later call-offs or a new onboarding window expected?
@@ -362,11 +362,11 @@ Official references:
 
 Dear NIDA / RISA Team,
 
-We are conducting an initial institutional-access assessment for Metadusk VeriFire, a headless, server-to-server verification platform. We have reviewed NIDA's public digital identity programme information and RISA's 2026 procurement and consolidated clarifications for biometric verification endpoint technologies supporting the Single Digital Identity ecosystem.
+We are conducting an initial institutional-access assessment for Metadusk Metadusk Identity, a headless, server-to-server verification platform. We have reviewed NIDA's public digital identity programme information and RISA's 2026 procurement and consolidated clarifications for biometric verification endpoint technologies supporting the Single Digital Identity ecosystem.
 
 Before considering any application or technical work, please clarify:
 - whether SDID/National Population Register verification is available to private-sector institutions and the applicable eligibility/contracting route;
-- whether a Rwandan institution may be the direct applicant and contracting party while VeriFire operates as its expressly authorized processor/subprocessor;
+- whether a Rwandan institution may be the direct applicant and contracting party while Metadusk Identity operates as its expressly authorized processor/subprocessor;
 - local establishment, NDPO registration and NIDA/NCSA requirements for a foreign technology provider;
 - whether the 2026 framework is restricted to NIDA and authorized government institutions and whether a later onboarding route is planned;
 - current API, authentication, sandbox and certification requirements;
@@ -397,7 +397,7 @@ DHA's March 2025 statement described the service as enabling public and private 
 
 **2. DHA Digital Partnership Model**
 
-DHA's 9 March 2026 announcement says participating banks connect directly to Home Affairs systems through a secure API-based Digital Gateway for Smart ID services. Capitec and Standard Bank branches were live at launch, and FNB was in final testing; rollout was phased. This is a specific bank/Home Affairs partnership, not evidence that VeriFire or all private companies can use the same gateway. Ask whether a separate technology-provider partnership route exists.
+DHA's 9 March 2026 announcement says participating banks connect directly to Home Affairs systems through a secure API-based Digital Gateway for Smart ID services. Capitec and Standard Bank branches were live at launch, and FNB was in final testing; rollout was phased. This is a specific bank/Home Affairs partnership, not evidence that Metadusk Identity or all private companies can use the same gateway. Ask whether a separate technology-provider partnership route exists.
 
 **3. Companies and beneficial ownership — CIPC APIVerse**
 
@@ -433,7 +433,7 @@ Official references:
 
 1. Is the upgraded OVS currently onboarding new private-sector customers, and what categories of legal entities qualify?
 2. Must the applicant be a South African-incorporated entity, locally registered foreign company, FIC accountable institution, or another regulated entity? Can a foreign platform apply directly?
-3. Can a South African customer be the OVS contracting party while Metadusk VeriFire is its expressly named operator/technical processor or sub-operator? Is prior written DHA approval required for that delegation?
+3. Can a South African customer be the OVS contracting party while Metadusk Metadusk Identity is its expressly named operator/technical processor or sub-operator? Is prior written DHA approval required for that delegation?
 4. Does DHA permit a technology provider to serve multiple customer institutions through a single approved connection, or must each customer contract and connect independently?
 5. What is the current application, due-diligence, security assessment and contracting process, and what evidence of lawful purpose/consent is required?
 6. Please provide current OVS API/interface specifications, authentication, encryption, network connectivity, certificate/key custody, test environment and certification procedure.
@@ -451,12 +451,12 @@ Official references:
 3. Please provide current schemas, fields, search limits, pagination, freshness/update cadence, error handling, sandbox/test data and OAuth 2.0 credential lifecycle.
 4. What beneficial-ownership fields are available, what are the access conditions, and are there distinctions between public and restricted information?
 5. May a subscriber use the API to provide verification results to its business customers as a paid service? Are caching, redistribution, resale, sub-licensing or retention restricted?
-6. Can VeriFire act as an authorized operator for a customer's CIPC subscription, or must each customer subscribe and hold its own credentials?
+6. Can Metadusk Identity act as an authorized operator for a customer's CIPC subscription, or must each customer subscribe and hold its own credentials?
 7. What are the audit, security, rate-limit, service-level, change-notice and termination requirements?
 
 ### Questions for the Information Regulator / counsel
 
-1. For VeriFire's proposed model, which entity is the responsible party and which is operator/sub-operator for identity verification, biometrics, AML screening and KYB enrichment?
+1. For Metadusk Identity's proposed model, which entity is the responsible party and which is operator/sub-operator for identity verification, biometrics, AML screening and KYB enrichment?
 2. Which section 27 authorization applies to each biometric workflow, and does any category-specific provision or section 27(2) authorization need to be obtained?
 3. Does a proposed use of SA ID numbers/unique identifiers across multiple independent customer datasets trigger section 57(1)(a) prior authorisation? Does any sanctions/PEP/fraud/criminal-risk product process criminal-behaviour information on behalf of third parties under section 57(1)(b)?
 4. Does any proposed transfer of biometric or other special personal information from South Africa to the platform's foreign environment trigger section 57(1)(d), and is the destination considered adequate under section 72?
@@ -470,11 +470,11 @@ Official references:
 
 Dear Department of Home Affairs Team,
 
-We are assessing the Department's upgraded National Population Register Online Verification Service for a potential institutional integration with Metadusk VeriFire, a headless, server-to-server verification platform.
+We are assessing the Department's upgraded National Population Register Online Verification Service for a potential institutional integration with Metadusk Metadusk Identity, a headless, server-to-server verification platform.
 
 The Department's public announcements confirm that the upgraded OVS supports government and private-sector users and that the 2025 Digital Partnership Model provides participating banks with secure API-based integration. We would appreciate referral to the team responsible for new private-sector OVS onboarding and clarification of:
 - eligibility and application requirements for a new private-sector applicant;
-- whether a South African customer may contract directly with DHA while VeriFire is its expressly authorized operator/technical processor;
+- whether a South African customer may contract directly with DHA while Metadusk Identity is its expressly authorized operator/technical processor;
 - whether one approved technical connection may serve multiple customers or each customer requires a separate contract and connection;
 - current API/interface documentation, security assessment, sandbox and certification;
 - permitted methods, data fields and minimum-result options;
@@ -498,9 +498,9 @@ Kind regards,
 
 Dear CIPC APIVerse Team,
 
-We are evaluating CIPC's Companies API and beneficial-ownership API for Metadusk VeriFire, a headless business-verification platform.
+We are evaluating CIPC's Companies API and beneficial-ownership API for Metadusk Metadusk Identity, a headless business-verification platform.
 
-Please confirm foreign-provider eligibility, subscription and production approval requirements, current pricing, available company and beneficial-ownership fields, API documentation and test facilities. We would also appreciate clarification on whether VeriFire may provide API-derived verification results to customer institutions as a paid service, and whether a customer may hold its own CIPC subscription while VeriFire operates as its expressly authorized operator. Please specify any restrictions on caching, retention, redistribution, resale, sub-licensing, audit, rate limits and onward disclosure.
+Please confirm foreign-provider eligibility, subscription and production approval requirements, current pricing, available company and beneficial-ownership fields, API documentation and test facilities. We would also appreciate clarification on whether Metadusk Identity may provide API-derived verification results to customer institutions as a paid service, and whether a customer may hold its own CIPC subscription while Metadusk Identity operates as its expressly authorized operator. Please specify any restrictions on caching, retention, redistribution, resale, sub-licensing, audit, rate limits and onward disclosure.
 
 We will not access or redistribute production data until the applicable licence and customer authorization are confirmed.
 
@@ -511,7 +511,7 @@ Kind regards,
 
 ### Decision
 
-South Africa is the strongest first-wave market so far for documented institutional access breadth: DHA publicly confirms a private-sector NPR verification service, and CIPC publicly exposes commercial Companies and beneficial-ownership API products. However, there is no confirmed VeriFire contract, foreign-processor approval, customer-led delegation permission, API sandbox credential or current tariff quote. Keep both routes at institutional diligence only. No outreach has been sent, no provider selected, no credentials requested and no country route enabled.
+South Africa is the strongest first-wave market so far for documented institutional access breadth: DHA publicly confirms a private-sector NPR verification service, and CIPC publicly exposes commercial Companies and beneficial-ownership API products. However, there is no confirmed Metadusk Identity contract, foreign-processor approval, customer-led delegation permission, API sandbox credential or current tariff quote. Keep both routes at institutional diligence only. No outreach has been sent, no provider selected, no credentials requested and no country route enabled.
 
 
 ## Egypt — CBE, MCIT / Ministry of Interior, FRA, Digital Egypt and PDPC
@@ -533,7 +533,7 @@ Official references:
 
 MCIT announced on 26 August 2026 that it had established, in cooperation with the Ministry of Interior, the regulatory framework, infrastructure and integration platform for biometric verification and e-signature services. The platform is coordinated with the Civil Status Sector at the Ministry of Interior. NTRA, ITIDA, CyShield and licensed e-signature companies are involved. The initial pilot allows licensed telecom operators to offer identity-verification and e-signature services through their smartphone apps; operators are rolling out progressively as they become technically ready.
 
-This establishes a current national digital-identity integration programme, but the published announcement does not provide a public API, vendor application route, or general private-sector entitlement to query Civil Status records. The pilot's initial access is described as a licensed-telecom-operator model. Any role for VeriFire would need written confirmation from MCIT, Ministry of Interior/Civil Status Sector and NTRA, and may require an eligible local licensee to sponsor the arrangement.
+This establishes a current national digital-identity integration programme, but the published announcement does not provide a public API, vendor application route, or general private-sector entitlement to query Civil Status records. The pilot's initial access is described as a licensed-telecom-operator model. Any role for Metadusk Identity would need written confirmation from MCIT, Ministry of Interior/Civil Status Sector and NTRA, and may require an eligible local licensee to sponsor the arrangement.
 
 Official reference:
 - [MCIT — Egypt launches biometric verification and e-signature system, 26 August 2026](https://mcit.gov.eg/en/Media_Center/Latest_News/News/117426)
@@ -542,7 +542,7 @@ Official reference:
 
 FRA's 25 August 2026 statement says entities under FRA supervision operating through fintech, including fintech outsourcing service providers, must verify national-ID authenticity, confirm mobile-line ownership and screen clients against AML/asset-freeze watchlists. Consumer-finance and MSME-finance firms, associations and institutions must issue OTPs to verified phone numbers at contract execution and again at fund disbursement, retaining proof. FRA refers to Resolution No. 186 of 2024 as amended, most recently by Resolution No. 133 of 2026. Its statement says the remaining institutions' OTP compliance grace period ends the following January.
 
-This creates a strong compliance need for verifiable identity, phone-ownership and watchlist workflows. It does not itself grant access to national ID records or authorize VeriFire as a regulated provider. Obtain the underlying resolutions and confirm whether a foreign outsourced platform needs FRA notification/approval, local contracting, cybersecurity assessment or other conditions.
+This creates a strong compliance need for verifiable identity, phone-ownership and watchlist workflows. It does not itself grant access to national ID records or authorize Metadusk Identity as a regulated provider. Obtain the underlying resolutions and confirm whether a foreign outsourced platform needs FRA notification/approval, local contracting, cybersecurity assessment or other conditions.
 
 Official reference:
 - [FRA — strict customer identity and data verification standards, 25 August 2026](https://fra.gov.eg/en/fra_news/%D8%AF-%D8%A5%D8%B3%D9%84%D8%A7%D9%85-%D8%B9%D8%B2%D8%A7%D9%85-%D8%B1%D8%A6%D9%8A%D8%B3-%D8%A7%D9%84%D9%87%D9%8A%D8%A6%D8%A9-%D8%A7%D9%84%D8%B9%D8%A7%D9%85%D8%A9-%D9%84%D9%84%D8%B1%D9%82%D8%A7%D8%A8-2/)
@@ -560,8 +560,8 @@ Egypt's Personal Data Protection Law No. 151 of 2020 is supplemented by Executiv
 
 The MCIT's official Egyptian FinTech Landscape 2024 report describes the PDPL framework as requiring licensing/permits and security accreditation for data processing, sensitive data and cross-border transfers; it also describes DPO registration and a local representative for foreign controllers. Later legal updates report that foreign controllers/processors can use the PDPC portal through an authorized local representative who authenticates with Digital Egypt credentials. Verify the current portal workflow and exact licence categories directly with PDPC before relying on that route.
 
-For VeriFire, treat the following as mandatory diligence gates, not optional future clean-up:
-- Determine the controller, processor and any subprocessor roles for each customer flow. Verify whether VeriFire itself needs a controller/processor licence or permit and whether local representative appointment is required.
+For Metadusk Identity, treat the following as mandatory diligence gates, not optional future clean-up:
+- Determine the controller, processor and any subprocessor roles for each customer flow. Verify whether Metadusk Identity itself needs a controller/processor licence or permit and whether local representative appointment is required.
 - Confirm the PDPC licence/permit required for sensitive identity/biometric data and whether explicit consent is sufficient for the intended processing or additional authorization is mandatory.
 - Obtain a destination-specific cross-border transfer licence/permit where required before sending Egyptian personal data to any foreign environment. Secondary analysis of Article 15 of the Executive Regulations describes licensing and destination assessment, with narrow exceptions that should not be assumed to remove the need for safeguards or PDPC review.
 - Confirm any Egypt-local storage, access, support, backup, log and onward-transfer requirements. Do not assume offshore-only storage is permissible.
@@ -591,7 +591,7 @@ Sources:
 
 1. Is the August 2026 biometric verification/e-signature pilot currently limited to licensed mobile-network operators, or are other regulated institutions and technology providers being onboarded?
 2. Which authority owns the Civil Status Sector integration platform and accepts institutional/vendor applications?
-3. Can an eligible Egyptian telecom operator, bank or other licensed institution sponsor a foreign technical processor such as VeriFire? What written approval and contractual structure are required?
+3. Can an eligible Egyptian telecom operator, bank or other licensed institution sponsor a foreign technical processor such as Metadusk Identity? What written approval and contractual structure are required?
 4. Does the system support identity-bound 1:1 verification only, or any other biometric matching mode? Which methods (face, fingerprint, liveness) are approved for each participant class?
 5. What data fields and response semantics are exposed, and can the result be limited to match/no-match or another minimal assertion?
 6. What are the technical specifications, security certification, sandbox, onboarding, consent, pricing, SLA and production acceptance requirements?
@@ -609,8 +609,8 @@ Sources:
 
 ### Questions for PDPC / Egyptian counsel
 
-1. Which controller/processor licence or permit category applies to Metadusk VeriFire if it processes Egyptian identity data solely on documented customer instructions?
-2. Must VeriFire appoint a local representative, and can the representative authenticate on Digital Egypt and submit all PDPC applications for a foreign legal entity?
+1. Which controller/processor licence or permit category applies to Metadusk Metadusk Identity if it processes Egyptian identity data solely on documented customer instructions?
+2. Must Metadusk Identity appoint a local representative, and can the representative authenticate on Digital Egypt and submit all PDPC applications for a foreign legal entity?
 3. Which separate authorization/licence is required for biometric or other sensitive personal data processing, and is explicit consent also required?
 4. What cross-border transfer licence/permit applies to each destination and data category? Does the PDPC require destination-specific safeguards, local storage or prior approval for remote access/support?
 5. Are any exceptions to the transfer-licence requirement available to a processor acting for an Egyptian bank or regulated customer, and what conditions must be documented?
@@ -625,9 +625,9 @@ Sources:
 
 Dear Central Bank of Egypt Team,
 
-We are assessing the Digital Financial Identity platform established under the CBE's August 2026 eKYC regulations for a potential institutional integration with Metadusk VeriFire, a headless, server-to-server verification platform.
+We are assessing the Digital Financial Identity platform established under the CBE's August 2026 eKYC regulations for a potential institutional integration with Metadusk Metadusk Identity, a headless, server-to-server verification platform.
 
-Please clarify the eligibility and onboarding route for licensed entities, whether an eligible Egyptian bank or licensed institution may appoint VeriFire as its expressly authorized foreign technology supplier/processor, and whether a separate approval is required for each customer integration. We would also appreciate the current platform rules, technical specifications, sandbox and certification process, permitted identity/biometric methods and result fields, consent requirements, local hosting and cybersecurity controls, outsourcing and cross-border requirements, fees and service levels.
+Please clarify the eligibility and onboarding route for licensed entities, whether an eligible Egyptian bank or licensed institution may appoint Metadusk Identity as its expressly authorized foreign technology supplier/processor, and whether a separate approval is required for each customer integration. We would also appreciate the current platform rules, technical specifications, sandbox and certification process, permitted identity/biometric methods and result fields, consent requirements, local hosting and cybersecurity controls, outsourcing and cross-border requirements, fees and service levels.
 
 We will not request credentials, submit live identity data or initiate production access during this assessment. Please direct us to the team responsible for DFI participant onboarding and advise the formal application materials.
 
@@ -647,7 +647,7 @@ Dear Team,
 
 We are assessing Egypt's biometric verification and e-signature integration platform announced in August 2026, including the pilot for licensed telecom operators and its coordination with the Civil Status Sector.
 
-Please clarify whether participation is currently limited to licensed telecom operators, whether additional regulated institutions or technology providers may apply, and whether an eligible Egyptian institution may sponsor Metadusk VeriFire as an expressly authorized foreign processor/technical supplier. Please also provide the responsible contracting authority, eligibility criteria, application and approval process, API/interface specifications, sandbox, permitted verification methods and fields, local hosting and security requirements, consent and retention rules, cross-border restrictions, fees and SLA.
+Please clarify whether participation is currently limited to licensed telecom operators, whether additional regulated institutions or technology providers may apply, and whether an eligible Egyptian institution may sponsor Metadusk Metadusk Identity as an expressly authorized foreign processor/technical supplier. Please also provide the responsible contracting authority, eligibility criteria, application and approval process, API/interface specifications, sandbox, permitted verification methods and fields, local hosting and security requirements, consent and retention rules, cross-border restrictions, fees and SLA.
 
 We will not request credentials or process live identity data during this assessment. Please advise the formal institutional enquiry route and required documents.
 
@@ -665,7 +665,7 @@ Kind regards,
 
 Dear FRA Team,
 
-We are assessing how Metadusk VeriFire, a headless verification platform, could support an FRA-regulated Egyptian institution with national-ID authenticity checks, mobile-line ownership verification, AML/watchlist screening and auditable OTP evidence.
+We are assessing how Metadusk Metadusk Identity, a headless verification platform, could support an FRA-regulated Egyptian institution with national-ID authenticity checks, mobile-line ownership verification, AML/watchlist screening and auditable OTP evidence.
 
 Please identify the applicable current consolidated rules, including Resolution No. 186 of 2024 and Resolution No. 133 of 2026, and clarify the obligations applying to the regulated institution versus its fintech outsourcing service provider. In particular, please advise whether a foreign verification platform requires prior approval, notification, local representation or local contracting; which source providers and verification methods are acceptable; and what outsourcing, cybersecurity, audit, data-residency, cross-border and incident requirements apply.
 
@@ -680,7 +680,7 @@ Kind regards,
 
 ### Decision
 
-Egypt is a high-potential regulated market, but the compliance burden is now immediate rather than prospective. The strongest near-term customer-led route appears to be an eligible CBE DFI participant or FRA-regulated institution sponsoring a clearly authorized technology provider; neither delegation nor foreign-processor eligibility is confirmed. The national biometric pilot is initially telecom-operator-led, while Digital Egypt's commercial-registry verification service has no public commercial API entitlement established by the source reviewed. PDPC licensing, local representation and cross-border permits must be resolved before any Egyptian personal data enters VeriFire. No outreach has been sent, no provider selected, no credentials requested, no integration built and no country route enabled.
+Egypt is a high-potential regulated market, but the compliance burden is now immediate rather than prospective. The strongest near-term customer-led route appears to be an eligible CBE DFI participant or FRA-regulated institution sponsoring a clearly authorized technology provider; neither delegation nor foreign-processor eligibility is confirmed. The national biometric pilot is initially telecom-operator-led, while Digital Egypt's commercial-registry verification service has no public commercial API entitlement established by the source reviewed. PDPC licensing, local representation and cross-border permits must be resolved before any Egyptian personal data enters Metadusk Identity. No outreach has been sent, no provider selected, no credentials requested, no integration built and no country route enabled.
 
 
 ## Senegal — DAF / Ministry of Interior, CDP, RCCM and BCEAO
@@ -707,7 +707,7 @@ Law No. 2008-12 establishes the CDP and requires prior formalities for personal-
 - an authorization request for sensitive processing, expressly including biometrics and interconnected files, and for transfers to a third country; and
 - an opinion request reserved for the State, public establishments, local authorities and private legal persons managing a public service.
 
-The law adds important VeriFire-specific requirements:
+The law adds important Metadusk Identity-specific requirements:
 - Article 20 requires CDP authorization for processing involving a national identification number or other general identifier, biometric data, criminal-conviction data and certain interconnections.
 - Article 22 requires filings to identify the controller, purposes, data categories/origin, retention, persons with access, recipients, security, use of a processor and contemplated transfers to third countries. If the controller is not established in Senegal, the filing must identify its duly mandated representative established in Senegal.
 - Article 39 requires the controller to choose a processor with sufficient guarantees and to have a written contract specifying that the processor acts only on the controller's instructions and takes on the required security duties.
@@ -717,7 +717,7 @@ The law adds important VeriFire-specific requirements:
 - Article 52 requires processors and persons acting under the controller/processor authority to process data only on the controller's instructions.
 - Article 53 requires authorization for certain interconnections of personal-data files, including private-sector files with different principal purposes.
 
-For VeriFire, do not assume customer consent alone makes a recurring, bulk or biometric cross-border architecture permissible. Obtain a CDP determination on the required filings, local representative, transfer basis and processor chain before selecting hosting or routing.
+For Metadusk Identity, do not assume customer consent alone makes a recurring, bulk or biometric cross-border architecture permissible. Obtain a CDP determination on the required filings, local representative, transfer basis and processor chain before selecting hosting or routing.
 
 Official references:
 - [Law No. 2008-12 — official text](https://www.vie-publique.sn/docs/b1d86a17-d452-4546-a8a4-3fff87c1b05a/loi-protection-donnees-a-caractere-personnel.pdf)
@@ -742,7 +742,7 @@ Official references:
 
 BCEAO launched PI-SPI on 30 September 2025 as an interoperable instant-payment platform available continuously across all eight UEMOA countries. As at 24 June 2026, BCEAO reported 80 connected participants and 74 institutions in real-world testing. It set 30 September 2026 as the opening deadline for banks, e-money institutions and payment institutions, and 30 June 2027 for supervised microfinance institutions. Its 9 November 2026 homologated API-Business list records 34 approved APIs region-wide, including 11 Senegalese participants: BIMAO, Ecobank, FBNBank, Orange Finances Mobiles, Touchpoint Financial Services, UM ACEP, African Financial Agent, Mikaty, Samir Money, SESA Digital Finance and Versus Finance Tech-AS.
 
-These are payment-rail API approvals, not identity verification providers or authorization to connect VeriFire. They are useful demand signals and a grounded list for customer discovery among Senegalese digital-finance institutions.
+These are payment-rail API approvals, not identity verification providers or authorization to connect Metadusk Identity. They are useful demand signals and a grounded list for customer discovery among Senegalese digital-finance institutions.
 
 Official references:
 - [BCEAO — PI-SPI connection progress and deadlines](https://www.bceao.int/fr/communique-presse/prolongation-du-delai-de-connexion-a-pi-spi)
@@ -752,7 +752,7 @@ Official references:
 
 1. Does DAF or another Ministry of Interior unit provide any identity-validation or status-verification service to private-sector institutions, separate from the citizen-facing card-issuance process?
 2. If a private-sector route exists, which legal entities and sectors are eligible, and what lawful-purpose, consent and CDP authorization evidence is required?
-3. Can an eligible Senegalese customer be the direct applicant and contracting party while VeriFire is named as its processor/subprocessor? Does DAF require prior written approval of each technology provider?
+3. Can an eligible Senegalese customer be the direct applicant and contracting party while Metadusk Identity is named as its processor/subprocessor? Does DAF require prior written approval of each technology provider?
 4. Must the applicant or technology provider be established in Senegal, and must a local representative be appointed?
 5. What verification methods are permitted (demographic match, card validation, fingerprint, face, liveness), and is access limited to 1:1 identity verification?
 6. Which attributes/results may be returned, and can the service return only a minimal match/no-match or approved assertion?
@@ -763,8 +763,8 @@ Official references:
 
 ### Questions for CDP
 
-1. For VeriFire's proposed flow, which entity is the controller and which is the processor/subprocessor, and must a foreign controller appoint a local representative under Article 2(4)?
-2. Does a customer/tenant need a normal declaration, and does VeriFire need to be identified in that filing as a processor? What evidence of the written Article 39 processor contract is required?
+1. For Metadusk Identity's proposed flow, which entity is the controller and which is the processor/subprocessor, and must a foreign controller appoint a local representative under Article 2(4)?
+2. Does a customer/tenant need a normal declaration, and does Metadusk Identity need to be identified in that filing as a processor? What evidence of the written Article 39 processor contract is required?
 3. Confirm that processing national identity numbers and biometrics requires Article 20 prior authorization, and whether each customer/use case or a platform-level filing is appropriate.
 4. Does the intended matching workflow constitute an interconnection of files under Articles 53–55, particularly where customer records are linked with external data sources?
 5. What is the required CDP process under Articles 49–51 for recurring transfers of data to a foreign cloud environment, including the adequacy assessment, prior notification and any authorization/safeguards?
@@ -779,7 +779,7 @@ Official references:
 3. Which fields are publicly accessible online, which require a formal request to the registry/greffe, and which are restricted?
 4. What are the current fees, account/subscription requirements, bulk-search limits, freshness/update cadence and official evidence/certification options?
 5. May an authorized subscriber use the information to provide paid KYB results to customer institutions? Are caching, redistribution, resale or sub-licensing restricted?
-6. Can a foreign technology provider subscribe directly, or must an eligible Senegalese customer hold the account and authorize VeriFire as processor?
+6. Can a foreign technology provider subscribe directly, or must an eligible Senegalese customer hold the account and authorize Metadusk Identity as processor?
 7. Is Senegal's data feed complete in the OHADA regional portal, and what are the dispute/correction processes if local and regional records differ?
 
 ### Draft DAF / Ministry of Interior enquiry (not sent)
@@ -789,12 +789,12 @@ Official references:
 
 Madame, Monsieur,
 
-Nous réalisons une étude préliminaire sur les possibilités légales d'intégration institutionnelle avec la Direction de l'Automatisation des Fichiers (DAF) pour Metadusk VeriFire, une plateforme de vérification sans interface utilisateur hébergée, fonctionnant exclusivement par échanges serveur-à-serveur.
+Nous réalisons une étude préliminaire sur les possibilités légales d'intégration institutionnelle avec la Direction de l'Automatisation des Fichiers (DAF) pour Metadusk Metadusk Identity, une plateforme de vérification sans interface utilisateur hébergée, fonctionnant exclusivement par échanges serveur-à-serveur.
 
 Nous avons consulté les informations publiques du Ministère relatives à la carte nationale d'identité biométrique ainsi que les communiqués de la DAF de février et septembre 2026. Nous souhaiterions être orientés vers le service compétent et obtenir des précisions sur les points suivants :
 - l'existence d'un service de vérification de l'identité ou du statut d'une carte destiné aux institutions privées, distinct du service de délivrance des cartes ;
 - les critères d'éligibilité, les secteurs autorisés, les bases légales et les justificatifs de consentement/autorisation CDP requis ;
-- la possibilité pour une institution sénégalaise d'être le demandeur et cocontractant, avec VeriFire comme sous-traitant technique expressément autorisé ;
+- la possibilité pour une institution sénégalaise d'être le demandeur et cocontractant, avec Metadusk Identity comme sous-traitant technique expressément autorisé ;
 - les exigences d'établissement local, de représentant local et d'approbation du prestataire ;
 - les méthodes de vérification, les données/résultats accessibles, la documentation technique, le bac à sable et la certification ;
 - les tarifs, limites d'utilisation, SLA, sécurité, conservation/suppression, audit et transferts transfrontaliers ; et
@@ -816,7 +816,7 @@ Cordialement,
 
 Madame, Monsieur,
 
-Nous évaluons un modèle de traitement pour Metadusk VeriFire, une plateforme de vérification sans interface utilisateur destinée à fonctionner comme sous-traitant technique d'institutions clientes. Nous souhaitons confirmer les formalités applicables au titre de la loi n° 2008-12 avant toute intégration ou collecte de données.
+Nous évaluons un modèle de traitement pour Metadusk Metadusk Identity, une plateforme de vérification sans interface utilisateur destinée à fonctionner comme sous-traitant technique d'institutions clientes. Nous souhaitons confirmer les formalités applicables au titre de la loi n° 2008-12 avant toute intégration ou collecte de données.
 
 Pour un cas d'usage de vérification d'identité pouvant impliquer un numéro national d'identification, des données biométriques et un traitement technique par un prestataire étranger, pourriez-vous préciser :
 - les formalités de déclaration et les autorisations préalables requises au titre des articles 18, 20 et 22 ;
