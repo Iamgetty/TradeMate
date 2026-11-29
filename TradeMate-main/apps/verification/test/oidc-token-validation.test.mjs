@@ -177,3 +177,15 @@ test('rejects signing keys with oversized key identifiers or RSA parameters', as
     await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
   }
 });
+
+
+test('rejects oversized or control-character JWT key identifiers before JWKS lookup', async () => {
+  await assert.rejects(
+    () => validator().validate(token({}, { kid: 'k'.repeat(129) })),
+    OidcTokenValidationError,
+  );
+  await assert.rejects(
+    () => validator().validate(token({}, { kid: 'key-1\\u0000' })),
+    OidcTokenValidationError,
+  );
+});
