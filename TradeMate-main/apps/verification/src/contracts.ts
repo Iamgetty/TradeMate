@@ -58,7 +58,6 @@ export interface VerificationCheckResult {
   checkedAt: string;
   source: {
     provider: string;
-    reference?: string;
   };
 }
 
