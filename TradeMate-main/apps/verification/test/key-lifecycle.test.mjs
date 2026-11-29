@@ -34,7 +34,7 @@ const NOW = new Date('2026-11-28T12:00:00.000Z');
 
 test('API-key creation stores only verifier and atomically audits creation', async () => {
   const persistence = fakePersistence();
-  const created = await createIntegrationApiKey(persistence, admin, { scopes: ['kyc:submit'], expiresAt: '2027-01-01T00:00:00.000Z' }, NOW);
+  const created = await createIntegrationApiKey(persistence, admin, { scopes: ['verification:create'], expiresAt: '2027-01-01T00:00:00.000Z' }, NOW);
   assert.match(created.plaintext, /^vfy_live_/);
   assert.equal(persistence.state.key.verifier.length, 64);
   assert.equal(JSON.stringify(persistence.state.key).includes(created.plaintext), false);
@@ -44,14 +44,14 @@ test('API-key creation stores only verifier and atomically audits creation', asy
 });
 
 test('API-key creation fails closed for inactive tenants and invalid scopes', async () => {
-  await assert.rejects(() => createIntegrationApiKey(fakePersistence({ tenantStatus: 'suspended' }), admin, { scopes: ['kyc:submit'], expiresAt: null }, NOW));
-  await assert.rejects(() => createIntegrationApiKey(fakePersistence(), admin, { scopes: ['*'], expiresAt: null }, NOW));
-  await assert.rejects(() => createIntegrationApiKey(fakePersistence(), admin, { scopes: ['kyc:submit', 'kyc:submit'], expiresAt: null }, NOW));
+  await assert.rejects(() => createIntegrationApiKey(fakePersistence({ tenantStatus: 'suspended' }), admin, { scopes: ['verification:create'], expiresAt: null }, NOW));
+  await assert.rejects(() => createIntegrationApiKey(fakePersistence(), admin, { scopes: ['kyc:submit'], expiresAt: null }, NOW));
+  await assert.rejects(() => createIntegrationApiKey(fakePersistence(), admin, { scopes: ['verification:create', 'verification:create'], expiresAt: null }, NOW));
 });
 
 test('key revocation and audit event occur in the same transaction', async () => {
   const persistence = fakePersistence();
-  const created = await createIntegrationApiKey(persistence, admin, { scopes: ['kyc:submit'], expiresAt: null }, NOW);
+  const created = await createIntegrationApiKey(persistence, admin, { scopes: ['verification:create'], expiresAt: null }, NOW);
   const revoked = await revokeIntegrationApiKey(persistence, admin, created.id, NOW);
   assert.equal(revoked, true);
   assert.equal(persistence.state.key.status, 'revoked');
