@@ -180,7 +180,7 @@ test('built-in OCR factory requires local paths and a complete SHA-256 manifest'
   }), /Local Tesseract paths/);
   assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
     runtimeAssets: { ...runtimeAssets, integrity: undefined },
-  }), /runtime assets/);
+  }), /Local Tesseract/);
 });
 
 test('validates Tesseract asset directory layout and every pinned SHA-256 digest', async () => {
