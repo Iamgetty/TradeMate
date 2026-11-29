@@ -18,7 +18,7 @@ After signature validation, the authorization layer accepts these signed claims:
 | `products` | Required array of unique product IDs, maximum 64 |
 | `scopes` | Required array of unique scope strings, maximum 64 |
 
-The first supported verification operation scope is `verification:create`. A request is authorized only when its product ID appears in the signed `products` claim and the signed `scopes` claim includes the required scope. Tenant IDs, product grants and scopes supplied in request headers, query parameters or bodies are never trusted.
+The validator enforces a maximum token lifetime of one hour by default (configurable only within a bounded 60-second to 24-hour range); production policy should choose a substantially shorter lifetime. The first supported verification operation scope is `verification:create`. A request is authorized only when its product ID appears in the signed `products` claim and the signed `scopes` claim includes the required scope. Tenant IDs, product grants and scopes supplied in request headers, query parameters or bodies are never trusted.
 
 The authorization helper consumes only the validated identity object returned by the JWT validator. It performs no database lookup and has no persistent key registry.
 
