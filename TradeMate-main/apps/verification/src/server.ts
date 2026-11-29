@@ -9,7 +9,7 @@ import { executeStatelessVerification } from './stateless-verification.js';
 import { VerificationRequestValidationError } from './request-validation.js';
 import { CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { ProviderExecutionError } from './provider-execution.js';
-import type { ProviderAdapter } from './provider-adapter.js';
+import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
 
 const API_VERSION = 'v1';
@@ -188,6 +188,10 @@ async function createVerification(
     }
     if (error instanceof CoverageUnavailableError) {
       sendError(response, 422, 'coverage_unavailable', 'The requested verification capability is not currently available.', id);
+      return;
+    }
+    if (error instanceof ProviderEvidenceValidationError) {
+      sendError(response, 400, 'invalid_evidence', error.message, id);
       return;
     }
     if (error instanceof ProviderExecutionError) {
