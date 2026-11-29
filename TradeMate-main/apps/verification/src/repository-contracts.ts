@@ -1,5 +1,5 @@
 /**
- * Persistence-neutral VeriFire repository contracts.
+ * Persistence-neutral Metadusk Identity repository contracts.
  *
  * Production adapters must implement these contracts with tenant-scoped
  * queries and transactional guarantees. This file intentionally selects no
@@ -251,7 +251,7 @@ export interface OutboxRepository {
  * in a callback. Tenant ownership must be checked on every tenant-scoped query.
  * No provider network call may execute inside this transaction.
  */
-export interface VeriFireTransaction {
+export interface Metadusk IdentityTransaction {
   tenants: TenantRepository;
   tenantAdmins: TenantAdminMembershipRepository;
   platformProvisioning: PlatformProvisioningRepository;
@@ -264,6 +264,6 @@ export interface VeriFireTransaction {
   outbox: OutboxRepository;
 }
 
-export interface VeriFirePersistence {
-  withTransaction<T>(work: (transaction: VeriFireTransaction) => Promise<T>): Promise<T>;
+export interface Metadusk IdentityPersistence {
+  withTransaction<T>(work: (transaction: Metadusk IdentityTransaction) => Promise<T>): Promise<T>;
 }
