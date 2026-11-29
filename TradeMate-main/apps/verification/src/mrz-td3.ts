@@ -43,7 +43,7 @@ function parseNames(raw: string): { surname: string; givenNames: string } {
 
 /** Resolve a YYMMDD expiry date to the closest valid century near the reference year. */
 function resolveExpiryDate(raw: string, referenceDate: Date): Date | null {
-  if (!/^\\d{6}$/.test(raw)) return null;
+  if (!/^\d{6}$/.test(raw)) return null;
   const yy = Number(raw.slice(0, 2));
   const month = Number(raw.slice(2, 4));
   const day = Number(raw.slice(4, 6));
@@ -55,7 +55,7 @@ function resolveExpiryDate(raw: string, referenceDate: Date): Date | null {
   for (const year of candidateYears) {
     const candidate = new Date(Date.UTC(year, month - 1, day));
     if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) continue;
-    const distance = Math.abs(year - currentYear);
+    const distance = Math.abs(year - referenceDate.getUTCFullYear());
     if (distance < bestDistance) {
       selected = candidate;
       bestDistance = distance;
