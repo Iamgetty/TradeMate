@@ -174,6 +174,25 @@ html[data-theme="purple"] .idp-cf:before,html[data-theme="purple"] .idp-cb:befor
 .idp-vprivacy small{font-size:10px}
 @media(max-width:560px){.idp-verify{padding:17px;border-radius:21px}.idp-vtop{flex-wrap:wrap}.idp-vstatus{margin:0;white-space:normal;justify-self:start}.idp-vsteps{gap:7px;margin:18px 0}.idp-vstep-icon{width:38px;height:38px;border-radius:12px}.idp-vconnector{flex-basis:4%;margin-top:18px}}
 @media(max-width:380px){.idp-verify{padding:15px;border-radius:19px}.idp-vtop{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start}.idp-vbadge{grid-column:1;grid-row:1;width:40px;height:40px;border-radius:12px}.idp-vheading{grid-column:2;grid-row:1;min-width:0}.idp-vheading h3{font-size:20px}.idp-vstatus{grid-column:2;grid-row:2;margin-top:2px;justify-self:start}.idp-vsteps{margin:17px 0}}
+/* Profile page as a rounded bottom sheet with a close (X) button, phones and small tablets only.
+ * From 900px up, desktop.css keeps its own Profile frame (header and mode strip anchored, .pbody scrolls),
+ * which the desktop e2e test checks, so nothing below applies there.
+ * The sheet gets a definite height so desktop.css-style flex sizing works: .pgs > .pgw is a flex column and
+ * .pbody (flex 1 1 0) is the only scroll area. */
+@keyframes idpSheet{from{opacity:0;transform:translateY(28px)}}
+@media(max-width:899px){
+#pg:has(.pgs[data-id="profile"]){background:rgba(3,6,12,.62)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+html body #pg .pgs[data-id="profile"]{position:fixed!important;top:auto!important;left:0!important;right:0!important;margin:0 auto!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;width:min(560px,calc(100% - 16px))!important;height:min(780px,calc(100dvh - 76px - env(safe-area-inset-top,0px)))!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;border-radius:40px!important;border:1px solid var(--line);background:var(--s1,var(--bg))!important;box-shadow:0 -12px 60px rgba(0,0,0,.45);animation:idpSheet .32s cubic-bezier(.2,.8,.2,1)}
+html body #pg .pgs[data-id="profile"] > .pgw{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
+html body #pg .pgs[data-id="profile"] .ph{position:static!important;flex:0 0 auto!important;background:transparent!important;border:0!important;padding:16px 18px 0!important;display:flex!important;align-items:center;justify-content:space-between}
+html body #pg .pgs[data-id="profile"] .ph>span{display:none!important}
+html body #pg .pgs[data-id="profile"] .rts{order:1}
+html body #pg .pgs[data-id="profile"] .ph .bk2{order:2;display:grid!important;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--s2);border:1px solid var(--line);color:var(--txt);cursor:pointer}
+html body #pg .pgs[data-id="profile"] .pbody{position:static!important;display:block;flex:1 1 0!important;min-height:0!important;max-height:100%!important;height:auto!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html body #pg .pgs[data-id="profile"] .pfoot{position:static!important;flex:0 0 auto!important;margin:6px 16px 16px!important}
+}
+@media(prefers-reduced-motion:reduce){html body #pg .pgs[data-id="profile"]{animation:none!important}}
+
 `;
 
 var s = document.createElement("style");
