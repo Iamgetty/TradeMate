@@ -196,6 +196,7 @@ export default function TradeMateRuntime() {
         'identity-pass',
         'pick-page-module',
         'p2p-page-module',
+        'drawer',
       ];
       // Dynamic classic scripts with async=false execute in insertion order.
       // Appending the whole queue avoids serial network waits while preserving
