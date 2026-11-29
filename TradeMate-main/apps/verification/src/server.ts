@@ -191,7 +191,7 @@ async function createVerification(
       request: body as CreateVerificationRequest,
       registry: runtime.coverageRegistry,
       adapters: runtime.providerAdapters,
-      nativeVerificationStages: runtime.nativeVerificationStages,
+      ...(runtime.nativeVerificationStages ? { nativeVerificationStages: runtime.nativeVerificationStages } : {}),
     });
     sendJson(response, 200, { apiVersion: API_VERSION, verification: result, requestId: id });
   } catch (error) {
