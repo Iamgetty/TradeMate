@@ -2,7 +2,7 @@ import { createServer as createNodeServer, type IncomingMessage, type Server, ty
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { CreateVerificationRequest } from './contracts.js';
-import { readBearerToken, HttpAuthenticationError } from './http-authentication.js';
+import { readBearerToken, BearerTokenError } from './bearer-token.js';
 import { OidcTokenValidator, OidcTokenInfrastructureError, OidcTokenValidationError } from './oidc-token-validation.js';
 import { authorizeStatelessVerification, StatelessAuthorizationError } from './stateless-authorization.js';
 import { executeStatelessVerification } from './stateless-verification.js';
@@ -120,7 +120,7 @@ async function createVerification(
       sendError(response, 503, 'authentication_unavailable', 'The authorization service is temporarily unavailable.', id);
       return;
     }
-    if (error instanceof OidcTokenValidationError || error instanceof HttpAuthenticationError) {
+    if (error instanceof OidcTokenValidationError || error instanceof BearerTokenError) {
       sendError(response, 401, 'unauthorized', 'A valid bearer token is required.', id);
       return;
     }
