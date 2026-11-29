@@ -200,7 +200,7 @@ test('verifies the pinned manifest and every file in the full local core bundle'
     const manifestBytes = Buffer.from(JSON.stringify({ version: 1, corePath, langPath, nodeWorkerPath, nodeWorkerSha256: digest(contents.get(nodeWorkerPath)), files }));
     await writeFile(manifestPath, manifestBytes);
     const assets = { manifestPath, manifestSha256: digest(manifestBytes) };
-    assert.deepEqual(await verifyLocalTesseractRuntimeAssets(assets), { corePath, langPath });
+    assert.deepEqual(await verifyLocalTesseractRuntimeAssets(assets), { corePath, langPath, nodeWorkerPath });
 
     await writeFile(join(corePath, coreFiles[0]), 'tampered-core');
     await assert.rejects(() => verifyLocalTesseractRuntimeAssets(assets), /integrity verification/);
