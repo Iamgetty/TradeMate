@@ -54,6 +54,8 @@ A production adapter is acceptable only when all of the following are demonstrat
 - API-key creation/revocation commits its verifier/status change and audit event atomically.
 - Verification acceptance atomically commits the verification record, idempotency record, audit event and outbox event.
 - Enforces unique provisioning request-key hashes; same-key/same-fingerprint retries return the original result, while changed-fingerprint retries fail closed.
+- Enforces a unique active-or-suspended tenant-admin identity key on `(tenant_id, identity_issuer, identity_subject)`. `addTenantAdmin` performs a read-before-create for a useful error, but that read is not a concurrency control; the database uniqueness constraint must arbitrate simultaneous invitations, and the adapter must translate a uniqueness conflict into a safe domain conflict without committing a partial audit event.
+- Enforces provisioning request-key uniqueness in the database and defines concurrent same-key behavior: one transaction creates the tenant graph; a competing same-fingerprint request returns the committed original result after retry/read, while a different-fingerprint request fails closed. A transaction callback alone is not proof of this invariant unless the selected isolation/constraint strategy prevents the race.
 - Enforces tenant + operation + idempotency-key-hash uniqueness and duplicate external-reference rules under concurrent requests.
 - Prevents overlapping active entitlement records for the same tenant/product, or defines a transactionally safe equivalent invariant.
 
