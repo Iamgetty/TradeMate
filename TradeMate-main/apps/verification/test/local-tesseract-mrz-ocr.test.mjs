@@ -6,17 +6,26 @@ const mrz = [
   'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
   'L898902C36UTO7408122F1204159ZE184226B<<<<<10',
 ].join('\n');
-const request = (mediaType = 'image/jpeg') => ({
+const jpeg = (width = 256, height = 256) => Buffer.from([
+  0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
+  (height >> 8) & 0xff, height & 0xff,
+  (width >> 8) & 0xff, width & 0xff,
+  0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00,
+  0xff, 0xd9,
+]);
+const request = (mediaType = 'image/jpeg', image = jpeg()) => ({
   kind: 'government_id', countryCode: 'NG',
   subject: { reference: 'synthetic', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T00:00:00Z', noticeVersion: 'test' },
-  evidence: [{ type: 'government_id_front', mediaType, data: Buffer.from([0xff, 0xd8, 0xff, 0x00]).toString('base64') }],
+  evidence: [{ type: 'government_id_front', mediaType, data: image.toString('base64') }],
 });
 
 test('local OCR returns only bounded two-line TD3-shaped text and always terminates its worker', async () => {
   let terminated = false;
   let receivedBuffer;
+  let parameters;
   const extractor = createLocalTesseractMrzExtractor(async () => ({
+    setParameters: async value => { parameters = value; },
     recognize: async image => {
       receivedBuffer = image;
       return { data: { text: mrz } };
@@ -24,6 +33,7 @@ test('local OCR returns only bounded two-line TD3-shaped text and always termina
     terminate: async () => { terminated = true; },
   }));
   assert.equal(await extractor(request()), mrz);
+  assert.equal(parameters.tessedit_char_whitelist, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<');
   assert.equal(terminated, true);
   assert.ok(receivedBuffer.every(byte => byte === 0));
 });
@@ -35,6 +45,17 @@ test('rejects PDF input before creating an OCR worker', async () => {
     throw new Error('must not create worker');
   });
   assert.equal(await extractor(request('application/pdf')), null);
+  assert.equal(created, false);
+});
+
+test('rejects malformed or oversized image dimensions before creating a worker', async () => {
+  let created = false;
+  const extractor = createLocalTesseractMrzExtractor(async () => {
+    created = true;
+    throw new Error('must not create worker');
+  });
+  assert.equal(await extractor(request('image/jpeg', jpeg(5000, 256))), null);
+  assert.equal(await extractor(request('image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0x00]))), null);
   assert.equal(created, false);
 });
 
