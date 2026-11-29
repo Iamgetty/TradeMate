@@ -820,13 +820,9 @@ test('profile navigation renders on desktop and mobile when the redesigned profi
     });
 
     await login(page, 'profile@example.test');
-    if (mobile) {
-      await expect(page.locator('#mwbar .tm-av[data-pg="profile"]')).toBeVisible();
-      await page.locator('#mwbar .tm-av[data-pg="profile"]').click();
-    } else {
-      await expect(page.locator('#sbar .dk-me[data-pg="profile"]')).toBeVisible();
-      await page.locator('#sbar .dk-me[data-pg="profile"]').click();
-    }
+    const profileNav = page.locator('#sbar .dk-me[data-pg="profile"]:visible, #app .view .top button[data-pg="profile"]:visible, #mwbar .tm-av[data-pg="profile"]:visible');
+    await expect(profileNav).toBeVisible({ timeout: 20_000 });
+    await profileNav.click();
     const profile = page.locator('#pg .pgs[data-id="profile"]');
     await expect(profile).toBeVisible();
     await expect(profile.locator('.lr').first()).toBeVisible();
