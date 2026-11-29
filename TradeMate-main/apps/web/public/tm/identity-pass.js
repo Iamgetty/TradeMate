@@ -15,6 +15,7 @@
   ];
   var BG = ["linear-gradient(135deg,#7aa2f7,#8a7bf6)", "linear-gradient(135deg,#f0829a,#d97bb8)", "linear-gradient(135deg,#f4b95a,#ec7a55)", "linear-gradient(135deg,#6fd1c2,#4aa3e3)"];
   var NM = ["Guy", "Lady", "Cat", "Elderly man"];
+  var XICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   var CSS = `
 .idp-cq{container-type:inline-size}
@@ -173,6 +174,16 @@ html[data-theme="purple"] .idp-cf:before,html[data-theme="purple"] .idp-cb:befor
 .idp-vprivacy small{font-size:10px}
 @media(max-width:560px){.idp-verify{padding:17px;border-radius:21px}.idp-vtop{flex-wrap:wrap}.idp-vstatus{margin:0;white-space:normal;justify-self:start}.idp-vsteps{gap:7px;margin:18px 0}.idp-vstep-icon{width:38px;height:38px;border-radius:12px}.idp-vconnector{flex-basis:4%;margin-top:18px}}
 @media(max-width:380px){.idp-verify{padding:15px;border-radius:19px}.idp-vtop{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start}.idp-vbadge{grid-column:1;grid-row:1;width:40px;height:40px;border-radius:12px}.idp-vheading{grid-column:2;grid-row:1;min-width:0}.idp-vheading h3{font-size:20px}.idp-vstatus{grid-column:2;grid-row:2;margin-top:2px;justify-self:start}.idp-vsteps{margin:17px 0}}
+/* Profile page as a rounded bottom sheet with a close (X) button. */
+#pg:has(.pgs[data-id="profile"]){background:rgba(3,6,12,.62)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+#pg .pgs[data-id="profile"]{position:fixed!important;top:auto!important;right:auto!important;left:50%!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;width:min(560px,calc(100% - 16px))!important;height:auto!important;max-height:calc(100dvh - 76px - env(safe-area-inset-top,0px))!important;overflow-y:auto;border-radius:40px!important;border:1px solid var(--line);background:var(--s1,var(--bg))!important;box-shadow:0 -12px 60px rgba(0,0,0,.45);transform:translateX(-50%);animation:idpSheet .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes idpSheet{from{opacity:0;transform:translate(-50%,28px)}}
+#pg .pgs[data-id="profile"] .ph{position:static!important;background:transparent!important;border:0!important;padding:16px 18px 0;display:flex;align-items:center;justify-content:space-between}
+#pg .pgs[data-id="profile"] .ph>span{display:none}
+#pg .pgs[data-id="profile"] .rts{order:1}
+#pg .pgs[data-id="profile"] .bk2{order:2;width:44px;height:44px;border-radius:50%;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;color:var(--txt);cursor:pointer}
+#pg .pgs[data-id="profile"] .pfoot.idp-strip{position:static!important;margin:6px 16px 16px}
+@media(prefers-reduced-motion:reduce){#pg .pgs[data-id="profile"]{animation:none}}
 
 `;
 
@@ -232,7 +243,7 @@ var s = document.createElement("style");
       var f = FG.reduce(function (a, b) { return a.concat(b[1]); }, []).filter(function (y) { return y[0] === x; })[0] || ["", "more"];
       return '<button class="idp-chip" data-f="' + x + '" style="--h:' + HUE[x] + '">' + ic(f[1], "width:16px;height:16px") + x + "</button>";
     }).join("");
-    return '<header class="ph"><button class="bk2" data-back aria-label="Back">' + ic("left") + '</button><span style="flex:1"></span><div class="rts"><button class="rt" data-pg="support" aria-label="Support">' + ic("headset") + '</button><button class="rt" data-act="uc" data-arg="My info" aria-label="User Center">' + ic("settings") + "</button></div></header>" +
+    return '<header class="ph"><button class="bk2" data-back aria-label="Close">' + XICON + '</button><span style="flex:1"></span><div class="rts"><button class="rt" data-pg="support" aria-label="Support">' + ic("headset") + '</button><button class="rt" data-act="uc" data-arg="My info" aria-label="User Center">' + ic("settings") + "</button></div></header>" +
       '<div class="pbody"><div class="idp-cq"><div class="idp-grid"><div class="idp-l" style="display:grid;gap:14px;align-content:start">' + pass() + verify() + '</div><div class="idp-r"><div class="sec" style="padding-left:2px">RECENTLY USED</div><div class="idp-rc">' + chips + '</div></div></div></div></div>' + strip(e);
   };
 
@@ -309,6 +320,13 @@ var s = document.createElement("style");
       if (box) box.classList.toggle("open", openAcc);
     }
   }, true);
+  // Tapping the dimmed area outside the profile sheet closes it, same as the X button.
+  document.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (!t || t.id !== "pg") return;
+    var b = t.querySelector('.pgs[data-id="profile"] [data-back]');
+    if (b) b.click();
+  });
   // 20 seconds without any activity brings the pass back to its front.
   ["pointerdown", "keydown", "scroll", "touchstart"].forEach(function (n) {
     document.addEventListener(n, function () {
