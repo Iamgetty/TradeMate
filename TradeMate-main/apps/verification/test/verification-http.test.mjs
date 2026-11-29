@@ -20,7 +20,7 @@ const evidenceRequest = {
   countryCode: 'NG',
   subject: { reference: 'integrator-private-reference', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: 'aGVsbG8=' }],
+  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/' }],
 };
 const identity = {
   issuer: 'https://issuer.example.test/', subject: 'integrator-backend',
@@ -33,7 +33,7 @@ const adapter = {
   key: 'approved-ng-kyc',
   capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
   async verify(request) {
-    assert.equal(request.evidence[0].data, 'aGVsbG8=');
+    assert.equal(request.evidence[0].data, '/9j/');
     return {
       check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
       checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
@@ -108,7 +108,7 @@ test('executes an authorized request and returns no submitted identity evidence'
     const payload = await response.json();
     assert.equal(payload.verification.outcome, 'verified');
     assert.equal(JSON.stringify(payload).includes('integrator-private-reference'), false);
-    assert.equal(JSON.stringify(payload).includes('aGVsbG8='), false);
+    assert.equal(JSON.stringify(payload).includes('/9j/'), false);
   });
 });
 
