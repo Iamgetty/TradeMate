@@ -1,10 +1,10 @@
 {
-  "name": "@metadusk/verifire-cli",
+  "name": "@metadusk/identity-cli",
   "version": "0.2.0",
-  "description": "VeriFire terminal installer and independently versioned product selector",
+  "description": "Metadusk Identity terminal installer and independently versioned product selector",
   "type": "module",
   "bin": {
-    "verifire": "./bin/verification.mjs"
+    "metadusk-identity": "./bin/verification.mjs"
   },
   "engines": {
     "node": ">=20"
