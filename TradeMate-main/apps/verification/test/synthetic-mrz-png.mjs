@@ -1,109 +1,28 @@
-import { deflateSync } from 'node:zlib';
+import { spawnSync } from 'node:child_process';
 
-const glyphs = {
-  A:['01110','10001','10001','11111','10001','10001','10001'],
-  B:['11110','10001','10001','11110','10001','10001','11110'],
-  C:['01111','10000','10000','10000','10000','10000','01111'],
-  D:['11110','10001','10001','10001','10001','10001','11110'],
-  E:['11111','10000','10000','11110','10000','10000','11111'],
-  F:['11111','10000','10000','11110','10000','10000','10000'],
-  G:['01111','10000','10000','10111','10001','10001','01111'],
-  H:['10001','10001','10001','11111','10001','10001','10001'],
-  I:['11111','00100','00100','00100','00100','00100','11111'],
-  J:['00111','00010','00010','00010','10010','10010','01100'],
-  K:['10001','10010','10100','11000','10100','10010','10001'],
-  L:['10000','10000','10000','10000','10000','10000','11111'],
-  M:['10001','11011','10101','10101','10001','10001','10001'],
-  N:['10001','11001','10101','10011','10001','10001','10001'],
-  O:['01110','10001','10001','10001','10001','10001','01110'],
-  P:['11110','10001','10001','11110','10000','10000','10000'],
-  Q:['01110','10001','10001','10001','10101','10010','01101'],
-  R:['11110','10001','10001','11110','10100','10010','10001'],
-  S:['01111','10000','10000','01110','00001','00001','11110'],
-  T:['11111','00100','00100','00100','00100','00100','00100'],
-  U:['10001','10001','10001','10001','10001','10001','01110'],
-  V:['10001','10001','10001','10001','10001','01010','00100'],
-  W:['10001','10001','10001','10101','10101','10101','01010'],
-  X:['10001','10001','01010','00100','01010','10001','10001'],
-  Y:['10001','10001','01010','00100','00100','00100','00100'],
-  Z:['11111','00001','00010','00100','01000','10000','11111'],
-  0:['01110','10001','10011','10101','11001','10001','01110'],
-  1:['00100','01100','00100','00100','00100','00100','01110'],
-  2:['01110','10001','00001','00010','00100','01000','11111'],
-  3:['11110','00001','00001','01110','00001','00001','11110'],
-  4:['00010','00110','01010','10010','11111','00010','00010'],
-  5:['11111','10000','10000','11110','00001','00001','11110'],
-  6:['01110','10000','10000','11110','10001','10001','01110'],
-  7:['11111','00001','00010','00100','01000','01000','01000'],
-  8:['01110','10001','10001','01110','10001','10001','01110'],
-  9:['01110','10001','10001','01111','00001','00001','01110'],
-  '<':['00010','00100','01000','10000','01000','00100','00010'],
-};
+const lines = [
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
+  '9876543210ZYXWVUTSRQPONMLKJIHGFEDCBA<<<<<<<<',
+];
 
-const crcTable = new Uint32Array(256);
-for (let n = 0; n < 256; n += 1) {
-  let value = n;
-  for (let k = 0; k < 8; k += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  crcTable[n] = value >>> 0;
-}
-function crc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
-}
-function pngChunk(type, data) {
-  const name = Buffer.from(type);
-  const output = Buffer.alloc(12 + data.length);
-  output.writeUInt32BE(data.length, 0);
-  name.copy(output, 4);
-  data.copy(output, 8);
-  output.writeUInt32BE(crc32(Buffer.concat([name, data])), 8 + data.length);
-  return output;
-}
-
-/** Two non-personal 44-character lines rendered into a high-contrast PNG. */
+/**
+ * Renders a non-personal MRZ fixture with a standard DejaVu monospaced font.
+ * ImageMagick and DejaVu fonts are installed explicitly by the qualification
+ * workflows; using a real font avoids qualifying OCR against hand-drawn glyphs.
+ */
 export function createSyntheticMrzPng() {
-  const width = 1800;
-  const height = 700;
-  const scale = 6;
-  const lines = [
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
-    '9876543210ZYXWVUTSRQPONMLKJIHGFEDCBA<<<<<<<<',
-  ];
-  const raw = Buffer.alloc(height * (width + 1), 255);
-  for (let y = 0; y < height; y += 1) raw[y * (width + 1)] = 0;
+  const result = spawnSync('convert', [
+    '-size', '1200x320', 'xc:white',
+    '-font', 'DejaVu-Sans-Mono-Bold',
+    '-pointsize', '32',
+    '-fill', 'black',
+    '-annotate', '+50+230', lines[0],
+    '-annotate', '+50+272', lines[1],
+    'png:-',
+  ], { encoding: null, maxBuffer: 2 * 1024 * 1024 });
 
-  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-    let x0 = 100;
-    const y0 = 470 + lineIndex * 100;
-    for (const character of lines[lineIndex]) {
-      const glyph = glyphs[character];
-      if (!glyph) throw new Error('Missing synthetic OCR glyph.');
-      for (let gy = 0; gy < 7; gy += 1) {
-        for (let gx = 0; gx < 5; gx += 1) {
-          if (glyph[gy][gx] !== '1') continue;
-          for (let dy = 0; dy < scale; dy += 1) {
-            const row = (y0 + gy * scale + dy) * (width + 1) + 1;
-            for (let dx = 0; dx < scale; dx += 1) raw[row + x0 + gx * scale + dx] = 0;
-          }
-        }
-      }
-      x0 += 6 * scale;
-    }
+  if (result.error || result.status !== 0 || !Buffer.isBuffer(result.stdout) || result.stdout.length === 0) {
+    throw new Error('Could not render the synthetic MRZ fixture with the qualification font.');
   }
-
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 0;
-  header[10] = 0;
-  header[11] = 0;
-  header[12] = 0;
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk('IHDR', header),
-    pngChunk('IDAT', deflateSync(raw, { level: 9 })),
-    pngChunk('IEND', Buffer.alloc(0)),
-  ]);
+  return result.stdout;
 }
