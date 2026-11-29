@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { requireScope, type AuthorizedTenantContext } from './authorization.js';
 import type { CreateVerificationRequest } from './contracts.js';
-import type { VeriFirePersistence, VerificationRequestRecord } from './repository-contracts.js';
+import type { Metadusk IdentityPersistence, VerificationRequestRecord } from './repository-contracts.js';
 
 const OPERATION = 'verification.create';
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._~-]{16,128}$/;
@@ -46,7 +46,7 @@ export interface AcceptVerificationInput {
  * here; a separate worker claims the outbox event after commit.
  */
 export async function acceptVerificationRequest(
-  persistence: VeriFirePersistence,
+  persistence: Metadusk IdentityPersistence,
   input: AcceptVerificationInput,
   now: Date = new Date(),
 ): Promise<{ verification: VerificationRequestRecord; replayed: boolean }> {
