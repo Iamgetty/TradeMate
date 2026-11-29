@@ -55,9 +55,6 @@ export async function executeProviderCheck(
     outcome: result.outcome,
     reasonCodes: [...result.reasonCodes],
     checkedAt: new Date(result.checkedAt).toISOString(),
-    source: {
-      provider: adapter.key,
-      ...(result.source.reference === undefined ? {} : { reference: result.source.reference }),
-    },
+    source: { provider: adapter.key },
   };
 }
