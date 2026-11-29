@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { issueApiKey } from './api-keys.js';
-import type { Metadusk IdentityPersistence } from './repository-contracts.js';
+import type { MetaduskIdentityPersistence } from './repository-contracts.js';
 import { isSupportedApiKeyScope } from './scope-catalogue.js';
 
 export class ApiKeyLifecycleError extends Error {
@@ -31,7 +31,7 @@ export interface CreatedIntegrationKey {
  * Caller must authenticate/authorize the tenant administrator before calling.
  */
 export async function createIntegrationApiKey(
-  persistence: Metadusk IdentityPersistence,
+  persistence: MetaduskIdentityPersistence,
   admin: TenantAdminContext,
   input: CreateIntegrationKeyInput,
   now: Date = new Date(),
@@ -82,7 +82,7 @@ export async function createIntegrationApiKey(
 
 /** Revoke a key and append its audit event in the same transaction. */
 export async function revokeIntegrationApiKey(
-  persistence: Metadusk IdentityPersistence,
+  persistence: MetaduskIdentityPersistence,
   admin: TenantAdminContext,
   keyId: string,
   now: Date = new Date(),
