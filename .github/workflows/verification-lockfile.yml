@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 24.22.1
           cache: npm
-          cache-dependency-path: TradeMate-main/apps/verification/package.json
+          cache-dependency-path: TradeMate-main/apps/verification/package-lock.json
       - name: Generate lockfile from pinned service manifest
         working-directory: TradeMate-main/apps/verification
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -37,6 +37,10 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
+      - name: Install deterministic synthetic fixture renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
       - name: Qualify offline Tesseract engine against synthetic fixture
         working-directory: TradeMate-main/apps/verification
         env:
@@ -44,7 +48,8 @@ jobs:
           METADUSK_TESSERACT_ENG_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz
           METADUSK_TESSERACT_ASSET_OUTPUT: ${{ runner.temp }}/metadusk-tesseract-runtime
         run: |
-          export METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
+          METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
+          export METADUSK_TESSERACT_ENG_SHA256
           package_output="$(npm run package:ocr-assets)"
           printf '%s\n' "$package_output"
           manifest_digest="$(printf '%s\n' "$package_output" | sed -n 's/^METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=//p' | tail -n 1)"
