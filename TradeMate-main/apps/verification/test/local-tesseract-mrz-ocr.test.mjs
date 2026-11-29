@@ -13,6 +13,7 @@ const jpeg = (width = 256, height = 256) => Buffer.from([
   0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00,
   0xff, 0xd9,
 ]);
+const runtimeAssets = { corePath: '/opt/metadusk/tesseract/tesseract-core.wasm.js', langPath: '/opt/metadusk/tesseract/lang', workerPath: '/opt/metadusk/tesseract/worker.min.js' };
 const request = (mediaType = 'image/jpeg', image = jpeg()) => ({
   kind: 'government_id', countryCode: 'NG',
   subject: { reference: 'synthetic', type: 'individual' },
@@ -77,16 +78,16 @@ test('composes the local MRZ stage only with all three distinct remaining engine
   const stage = key => ({ key, run: async () => ({ outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }) });
   const stages = createLocalTesseractTd3PassportStages([
     stage('document_authenticity'), stage('face_match'), stage('liveness'),
-  ]);
+  ], runtimeAssets);
   assert.deepEqual(stages.map(item => item.key), [
     'document_detection', 'document_authenticity', 'face_match', 'liveness',
   ]);
   assert.throws(() => createLocalTesseractTd3PassportStages([
     stage('document_authenticity'), stage('face_match'),
-  ]), /Three distinct/);
+  ], runtimeAssets), /Three distinct/);
   assert.throws(() => createLocalTesseractTd3PassportStages([
     stage('document_authenticity'), stage('face_match'), stage('face_match'),
-  ]), /Three distinct/);
+  ], runtimeAssets), /Three distinct/);
 });
 
 
@@ -151,4 +152,12 @@ test('rejects oversized base64 input before decoding or creating a worker', asyn
   oversized.evidence[0].data = 'A'.repeat(4 * Math.ceil((5 * 1024 * 1024) / 3) + 4);
   assert.equal(await extractor(oversized), null);
   assert.equal(created, false);
+});
+
+
+test('built-in OCR factory requires explicit local runtime assets and rejects remote URLs', () => {
+  assert.throws(() => createLocalTesseractMrzExtractor(), /Local absolute Tesseract/);
+  assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
+    runtimeAssets: { ...runtimeAssets, langPath: 'https://example.invalid/tessdata' },
+  }), /Local absolute Tesseract/);
 });
