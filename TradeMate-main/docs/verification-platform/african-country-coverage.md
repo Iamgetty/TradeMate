@@ -2,147 +2,119 @@
 
 ## Product requirement
 
-Metadusk Identity is designed to support customers and end users across African countries through one stable API. Country support is a first-class platform dimension, not a Nigeria-only implementation with country checks added later.
+Metadusk Identity supports country-aware verification through one stable, headless, server-to-server API. Country support is a first-class platform dimension; it is never inferred from a provider's marketing claim or a neighbouring country's coverage.
 
-"Authentication" must be separated into two distinct jobs:
+Authentication and end-user verification are separate:
 
-1. **Account and integration authentication**: authenticate the developer/business calling Metadusk Identity (API keys now; tenant administrators and stronger authentication to be implemented).
-2. **End-user identity verification**: verify a person or business using the identity evidence and legally available sources appropriate to the person's country and the requested assurance level.
+1. **Integration authentication and authorization:** validate a short-lived RS256 bearer token from an explicitly allowlisted issuer and audience. The signed token carries `tenant_id`, `products` and `scopes` claims. The active authorization gate requires the requested product and `verification:create` scope. There is no API-key registry, tenant database, entitlement database or durable revocation list.
+2. **End-user verification:** evaluate only the evidence and legally available source appropriate to the subject's country, product and approved assurance level.
 
-A valid API key proves which integration is calling. It does not prove the identity of the end user being checked.
+A valid integrator token authenticates the calling backend; it does not prove the identity of the end user being checked. The integrator owns customer-facing UX, notices, consent capture and its own backend. Browser/mobile applications must never receive Metadusk Identity bearer tokens or provider credentials.
 
 ## One API, country-aware verification
 
-The public API should remain consistent across countries. A request identifies:
-- the subject type (person or business);
-- the subject's country of identity or registration using ISO 3166-1 alpha-2;
-- the requested verification product and version;
-- the requested assurance level / checks;
-- a caller-generated idempotency key.
+The implemented route is:
 
-The server resolves the country and product against a versioned coverage registry. Clients must not choose a provider directly or bypass server-side country, entitlement, policy, or scope checks.
+`POST /v1/products/{productId}/verifications`
 
-Illustrative request (contract proposal, not an implemented endpoint):
+The initial request identifies:
+- product path and supported verification `kind`;
+- subject type and opaque integrator reference;
+- country code using ISO 3166-1 alpha-2;
+- explicit consent attestation and notice version;
+- bounded base64 evidence items appropriate to the requested kind.
 
-```json
-{
-  "product": "kyc",
-  "version": "1.0.0",
-  "subject": {
-    "type": "person",
-    "country": "NG"
-  },
-  "assurance": "standard"
-}
-```
+The initial request shapes cover KYC (`individual_identity`, `government_id`, `face_match`, `liveness`), KYB (`business_registry`, `business_ownership`) and biometric (`face_match`, `liveness`). Other catalogue products remain proposals without request/provider implementations. The API reference defines the exact request and response contract.
 
-Do not send identity-document images or full identity numbers in ordinary request metadata. If a future approved provider flow requires sensitive evidence, it must use a separately designed secure upload/token flow with strict access, encryption, retention and deletion controls.
+There is no durable idempotency key, replay registry or result history. The service returns an ephemeral verification ID and a normalized result in the same response. It does not expose a later result-retrieval endpoint.
+
+Evidence is held in request-lifecycle memory only. The current HTTP contract caps the body at 14 MiB, with at most four evidence items, 5 MiB decoded per item and 10 MiB decoded total. The request validator checks evidence envelope, declared media type, base64 encoding and size. Provider adapters must additionally validate actual file signatures/content and provider-specific constraints before any live route is enabled. Evidence is never returned, persisted or logged. Clearing mutable buffers and references is best-effort; managed runtimes do not guarantee physical memory erasure.
 
 ## Country coverage registry
 
-Create a versioned, server-owned registry. Each country/product combination records:
+The service has a typed, versioned, server-owned coverage registry contract. Registry records contain capability and approval metadata only—not identity evidence, provider credentials, provider account login details or raw provider responses.
+
+Each country/product entry records:
 - ISO country code and supported subject type;
-- accepted evidence/document categories (not assumptions about universal document availability);
-- available verification methods and their assurance limits;
-- approved provider adapters and their contractual coverage;
-- local language and localization requirements;
-- consent, lawful-basis, notice and retention requirements;
-- data-residency / cross-border transfer constraints;
-- operational status, effective dates and last review date;
-- known limitations, fallback route and escalation process.
+- accepted evidence/document categories and assurance levels;
+- approved provider adapter identifiers and contractual coverage;
+- policy version, effective date and last review date;
+- legal, provider-contract, security, operations and privacy/transfer approval flags.
 
 Coverage status is explicit:
 - `not_assessed`: research and legal review not completed;
 - `planned`: candidate country, no live capability;
-- `pilot`: restricted, monitored testing only;
-- `live`: approved production route with evidence of operational readiness;
-- `degraded`: a live route is temporarily impaired; policy-approved fallback only;
+- `pilot`: restricted testing only;
+- `live`: all approvals are evidenced and an enabled approved adapter is allowlisted;
+- `degraded`: no automatic fallback; route remains unavailable unless an explicitly approved route is configured;
 - `suspended`: no new checks accepted.
 
-A country is not "supported" merely because a provider advertises broad regional coverage. A product-country pair becomes `live` only after technical tests, provider contract and permitted use, legal/privacy review, security review, operational support, and documented fallback are approved.
+A country/product pair becomes `live` only after technical tests, provider contract and permitted use, legal/privacy review, security review, operational support and country-specific data-transfer/residency approvals are complete. The resolver rejects planned, not-assessed, suspended, degraded, future-effective, mismatched and unapproved routes.
 
 ## Country coverage strategy
 
-- Use ISO 3166-1 alpha-2 identifiers internally; maintain a reviewed country/territory reference list rather than hard-coding country names throughout business logic.
-- Design the registry to cover all African jurisdictions in the agreed product scope. Confirm the exact jurisdiction list with legal/compliance before launch, including how territories and disputed jurisdictions are represented.
-- Assess each country independently. Do not infer national-ID access, document formats, registry connectivity, legal permissions, or provider coverage from a neighbouring country.
-- Support country-specific evidence categories and transliteration/name-matching rules as configurable policy, not scattered conditionals.
-- Support localized user notices and consent experiences where required.
-- Provide a consistent result envelope across countries, while exposing method, assurance, limitations, timestamps and reason codes so a result is never presented as stronger than the underlying check.
-- Where automated checks are unavailable or legally unsuitable, return an explicit `unavailable` / `manual_review_required` outcome. Never silently downgrade assurance or claim a successful verification.
+- Use ISO 3166-1 alpha-2 codes internally; maintain a reviewed country/territory reference list. The current 54-country African-state list is a technical starting point, not a legal definition of every territory or jurisdiction.
+- Assess each jurisdiction independently. Do not infer national-ID access, document formats, registry connectivity, legal permissions or provider coverage from neighbouring countries.
+- Treat country-specific evidence categories, transliteration/name-matching rules and assurance limits as reviewed policy, not scattered conditionals.
+- Integrators own localized end-user notices and consent experiences; Metadusk Identity provides no customer-facing capture UI.
+- Provide a consistent result envelope while exposing method/assurance limitations, timestamps and safe reason codes. Never present a result as stronger than the underlying check.
+- Where automated checks are unavailable or legally unsuitable, return a safe unavailable/inconclusive result; never silently downgrade assurance or claim success.
 
-## Provider routing and fallback
+## Provider routing
 
 Provider adapters are country- and product-scoped. The routing service must:
-1. validate tenant, API-key status, exact scope, entitlement and rate limits;
-2. validate that the requested country/product/assurance combination is enabled;
-3. select only an approved adapter with current contractual and operational status;
-4. apply the relevant data-minimization and transfer policy;
-5. record a minimal audit and provider-execution reference;
-6. normalize provider responses into Metadusk Identity result codes without erasing uncertainty;
-7. use only explicitly approved fallback routes.
+1. validate the signed tenant, product and operation scope;
+2. validate that the requested country/product/assurance combination is explicitly live;
+3. select only an enabled adapter allowlisted for that country, product and assurance level;
+4. enforce data-minimization and approved transfer policy;
+5. pass evidence only in memory to the adapter;
+6. normalize provider output through an allowlist, excluding raw payloads, provider references and exception details;
+7. discard submitted evidence and raw provider response references after the request.
 
-Provider outages must not cause automatic routing to an unapproved provider or cross-border destination. Provider credentials must remain in an approved secret-management system and must never be returned to clients or written to logs.
+Provider outages must not cause automatic routing to an unapproved provider or cross-border destination. Provider credentials must remain in approved server-side secret custody and must never be returned to clients or written to logs. The current PR does not contain a contracted/live provider adapter.
 
 ## Result model principles
 
-A normalized result should distinguish at least:
+The active executor returns a completed result with one normalized outcome:
 - `verified`;
 - `not_verified`;
 - `inconclusive`;
-- `unavailable`;
-- `manual_review_required`;
-- `pending`.
+- `manual_review`;
+- `not_supported`.
 
-It should also identify the product/version, country, verification method category, assurance level, completion time, expiry/recheck guidance where applicable, and safe reason codes. Avoid returning raw provider payloads, full document numbers, biometrics or unnecessary personal data.
+The result identifies the ephemeral verification ID, country, policy version, timestamps, normalized checks, safe reason codes and provider key. It does not include the subject reference, evidence, provider correlation reference, raw provider response or a durable retrieval token. Pending/async results and historical retrieval are not supported.
 
 ## Security, privacy and compliance gates
 
 Before enabling a country/product pair, document:
 - the permitted purpose and lawful basis for the specific check;
-- notices and consent requirements (where applicable);
-- controller/processor roles and provider data-processing terms;
-- cross-border transfer and data-residency analysis;
-- evidence minimization, retention, deletion and data-subject request handling;
-- security controls, incident process and auditability;
+- customer/controller and Metadusk Identity processor/subprocessor roles;
+- source-provider eligibility and written delegation permission;
+- cross-border transfer and data-residency analysis, including remote support access;
+- evidence minimization and request-lifecycle handling;
+- provider no-retention/no-logging commitments and subprocessors;
+- security controls, incident response and operational support;
 - sanctions/AML or other regulated-use restrictions relevant to the product;
-- human review and dispute/correction process for adverse or inconclusive outcomes.
+- human review, dispute and correction process for adverse or inconclusive outcomes.
 
-Do not assume one pan-African privacy or identity law. Requirements must be reviewed per jurisdiction and per provider/data flow. This document is an engineering architecture requirement, not legal advice or a claim of regulatory approval.
+No identity evidence, raw provider response, API key, tenant record, entitlement, verification result, audit event, idempotency record or outbox event may be written to a database, file/object storage, durable queue, cache, logs, traces, analytics or backups. Metadusk Identity is intentionally stateless. It does not promise durable audit, replay protection, immediate per-token revocation, idempotency or historical result retrieval.
+
+Do not assume one pan-African privacy or identity law. Requirements must be reviewed per jurisdiction and provider/data flow. This document is an engineering architecture requirement, not legal advice or a claim of regulatory approval.
 
 ## Rollout plan
 
-1. Define the initial country/jurisdiction inventory and legal review process.
-2. Build the country/product coverage registry and policy evaluation contract before connecting providers.
-3. Select a small pilot set based on lawful access, provider quality, operational readiness and customer need—not presumed market coverage.
-4. Implement mock adapters and contract tests for routing, unavailable states, fallback restrictions, idempotency and audit.
-5. Complete a country-specific approval pack before each pilot/live enablement.
-6. Expand country by country while keeping the API contract stable and publishing an accurate live-coverage matrix.
+1. Maintain the country/jurisdiction inventory and legal review process.
+2. Keep the coverage resolver fail-closed; no country is live until every approval is documented.
+3. Qualify customer demand and institutional/provider access before selecting an integration.
+4. Implement provider adapters and contract tests using synthetic/test identities only.
+5. Validate actual file signatures/content, provider constraints, no-log/no-persistence behavior and normalized response mapping.
+6. Complete a country-specific approval pack before any live enablement.
+7. Expand country by country while publishing an accurate live-coverage matrix.
 
 ## Current implementation status
 
-This is an architecture requirement and implementation plan. The current Metadusk Identity PR does **not** yet contain a live country registry, country-specific document rules, national identity integrations, provider contracts, or live verification routes. No African country should currently be advertised as production-supported on the basis of this document.
+The service contains a typed 54-country African-state reference list, versioned country/product coverage contracts and a fail-closed resolver. It has an authenticated verification HTTP route and an in-memory executor, but the executable service starts without a verification runtime and returns 503 for verification requests unless an explicit OIDC validator, approved coverage registry and approved provider adapters are injected.
 
-The existing persistence-neutral repository contracts and API-key lifecycle services are foundations only. Country policy, coverage records, provider routing and production persistence remain future implementation work.
+No production issuer is configured. No provider has been selected or contracted. No country/product pair is approved as live. The first-wave countries remain research priorities only; none should be advertised as production-supported.
 
-
-## Implemented registry foundation
-
-The service now has a typed, versioned country/product coverage registry contract and a fail-closed resolver in `apps/verification/src/country-coverage.ts`.
-
-- Uses ISO 3166-1 alpha-2 codes and includes a 54-country African-state reference list. This is a technical starting point, not a legal definition of every territory or jurisdiction.
-- Records coverage per country and product, including subject type, assurance level, policy version, effective date and review date.
-- A `live` record is rejected unless legal, provider-contract, security, operations, and privacy/cross-border-transfer approvals are all true and at least one approved adapter is named.
-- Routing selects only an enabled adapter explicitly allowlisted for that country, product and assurance level.
-- Planned, not-assessed, suspended, degraded, future-effective, mismatched and unapproved routes fail closed.
-- The registry stores adapter identifiers and capability metadata only. It has no fields for provider usernames, passwords, API secrets, identity documents, biometric templates or raw identity numbers.
-
-## Credential and evidence boundary
-
-Metadusk Identity must not collect or persist end-user passwords, national-ID portal credentials, or provider account login credentials. Provider authentication material belongs in an independently approved provider-side secret custody arrangement and is not part of the coverage registry or operational records. This code does not select or provision a vault.
-
-A future evidence flow, if legally and contractually necessary, must be separately designed around purpose limitation, secure transfer, minimal processing, short retention and verifiable deletion. It must not turn the platform into a document or credential repository.
-
-## Current implementation status
-
-The registry and routing foundation is implemented and covered by unit tests. It is not yet connected to a production registry store or HTTP verification endpoint. No country/product route is currently declared live, and no provider integration is implied. Each route requires evidence for all approval gates before it can be enabled.
+The service contains no database, repository adapter or persistence integration. Former persistence-oriented tenant provisioning, API-key lifecycle, verification acceptance and outbox prototypes have been removed. Provider access, legal approvals, rate limiting, production issuer operations, provider-specific file validation and independent security review remain release gates.
