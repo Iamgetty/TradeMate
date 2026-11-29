@@ -58,10 +58,12 @@ class InvalidRequestBodyError extends Error {}
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   const contentType = request.headers['content-type'];
   if (typeof contentType !== 'string' || !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType)) {
+    request.resume();
     throw new InvalidRequestBodyError();
   }
   const contentLength = request.headers['content-length'];
   if (contentLength !== undefined && (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_REQUEST_BYTES)) {
+    request.resume();
     throw new RequestBodyTooLargeError();
   }
 
