@@ -48,7 +48,7 @@ test('packages the complete local Tesseract 7 bundle and pins its manifest diges
       METADUSK_TESSERACT_ASSET_OUTPUT: output,
       METADUSK_TESSERACT_ENG_SHA256: digest(languageContents),
     };
-    const result = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [script], { cwd: root, env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const manifestPath = join(output, 'runtime-assets.json');
     const manifestBytes = await readFile(manifestPath);
