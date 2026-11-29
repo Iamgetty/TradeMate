@@ -19,6 +19,11 @@ export interface LocalOcrWorker {
 
 export type LocalOcrWorkerFactory = () => Promise<LocalOcrWorker>;
 
+export interface LocalOcrOptions {
+  /** May shorten the production deadline for tests; cannot extend the 10-second ceiling. */
+  timeoutMs?: number;
+}
+
 function dimensionsWithinLimits(image: Buffer, mediaType: string): boolean {
   let width = 0;
   let height = 0;
@@ -65,7 +70,12 @@ export function createLocalTesseractMrzExtractor(
     logger: () => undefined,
     errorHandler: () => undefined,
   }) as unknown as LocalOcrWorker,
+  options: LocalOcrOptions = {},
 ): MrzTextExtractor {
+  const timeoutMs = options.timeoutMs ?? OCR_TIMEOUT_MS;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > OCR_TIMEOUT_MS) {
+    throw new RangeError('OCR timeout must be between 1 and 10000 milliseconds.');
+  }
   return async (request: CreateVerificationRequest): Promise<string | null> => {
     const evidence = request.evidence.find(item => item.type === 'government_id_front');
     if (!evidence || (evidence.mediaType !== 'image/jpeg' && evidence.mediaType !== 'image/png') ||
@@ -108,7 +118,7 @@ export function createLocalTesseractMrzExtractor(
             timedOut = true;
             void terminateWorker();
             reject(new Error('OCR timeout'));
-          }, OCR_TIMEOUT_MS);
+          }, timeoutMs);
         }),
       ]);
       const text = result?.data?.text;
