@@ -50,7 +50,7 @@ Tenant provisioning, persistent API-key create/revoke, durable verification acce
 
 ## Current implementation status
 
-The branch still contains isolated exploratory persistence-oriented domain modules for tenant provisioning, API-key lifecycle, verification acceptance and outbox processing. They depend on `MetaduskIdentityPersistence`, conflict with the accepted product architecture and are not imported by the active HTTP runtime. They must be removed from the production package before release.
+Persistence-oriented tenant provisioning, API-key lifecycle, verification acceptance, repository contracts and outbox modules have been removed from the service package. The active build contains no persistence adapter or database integration.
 
 The active runtime now includes an authenticated POST verification route, a signed-claim tenant/product/scope gate, bounded evidence request validation, and an in-memory verification executor. The route returns 503 unless an explicit OIDC validator, approved coverage registry and provider adapter runtime is supplied. No live provider, approved production country route or production issuer configuration is currently established.
 
