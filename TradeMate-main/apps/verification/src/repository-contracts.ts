@@ -168,7 +168,8 @@ export interface TenantAdminMembershipRepository {
   findByIdentity(tenantId: string, identityIssuer: string, identitySubject: string): Promise<TenantAdminMembershipRecord | null>;
   findById(tenantId: string, membershipId: string): Promise<TenantAdminMembershipRecord | null>;
   create(record: NewTenantAdminMembership): Promise<TenantAdminMembershipRecord>;
-  updateStatus(tenantId: string, membershipId: string, status: TenantAdminMembershipStatus, updatedAt: string): Promise<boolean>;
+  /** Atomic compare-and-set: update only when the persisted status matches expectedStatus. */
+  transitionStatus(tenantId: string, membershipId: string, expectedStatus: TenantAdminMembershipStatus, nextStatus: TenantAdminMembershipStatus, updatedAt: string): Promise<boolean>;
 }
 
 export interface PlatformProvisioningRepository {
