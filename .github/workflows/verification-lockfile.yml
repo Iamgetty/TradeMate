@@ -4,7 +4,7 @@ on:
   push:
     branches: [feat/standalone-verification-platform]
     paths:
-      - 'TradeMate-main/apps/verification/package.json'
+      - 'TradeMate-main/apps/verification/**'
       - '.github/workflows/verification-lockfile.yml'
       - '.github/workflows/verification-platform.yml'
 
@@ -40,7 +40,7 @@ jobs:
           npm test
       - name: Commit generated lockfile
         run: |
-          if git diff --quiet -- TradeMate-main/apps/verification/package-lock.json; then
+          if [ -z "$(git status --porcelain -- TradeMate-main/apps/verification/package-lock.json)" ]; then
             echo "Verification lockfile is already current."
             exit 0
           fi
