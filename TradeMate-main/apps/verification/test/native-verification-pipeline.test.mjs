@@ -14,10 +14,16 @@ function makeRequest() {
     ],
   };
 }
+const positiveSignals = {
+  document_detection: 'DOCUMENT_VALID',
+  document_authenticity: 'DOCUMENT_AUTHENTICITY_CONFIRMED',
+  face_match: 'FACE_MATCH',
+  liveness: 'LIVENESS_CONFIRMED',
+};
 function makeStages(outcomes = {}) {
   return stageKeys.map(key => ({
     key,
-    run: async () => ({ outcome: outcomes[key] ?? 'verified', reasonCodes: [] }),
+    run: async () => ({ outcome: outcomes[key] ?? 'verified', reasonCodes: [positiveSignals[key]] }),
   }));
 }
 
@@ -72,9 +78,37 @@ test('rejects verified stage results that include contradictory failure reason c
 });
 
 test('rejects verified results containing document, liveness, or identity negative signals', async () => {
-  for (const failureCode of ['DOCUMENT_EXPIRED', 'DOCUMENT_INVALID', 'LIVENESS_FAILED', 'IDENTITY_MISMATCH', 'DATA_MISMATCH']) {
+  for (const failureCode of ['DOCUMENT_EXPIRED', 'DOCUMENT_INVALID', 'DOCUMENT_AUTHENTICITY_FAILED', 'LIVENESS_FAILED', 'IDENTITY_MISMATCH', 'DATA_MISMATCH']) {
     const stages = makeStages();
     stages[0] = { key: 'document_detection', run: async () => ({ outcome: 'verified', reasonCodes: [failureCode] }) };
     await assert.rejects(() => executeNativeVerificationPipeline(makeRequest(), stages), NativeStageExecutionError, failureCode);
   }
+});
+
+
+test('requires a stage-specific positive signal before accepting verified', async () => {
+  for (const key of stageKeys) {
+    const stages = makeStages();
+    stages[stageKeys.indexOf(key)] = {
+      key,
+      run: async () => ({ outcome: 'verified', reasonCodes: [] }),
+    };
+    await assert.rejects(
+      () => executeNativeVerificationPipeline(makeRequest(), stages),
+      NativeStageExecutionError,
+      key,
+    );
+  }
+});
+
+test('does not accept a positive signal belonging to a different stage', async () => {
+  const stages = makeStages();
+  stages[1] = {
+    key: 'document_authenticity',
+    run: async () => ({ outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'] }),
+  };
+  await assert.rejects(
+    () => executeNativeVerificationPipeline(makeRequest(), stages),
+    NativeStageExecutionError,
+  );
 });
