@@ -101,7 +101,7 @@ Only normalized outcomes and minimum operational metadata are returned. Submitte
 
 | HTTP | Code | Meaning |
 |---|---|---|
-| 400 | `invalid_request` / `invalid_verification_request` | Invalid JSON, schema, consent or evidence envelope |
+| 400 | `invalid_request` / `invalid_verification_request` / `invalid_evidence` | Invalid JSON, schema, consent, evidence envelope or provider-specific evidence validation rejection |
 | 401 | `unauthorized` | Missing or invalid bearer token |
 | 403 | `forbidden` | Token lacks tenant/product/scope authorization |
 | 413 | `request_too_large` | Request exceeds body limit |
