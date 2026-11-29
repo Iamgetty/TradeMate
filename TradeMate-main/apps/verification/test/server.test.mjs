@@ -61,14 +61,15 @@ test('unsupported methods are rejected', async () => {
   });
 });
 
-test('all mutating verification and administration endpoints are disabled regardless of injected arguments', async () => {
+test('administration mutations remain disabled and verification requires an explicit stateless runtime', async () => {
   await withServer(async (base) => {
     const requests = [
-      ['/v1/products/kyc/verifications', 'POST'],
       ['/v1/platform/tenants', 'POST'],
       ['/v1/tenants/tenant_123/api-keys', 'POST'],
       ['/v1/tenants/tenant_123/api-keys/key_123', 'DELETE'],
     ];
+    const verification = await fetch(`${base}/v1/products/kyc/verifications`, { method: 'POST' });
+    assert.equal(verification.status, 503);
     for (const [path, method] of requests) {
       const response = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: method === 'DELETE' ? undefined : '{}' });
       assert.equal(response.status, 405, `${method} ${path} must remain disabled`);
@@ -77,7 +78,7 @@ test('all mutating verification and administration endpoints are disabled regard
   });
 });
 
-test('server factory accepts no persistence runtime and exposes only read-only routes', async () => {
+test('server factory does not expose persistence-backed administration routes', async () => {
   const unexpectedRuntime = {
     persistence: { withTransaction: async () => { throw new Error('persistence must never be called'); } },
     coverageRegistry: { version: 'test', entries: [] },
@@ -91,7 +92,9 @@ test('server factory accepts no persistence runtime and exposes only read-only r
   if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
   try {
     const base = `http://127.0.0.1:${address.port}`;
-    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+    const verification = await fetch(`${base}/v1/products/kyc/verifications`, { method: 'POST' });
+    assert.equal(verification.status, 503);
+    const response = await fetch(`${base}/v1/platform/tenants`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
     });
     assert.equal(response.status, 405);
