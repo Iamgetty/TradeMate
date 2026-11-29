@@ -78,11 +78,11 @@ async function main() {
     workerPath,
     integrity,
   };
-  await writeFile(join(output, 'runtime-assets.json'), `${JSON.stringify(manifest, null, 2)}\\n`, { mode: 0o600 });
-  process.stdout.write('Verified and packaged local Tesseract runtime assets.\\n');
+  await writeFile(join(output, 'runtime-assets.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  process.stdout.write('Verified and packaged local Tesseract runtime assets.\n');
 }
 
 main().catch(() => {
-  process.stderr.write('Tesseract asset packaging failed: check local paths and the reviewed SHA-256 manifest.\\n');
+  process.stderr.write('Tesseract asset packaging failed: check local paths and the reviewed SHA-256 manifest.\n');
   process.exitCode = 1;
 });
