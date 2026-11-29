@@ -15,7 +15,7 @@ const PROVIDER_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;
  * Execute one provider check outside any database transaction.
  *
  * The adapter boundary is deliberately narrow: provider output is validated
- * and rebuilt from an allowlist before it can enter VeriFire's domain model.
+ * and rebuilt from an allowlist before it can enter Metadusk Identity's domain model.
  * Raw provider payloads and arbitrary provider error messages are discarded.
  */
 export async function executeProviderCheck(
