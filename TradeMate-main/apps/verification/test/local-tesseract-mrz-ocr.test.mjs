@@ -24,16 +24,19 @@ test('local OCR returns only bounded two-line TD3-shaped text and always termina
   let terminated = false;
   let receivedBuffer;
   let parameters;
+  let recognitionOptions;
   const extractor = createLocalTesseractMrzExtractor(async () => ({
     setParameters: async value => { parameters = value; },
-    recognize: async image => {
+    recognize: async (image, options) => {
       receivedBuffer = image;
+      recognitionOptions = options;
       return { data: { text: mrz } };
     },
     terminate: async () => { terminated = true; },
   }));
   assert.equal(await extractor(request()), mrz);
   assert.equal(parameters.tessedit_char_whitelist, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<');
+  assert.deepEqual(recognitionOptions.rectangle, { left: 0, top: 153, width: 256, height: 103 });
   assert.equal(terminated, true);
   assert.ok(receivedBuffer.every(byte => byte === 0));
 });
