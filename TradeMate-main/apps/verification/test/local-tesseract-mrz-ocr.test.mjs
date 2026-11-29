@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLocalTesseractMrzExtractor } from '../dist/local-tesseract-mrz-ocr.js';
+import { createLocalTesseractMrzExtractor, createLocalTesseractTd3PassportStages } from '../dist/local-tesseract-mrz-ocr.js';
 
 const mrz = [
   'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
@@ -67,4 +67,21 @@ test('rejects oversized and non-MRZ OCR output and terminates worker', async () 
   }));
   assert.equal(await extractor(request()), null);
   assert.equal(terminated, 1);
+});
+
+
+test('composes the local MRZ stage only with all three distinct remaining engines', () => {
+  const stage = key => ({ key, run: async () => ({ outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }) });
+  const stages = createLocalTesseractTd3PassportStages([
+    stage('document_authenticity'), stage('face_match'), stage('liveness'),
+  ]);
+  assert.deepEqual(stages.map(item => item.key), [
+    'document_detection', 'document_authenticity', 'face_match', 'liveness',
+  ]);
+  assert.throws(() => createLocalTesseractTd3PassportStages([
+    stage('document_authenticity'), stage('face_match'),
+  ]), /Three distinct/);
+  assert.throws(() => createLocalTesseractTd3PassportStages([
+    stage('document_authenticity'), stage('face_match'), stage('face_match'),
+  ]), /Three distinct/);
 });
