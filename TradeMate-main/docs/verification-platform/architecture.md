@@ -59,7 +59,7 @@ A provider outage or unavailable jurisdiction must never be represented as a neg
 
 ## Developer experience
 
-The developer-facing surface may include a CLI, SDKs, versioned API, API reference, integration guides, examples, test tooling and a sandbox. These are developer tools, not customer-facing UX. The CLI's local product selection is not a hosted entitlement or proof of authorization.
+The developer-facing surface may include a CLI, SDKs, versioned API, API reference, integration guides, examples, test tooling and a sandbox. These are developer tools, not customer-facing UX. A server-to-server TypeScript integration example is maintained at docs/verification-platform/examples/server-to-server-typescript.md; it uses synthetic illustrative components and does not imply a live provider or entitlement. The CLI's local product selection is not a hosted entitlement or proof of authorization.
 
 The product catalogue currently contains 13 proposed selectable products. Catalogue status is not a claim that those products are implemented, generally available or supported by live providers.
 
