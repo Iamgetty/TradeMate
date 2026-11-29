@@ -94,11 +94,17 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
-function clearEvidence(value: unknown): void {
-  if (!value || typeof value !== 'object' || !('evidence' in value) || !Array.isArray(value.evidence)) return;
-  for (const item of value.evidence) {
-    if (item && typeof item === 'object' && 'data' in item && typeof item.data === 'string') {
-      (item as { data: string }).data = '';
+function clearSensitiveRequest(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  if ('subject' in value && value.subject && typeof value.subject === 'object' &&
+      'reference' in value.subject && typeof value.subject.reference === 'string') {
+    (value.subject as { reference: string }).reference = '';
+  }
+  if ('evidence' in value && Array.isArray(value.evidence)) {
+    for (const item of value.evidence) {
+      if (item && typeof item === 'object' && 'data' in item && typeof item.data === 'string') {
+        (item as { data: string }).data = '';
+      }
     }
   }
 }
@@ -190,7 +196,7 @@ async function createVerification(
     }
     throw error;
   } finally {
-    clearEvidence(body);
+    clearSensitiveRequest(body);
   }
 }
 
