@@ -24,3 +24,12 @@ A future authentication middleware must validate the identity token signature, i
 The provisioning request key is hashed before persistence. A request fingerprint binds that key to the owner identity and exact initial entitlement set. Replaying the same request returns the original tenant; reusing the key with changed parameters fails closed. Production adapters must enforce a unique constraint on the request-key hash and roll back the full transaction on any failure.
 
 **Not implemented:** platform-admin authentication, OIDC token validation, HTTP provisioning routes, tenant-admin login/session UX, or a production persistence adapter. A separate authorization primitive now resolves tenant-scoped membership from claims already validated by an upstream identity layer and enforces owner-only operations. It does not validate tokens itself. This domain service is not externally callable until a trusted platform-admin authorization boundary is built.
+
+
+## Implemented OIDC validation foundation
+
+The service now includes a provider-neutral OIDC JWT validation primitive. It requires an explicit issuer, audience and HTTPS JWKS URI allowlist; does not perform open-ended discovery; validates RS256 signatures against issuer signing keys; checks issuer, audience, authorized-party requirements for multi-audience tokens, subject, expiry, issued-at and not-before claims; and caches JWKS keys for a bounded interval. Unknown issuers, keys, algorithms and malformed tokens fail closed with a generic validation error.
+
+A separate platform-admin authorization primitive accepts only the validated identity result and an explicit issuer/subject grant list. It derives an opaque audit actor identifier and does not trust email, group, role, tenant or actor values from request data.
+
+This is a security foundation, not an enabled login or HTTP middleware. No identity provider, issuer, audience, JWKS endpoint, platform-admin grant, secret or production environment configuration has been selected or installed. No provisioning route is exposed. The current verifier supports RS256 only; adding other signing algorithms requires a separate security review and tests.
