@@ -29,8 +29,12 @@ export interface ProviderAdapter {
 /**
  * Adapters may only be registered after legal authorization, provider access,
  * data-processing terms, retention and country coverage have been reviewed.
- * Implementations must return normalized/redacted results and must not persist
- * raw identity documents, biometrics, national identifiers or provider payloads.
+ * Implementations must return normalized/redacted results and must not persist,
+ * log, trace, cache or retain raw identity documents, biometrics, national
+ * identifiers, credentials or provider payloads. Do not retain request or
+ * response object references after verify() settles. The service clears
+ * writable references as defense-in-depth; that is not a substitute for this
+ * adapter contract or a provider's contractual no-retention commitment.
  */
 export function assertAdapterSupports(
   adapter: ProviderAdapter,
