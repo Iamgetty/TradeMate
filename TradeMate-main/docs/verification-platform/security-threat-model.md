@@ -34,9 +34,9 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Signed `tenant_id`, `products` and `scopes` claims are validated before the authorization helper grants `verification:create`.
 - Tenant/product authorization performs no database lookup and trusts no caller-supplied tenant or entitlement values.
 - Request body limit is 14 MiB; evidence is limited to four items, 5 MiB per item and 10 MiB total.
-- Strict request fields, ISO consent timestamp, evidence-type/product matching and base64 validation.
+- Strict request fields, ISO consent timestamp, evidence-type/product matching, base64 validation and initial JPEG/PNG/PDF signature sniffing against declared media type.
 - Country/product coverage must be explicitly `live` with all approval flags and an enabled approved adapter.
-- Provider output is rebuilt from an allowlist; provider references, raw payloads and exception details are excluded from public results.
+- Provider output is rebuilt from an allowlist; provider references, raw payloads and exception details are excluded from public results. Reason codes must match the fixed platform vocabulary.
 - All HTTP responses use `Cache-Control: no-store`; request buffers and evidence references are cleared where practical.
 - Persistence-based tenant, API-key, verification acceptance, repository and outbox modules have been removed from the active service package.
 - The executable service has no verification runtime by default and returns 503 until explicit configuration is supplied.
@@ -50,7 +50,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 | Signing-key compromise | JWKS allowlist, key strength checks, bounded in-process cache | Rotation/withdrawal runbook; no immediate per-token revocation |
 | Replay or duplicate request | Short-lived token and TLS deployment expectation | No durable replay prevention or idempotency; decide whether an approved stateless nonce/signature scheme is needed |
 | Cross-tenant access | Tenant ID comes only from signed claim; no caller-supplied tenant accepted | Add adversarial cross-tenant integration tests |
-| Oversized or malformed evidence | HTTP and per-item limits; strict envelope validation | Add rate limiting, content-signature validation, decoder hardening and provider-specific size rules |
+| Oversized or malformed evidence | HTTP and per-item limits; strict envelope validation | Add rate limiting, full file parsing/decoder hardening, malformed/polyglot-file defenses and provider-specific size rules |
 | Malicious file or parser exploit | Provider adapters are not live; request type/MIME/size bounded | Validate actual file signatures, safely decode, isolate parser/provider workloads and test malformed/polyglot files |
 | PII leakage through logs/errors | No request logging; generic errors; response excludes evidence, subject and provider references | Add automated log/trace/analytics canary tests and review all deployment middleware |
 | Persistence by provider | Provider contract requires stateless/no-log behavior | Obtain contractual no-retention commitments and verify each provider's subprocessors, region and retention settings |
@@ -64,7 +64,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Token lifetime, signing-key custody, rotation and compromise procedures.
 - Rate limiting and abuse controls that do not persist identity evidence.
 - Provider contracts and adapter-specific no-storage/no-logging review.
-- Actual evidence file-signature/content validation and parser isolation.
+- Full evidence file-format/content validation, safe decoder/parser isolation and malformed/polyglot-file defenses (the generic API layer currently performs prefix signature sniffing only).
 - Country/product legal basis, data-transfer, provider, security and operational approvals.
 - Automated tests proving sensitive data never reaches logs, traces, analytics, caches, errors or durable stores.
 - Independent security review/penetration test of the configured production deployment.
