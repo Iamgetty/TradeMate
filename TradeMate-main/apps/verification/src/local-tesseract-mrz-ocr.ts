@@ -1,6 +1,7 @@
 import { createWorker } from 'tesseract.js';
 import type { CreateVerificationRequest } from './contracts.js';
 import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz-stage.js';
+import type { NativeVerificationStage } from './native-verification-pipeline.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_OCR_TEXT_LENGTH = 256;
@@ -128,4 +129,22 @@ export function createLocalTesseractMrzExtractor(
 /** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */
 export function createLocalTesseractTd3PassportStage() {
   return createTd3MrzValidationStage(createLocalTesseractMrzExtractor());
+}
+
+
+/**
+ * Builds a complete four-stage pipeline using local passport MRZ processing.
+ * The caller must provide independently qualified authenticity, face-match and
+ * liveness stages; this helper does not manufacture or simulate those checks.
+ */
+export function createLocalTesseractTd3PassportStages(
+  additionalStages: readonly NativeVerificationStage[],
+): readonly NativeVerificationStage[] {
+  const expected = ['document_authenticity', 'face_match', 'liveness'] as const;
+  if (additionalStages.length !== expected.length ||
+      new Set(additionalStages.map(stage => stage.key)).size !== expected.length ||
+      expected.some(key => !additionalStages.some(stage => stage.key === key))) {
+    throw new TypeError('Three distinct document-authenticity, face-match and liveness stages are required.');
+  }
+  return [createLocalTesseractTd3PassportStage(), ...additionalStages];
 }
