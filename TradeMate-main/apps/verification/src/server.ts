@@ -260,7 +260,7 @@ async function route(
 }
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
-  return createNodeServer((request, response) => {
+  const server = createNodeServer((request, response) => {
     void route(request, response, runtime).catch(() => {
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
@@ -269,6 +269,11 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
       }
     });
   });
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 120_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 100;
+  return server;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
