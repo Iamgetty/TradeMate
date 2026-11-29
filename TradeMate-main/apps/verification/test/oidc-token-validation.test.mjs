@@ -4,7 +4,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { OidcTokenValidator, OidcTokenValidationError, OidcTokenInfrastructureError } from '../dist/oidc-token-validation.js';
 
 const issuer = 'https://login.example.test/';
-const audience = 'verifire-api';
+const audience = 'metadusk-identity-api';
 const now = 1_800_000_000_000;
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'key-1', use: 'sig', alg: 'RS256' };
