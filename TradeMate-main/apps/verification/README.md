@@ -44,14 +44,14 @@ The service listens on `0.0.0.0:8080` by default. Set `PORT` and `HOST` to overr
 | GET | `/health/ready` | Readiness, including catalogue availability |
 | GET | `/v1/products` | Discover separately selectable products |
 | GET | `/v1/products/:product/versions` | Discover releases for one product |
-| POST | `/v1/products/:product/verifications` | Transient verification request/response; only after stateless auth and approved provider execution are implemented |
+| POST | `/v1/products/:product/verifications` | Authenticated transient verification request/response; disabled unless an explicit issuer, coverage registry and approved adapter runtime is injected |
 
 Tenant provisioning, persistent API-key create/revoke, durable verification acceptance, outbox delivery and repository-backed authorization are not part of the approved runtime.
 
 ## Current implementation status
 
-The branch currently contains exploratory persistence-oriented routes and domain modules for tenant provisioning, API-key lifecycle, verification acceptance and outbox processing. They depend on `MetaduskIdentityPersistence`, conflict with the accepted product architecture and must not be treated as production functionality. They must be removed or isolated before the service is considered aligned.
+The branch still contains isolated exploratory persistence-oriented domain modules for tenant provisioning, API-key lifecycle, verification acceptance and outbox processing. They depend on `MetaduskIdentityPersistence`, conflict with the accepted product architecture and are not imported by the active HTTP runtime. They must be removed from the production package before release.
 
-The active foundation to retain and review includes the independent service shell, health/catalogue endpoints, CLI product catalogue, country capability metadata, provider adapter boundary and research documents. No live verification provider, approved production country route or production stateless authentication configuration is currently established.
+The active runtime now includes an authenticated POST verification route, a signed-claim tenant/product/scope gate, bounded evidence request validation, and an in-memory verification executor. The route returns 503 unless an explicit OIDC validator, approved coverage registry and provider adapter runtime is supplied. No live provider, approved production country route or production issuer configuration is currently established.
 
-All responses should use `Cache-Control: no-store`, strict request size/schema validation, generic safe errors and request IDs that contain no identity information. Request bodies, authorization headers, identity values and raw provider responses must never be logged.
+Verification requests accept bounded base64 evidence in memory only: maximum four evidence items, 5 MiB each and 10 MiB total; the HTTP body is capped at 14 MiB. The initial request contract covers KYC (government ID, face match and liveness), KYB (business registration/ownership) and biometric checks. Other catalogue products remain proposals without request/provider implementations. Responses use `Cache-Control: no-store`; request-body buffers are cleared where practical and evidence references are discarded after execution. Request bodies, authorization headers, identity values and raw provider responses must never be logged. Managed runtimes do not guarantee physical memory erasure.
