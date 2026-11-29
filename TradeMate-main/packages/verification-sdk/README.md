@@ -2,7 +2,16 @@
 
 Server-side TypeScript SDK for the headless Metadusk Identity API. Do not use it in browser/mobile bundles: the bearer token belongs only on the integrator's backend.
 
-## Install
+## Availability
+
+The SDK is implemented in this repository but is **not published to npm** yet. Publication is intentionally blocked until the standalone package, security review and release process are approved. For development, work from this package directory:
+
+```sh
+npm install
+npm test
+```
+
+After an approved release, the intended install command will be:
 
 ```sh
 npm install @metadusk/identity-sdk
