@@ -60,3 +60,21 @@ test('rejects unrecognized provider reason codes', async () => {
   stages[0] = { key: 'document_detection', run: async () => ({ outcome: 'verified', reasonCodes: ['raw-name-123'] }) };
   await assert.rejects(() => executeNativeVerificationPipeline(makeRequest(), stages), NativeStageExecutionError);
 });
+
+
+test('rejects verified stage results that include contradictory failure reason codes', async () => {
+  const request = makeRequest();
+  const stages = makeStages();
+  stages[2] = { key: 'face_match', run: async () => ({ outcome: 'verified', reasonCodes: ['FACE_MATCH', 'FACE_MISMATCH'] }) };
+  await assert.rejects(() => executeNativeVerificationPipeline(request, stages), NativeStageExecutionError);
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(e => e.data === ''));
+});
+
+test('rejects verified results containing document, liveness, or identity negative signals', async () => {
+  for (const failureCode of ['DOCUMENT_EXPIRED', 'DOCUMENT_INVALID', 'LIVENESS_FAILED', 'IDENTITY_MISMATCH', 'DATA_MISMATCH']) {
+    const stages = makeStages();
+    stages[0] = { key: 'document_detection', run: async () => ({ outcome: 'verified', reasonCodes: [failureCode] }) };
+    await assert.rejects(() => executeNativeVerificationPipeline(makeRequest(), stages), NativeStageExecutionError, failureCode);
+  }
+});
