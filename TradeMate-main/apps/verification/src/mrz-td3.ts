@@ -47,14 +47,14 @@ export function parseTd3PassportMrz(input: string): Td3PassportMrz | null {
   if (!line1.startsWith('P<') || !/^[A-Z]{3}$/.test(line1.slice(2, 5))) return null;
 
   const docNumber = line2.slice(0, 9);
-  const docNumberCheck = line2[9];
+  const docNumberCheck = line2.charAt(9);
   const nationality = line2.slice(10, 13);
   const birth = line2.slice(13, 19);
-  const birthCheck = line2[19];
+  const birthCheck = line2.charAt(19);
   const sexRaw = line2[20];
   const expiry = line2.slice(21, 27);
-  const expiryCheck = line2[27];
-  const compositeCheck = line2[43];
+  const expiryCheck = line2.charAt(27);
+  const compositeCheck = line2.charAt(43);
 
   const checks = {
     documentNumber: check(docNumber, docNumberCheck),
