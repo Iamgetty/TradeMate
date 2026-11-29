@@ -8,7 +8,7 @@ const validSample = [
 ].join('\n');
 
 test('parses known ICAO TD3 passport example and validates check digits', () => {
-  const parsed = parseTd3PassportMrz(validSample);
+  const parsed = parseTd3PassportMrz(validSample, new Date('2012-01-01T00:00:00Z'));
   assert.ok(parsed);
   assert.equal(parsed.surname, 'ERIKSSON');
   assert.equal(parsed.givenNames, 'ANNA MARIA');
@@ -16,6 +16,8 @@ test('parses known ICAO TD3 passport example and validates check digits', () => 
   assert.equal(parsed.nationality, 'UTO');
   assert.equal(parsed.birthDateYYMMDD, '740812');
   assert.equal(parsed.expiryDateYYMMDD, '120415');
+  assert.ok(parsed.expiryDateCalendarValid);
+  assert.equal(parsed.expired, false);
   assert.ok(parsed.valid);
   assert.ok(Object.values(parsed.checks).every(Boolean));
 });
@@ -31,5 +33,22 @@ test('reports invalid checksum without falsely marking MRZ valid', () => {
   const parsed = parseTd3PassportMrz(bad);
   assert.ok(parsed);
   assert.equal(parsed.checks.birthDate, false);
+  assert.equal(parsed.valid, false);
+});
+
+test('marks a checksum-valid passport expired using the supplied reference date', () => {
+  const parsed = parseTd3PassportMrz(validSample, new Date('2026-11-29T00:00:00Z'));
+  assert.ok(parsed);
+  assert.ok(Object.values(parsed.checks).every(Boolean));
+  assert.equal(parsed.expiryDateCalendarValid, true);
+  assert.equal(parsed.expired, true);
+  assert.equal(parsed.valid, false);
+});
+
+test('rejects invalid calendar expiry dates', () => {
+  const invalidCalendar = validSample.replace('120415', '321399');
+  const parsed = parseTd3PassportMrz(invalidCalendar, new Date('2026-11-29T00:00:00Z'));
+  assert.ok(parsed);
+  assert.equal(parsed.expiryDateCalendarValid, false);
   assert.equal(parsed.valid, false);
 });
