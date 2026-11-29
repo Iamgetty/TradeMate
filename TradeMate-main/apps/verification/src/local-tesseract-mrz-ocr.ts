@@ -4,6 +4,7 @@ import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_BASE64_LENGTH = 4 * Math.ceil(MAX_IMAGE_BYTES / 3);
 const MAX_OCR_TEXT_LENGTH = 256;
 const OCR_TIMEOUT_MS = 10_000;
 const MAX_IMAGE_DIMENSION = 4096;
@@ -80,7 +81,8 @@ export function createLocalTesseractMrzExtractor(
   return async (request: CreateVerificationRequest): Promise<string | null> => {
     const evidence = request.evidence.find(item => item.type === 'government_id_front');
     if (!evidence || (evidence.mediaType !== 'image/jpeg' && evidence.mediaType !== 'image/png') ||
-        typeof evidence.data !== 'string' || evidence.data.length === 0) return null;
+        typeof evidence.data !== 'string' || evidence.data.length === 0 ||
+        evidence.data.length > MAX_BASE64_LENGTH) return null;
     if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(evidence.data)) return null;
 
     const image = Buffer.from(evidence.data, 'base64');
