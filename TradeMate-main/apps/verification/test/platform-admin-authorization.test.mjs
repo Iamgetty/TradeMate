@@ -5,7 +5,7 @@ import { authorizePlatformAdmin, PlatformAdminAuthorizationError } from '../dist
 const identity = {
   issuer: 'https://identity.example.test/',
   subject: 'opaque-admin-subject',
-  audience: 'verifire-api',
+  audience: 'metadusk-identity-api',
   issuedAt: 1_800_000_000,
   expiresAt: 1_800_000_300,
 };
