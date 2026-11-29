@@ -185,7 +185,7 @@ test('rejects oversized or control-character JWT key identifiers before JWKS loo
     OidcTokenValidationError,
   );
   await assert.rejects(
-    () => validator().validate(token({}, { kid: 'key-1\\u0000' })),
+    () => validator().validate(token({}, { kid: 'key-1\u0000' })),
     OidcTokenValidationError,
   );
 });
