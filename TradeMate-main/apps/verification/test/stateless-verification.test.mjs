@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { executeStatelessVerification } from '../dist/stateless-verification.js';
+import { CoverageUnavailableError } from '../dist/country-coverage.js';
+
+const fixed = new Date('2026-11-29T10:00:00.000Z');
+const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
+const coverage = {
+  version: 'test-v1',
+  entries: [{
+    countryCode: 'NG', productId: 'kyc', status: 'live',
+    supportedSubjectTypes: ['person'], assuranceLevels: ['standard'],
+    approvedAdapterKeys: ['approved-ng-kyc'], policyVersion: 'ng-kyc-v1',
+    effectiveFrom: '2026-01-01T00:00:00.000Z', reviewedAt: '2026-11-01T00:00:00.000Z',
+    approvals,
+  }],
+};
+const request = {
+  kind: 'government_id', countryCode: 'NG',
+  subject: { reference: 'integrator-customer-reference', type: 'individual' },
+  consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
+};
+function setup(verify = async () => ({
+  check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+  checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc', reference: 'opaque-ref' },
+})) {
+  let calls = 0;
+  const adapter = {
+    adapterKey: 'approved-ng-kyc', countryCodes: ['NG'], productIds: ['kyc'],
+    assuranceLevels: ['standard'], status: 'enabled',
+    key: 'approved-ng-kyc',
+    capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
+    verify: async (...args) => { calls += 1; return verify(...args); },
+  };
+  return { adapter, calls: () => calls };
+}
+
+test('executes one approved verification in memory and returns a normalized result without subject evidence', async () => {
+  const { adapter, calls } = setup(async () => ({
+    check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+    checkedAt: '2026-11-29T10:00:01.000Z',
+    source: { provider: 'approved-ng-kyc', reference: 'opaque-ref' },
+    rawPayload: { nationalId: 'must-not-escape' },
+  }));
+  const result = await executeStatelessVerification({
+    tenantId: 'tenant-from-validated-claims', productId: 'kyc', request,
+    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+  });
+  assert.equal(calls(), 1);
+  assert.equal(result.status, 'completed');
+  assert.equal(result.outcome, 'verified');
+  assert.equal(result.countryCode, 'NG');
+  assert.equal(result.policyVersion, 'ng-kyc-v1');
+  assert.equal(result.checks[0].source.provider, 'approved-ng-kyc');
+  assert.equal(JSON.stringify(result).includes('integrator-customer-reference'), false);
+  assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
+});
+
+test('fails closed when country/product coverage is not live', async () => {
+  const { adapter, calls } = setup();
+  await assert.rejects(() => executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyb', request,
+    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+  }), CoverageUnavailableError);
+  assert.equal(calls(), 0);
+});
+
+test('does not expose provider exceptions or raw provider payloads', async () => {
+  const { adapter } = setup(async () => { throw new Error('provider secret and identity payload'); });
+  await assert.rejects(() => executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+  }), (error) => error.message === 'The verification provider could not complete this check.' &&
+    !error.message.includes('identity payload'));
+});
+
+test('requires a validated tenant context and captured consent', async () => {
+  const { adapter, calls } = setup();
+  await assert.rejects(() => executeStatelessVerification({
+    tenantId: '', productId: 'kyc', request, registry: coverage, adapters: [adapter],
+    now: () => new Date(fixed),
+  }), TypeError);
+  await assert.rejects(() => executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc',
+    request: { ...request, consent: { ...request.consent, captured: false } },
+    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+  }), TypeError);
+  assert.equal(calls(), 0);
+});
