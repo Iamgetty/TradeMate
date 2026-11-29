@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { issueApiKey } from './api-keys.js';
 import type { VeriFirePersistence } from './repository-contracts.js';
 
+export class ApiKeyLifecycleError extends Error {
+  constructor(message: string) { super(message); this.name = 'ApiKeyLifecycleError'; }
+}
+
 export interface TenantAdminContext {
   /** Resolved by the trusted admin-authentication layer, never request JSON. */
   tenantId: string;
@@ -32,15 +36,15 @@ export async function createIntegrationApiKey(
   now: Date = new Date(),
 ): Promise<CreatedIntegrationKey> {
   if (!admin.tenantId || !admin.actorId || !admin.requestId || !Number.isFinite(now.getTime())) {
-    throw new Error('A valid authenticated tenant administrator context is required.');
+    throw new ApiKeyLifecycleError('A valid authenticated tenant administrator context is required.');
   }
   if (!Array.isArray(input.scopes) || input.scopes.length === 0 || input.scopes.length > 32 ||
       input.scopes.some((scope) => typeof scope !== 'string' || !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(scope)) ||
       new Set(input.scopes).size !== input.scopes.length) {
-    throw new Error('At least one unique, valid API-key scope is required.');
+    throw new ApiKeyLifecycleError('At least one unique, valid API-key scope is required.');
   }
   if (input.expiresAt !== null && (!Number.isFinite(Date.parse(input.expiresAt)) || Date.parse(input.expiresAt) <= now.getTime())) {
-    throw new Error('API-key expiry must be a valid future timestamp.');
+    throw new ApiKeyLifecycleError('API-key expiry must be a valid future timestamp.');
   }
 
   const issued = issueApiKey();
@@ -48,7 +52,7 @@ export async function createIntegrationApiKey(
   const createdAt = now.toISOString();
   await persistence.withTransaction(async (tx) => {
     const tenant = await tx.tenants.findById(admin.tenantId);
-    if (!tenant || tenant.status !== 'active') throw new Error('Tenant is not eligible for API-key creation.');
+    if (!tenant || tenant.status !== 'active') throw new ApiKeyLifecycleError('Tenant is not eligible for API-key creation.');
     await tx.apiKeys.create({
       id,
       tenantId: admin.tenantId,
