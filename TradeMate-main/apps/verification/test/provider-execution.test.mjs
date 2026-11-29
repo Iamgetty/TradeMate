@@ -25,6 +25,7 @@ function mockAdapter(verify = async () => structuredClone(validResult)) {
   return {
     key: 'mock-ng-id',
     capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
+    validateEvidence: async () => {},
     verify,
   };
 }
@@ -103,4 +104,28 @@ test('best-effort scrubs invalid provider output before returning a generic fail
     ProviderExecutionError,
   );
   assert.equal(retainedResponse.rawPayload.accountNumber, '');
+});
+
+
+test('runs full evidence validation before calling the provider', async () => {
+  const calls = [];
+  const adapter = {
+    ...mockAdapter(async () => { calls.push('verify'); return structuredClone(validResult); }),
+    async validateEvidence() { calls.push('validate'); },
+  };
+  await executeProviderCheck(adapter, request, context);
+  assert.deepEqual(calls, ['validate', 'verify']);
+});
+
+test('fails closed and does not call the provider when evidence validation fails', async () => {
+  let providerCalled = false;
+  const adapter = {
+    ...mockAdapter(async () => { providerCalled = true; return structuredClone(validResult); }),
+    async validateEvidence() { throw new Error('malformed document details'); },
+  };
+  await assert.rejects(
+    executeProviderCheck(adapter, request, context),
+    (error) => error instanceof ProviderExecutionError && !error.message.includes('malformed document'),
+  );
+  assert.equal(providerCalled, false);
 });
