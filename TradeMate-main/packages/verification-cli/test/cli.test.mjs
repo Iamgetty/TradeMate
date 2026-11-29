@@ -70,3 +70,21 @@ test('products can be listed and removed independently', async () => {
     assert.equal(config.products.kyb.version, '1.0.0');
   });
 });
+
+
+test('init rejects service URLs containing credentials, paths, queries or fragments', async () => {
+  await withProject(async (cwd) => {
+    for (const url of [
+      'https://user:pass@verify.example.test',
+      'https://verify.example.test/api',
+      'https://verify.example.test?tenant=untrusted',
+      'https://verify.example.test#fragment',
+      'http://verify.example.test',
+    ]) {
+      const result = run(cwd, 'init', '--url', url);
+      assert.notEqual(result.status, 0, url);
+    }
+    assert.equal(await import('node:fs/promises').then(({ access }) =>
+      access(join(cwd, '.metadusk-identityrc.json')).then(() => true).catch(() => false)), false);
+  });
+});
