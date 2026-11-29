@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { OidcTokenValidator, OidcTokenValidationError } from '../dist/oidc-token-validation.js';
+import { OidcTokenValidator, OidcTokenValidationError, OidcTokenInfrastructureError } from '../dist/oidc-token-validation.js';
 
 const issuer = 'https://login.example.test/';
 const audience = 'verifire-api';
@@ -60,7 +60,7 @@ test('rejects unknown signing keys and malformed tokens', async () => {
     now: () => now,
     fetcher: async () => new Response(JSON.stringify({ keys: [] }), { status: 200 }),
   });
-  await assert.rejects(() => instance.validate(token()), OidcTokenValidationError);
+  await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
   await assert.rejects(() => validator().validate('not-a-jwt'), OidcTokenValidationError);
 });
 
@@ -99,4 +99,20 @@ test('requires explicit HTTPS issuer and JWKS configuration', () => {
   assert.throws(() => new OidcTokenValidator({
     issuers: [{ issuer: 'http://login.example.test/', audience, jwksUri: 'https://login.example.test/jwks' }],
   }));
+});
+
+
+test('JWKS fetch and provider HTTP failures are classified as infrastructure errors', async () => {
+  const networkFailure = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => { throw new Error('network timeout'); },
+  });
+  await assert.rejects(() => networkFailure.validate(token()), OidcTokenInfrastructureError);
+  const httpFailure = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response('unavailable', { status: 503 }),
+  });
+  await assert.rejects(() => httpFailure.validate(token()), OidcTokenInfrastructureError);
 });
