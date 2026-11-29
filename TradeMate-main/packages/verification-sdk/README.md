@@ -53,7 +53,7 @@ const result = await identity.createVerification('kyc', {
 });
 ```
 
-The SDK does not collect consent, capture evidence, store tokens, persist identity data, retry verification requests or retain results. It forwards the request to the configured API and returns the normalized response. Do not expose this SDK or its token provider to end-user clients.
+The SDK does not collect consent, capture evidence, store tokens, persist identity data, retry verification requests or retain results. API responses are read with a 1 MiB ceiling and invalid UTF-8/JSON or oversized bodies are rejected. It forwards the request to the configured API and returns the normalized response. Do not expose this SDK or its token provider to end-user clients.
 
 KYC, KYB and biometric have initial request contracts. Other catalogue products remain proposals. The API returns 503 unless the service has an explicitly configured issuer, country coverage registry and approved provider adapters.
 
