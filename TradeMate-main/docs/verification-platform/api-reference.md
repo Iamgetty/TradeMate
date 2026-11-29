@@ -34,8 +34,8 @@ Example KYC request:
   "kind": "government_id",
   "countryCode": "NG",
   "subject": {
-    "reference": "customer-reference-from-integrator"
-    ,"type": "individual"
+    "reference": "customer-reference-from-integrator",
+    "type": "individual"
   },
   "consent": {
     "captured": true,
