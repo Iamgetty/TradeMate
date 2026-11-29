@@ -1,12 +1,12 @@
-# VeriFire African country authentication and verification architecture
+# Metadusk Identity African country authentication and verification architecture
 
 ## Product requirement
 
-VeriFire is designed to support customers and end users across African countries through one stable API. Country support is a first-class platform dimension, not a Nigeria-only implementation with country checks added later.
+Metadusk Identity is designed to support customers and end users across African countries through one stable API. Country support is a first-class platform dimension, not a Nigeria-only implementation with country checks added later.
 
 "Authentication" must be separated into two distinct jobs:
 
-1. **Account and integration authentication**: authenticate the developer/business calling VeriFire (API keys now; tenant administrators and stronger authentication to be implemented).
+1. **Account and integration authentication**: authenticate the developer/business calling Metadusk Identity (API keys now; tenant administrators and stronger authentication to be implemented).
 2. **End-user identity verification**: verify a person or business using the identity evidence and legally available sources appropriate to the person's country and the requested assurance level.
 
 A valid API key proves which integration is calling. It does not prove the identity of the end user being checked.
@@ -79,7 +79,7 @@ Provider adapters are country- and product-scoped. The routing service must:
 3. select only an approved adapter with current contractual and operational status;
 4. apply the relevant data-minimization and transfer policy;
 5. record a minimal audit and provider-execution reference;
-6. normalize provider responses into VeriFire result codes without erasing uncertainty;
+6. normalize provider responses into Metadusk Identity result codes without erasing uncertainty;
 7. use only explicitly approved fallback routes.
 
 Provider outages must not cause automatic routing to an unapproved provider or cross-border destination. Provider credentials must remain in an approved secret-management system and must never be returned to clients or written to logs.
@@ -121,7 +121,7 @@ Do not assume one pan-African privacy or identity law. Requirements must be revi
 
 ## Current implementation status
 
-This is an architecture requirement and implementation plan. The current VeriFire PR does **not** yet contain a live country registry, country-specific document rules, national identity integrations, provider contracts, or live verification routes. No African country should currently be advertised as production-supported on the basis of this document.
+This is an architecture requirement and implementation plan. The current Metadusk Identity PR does **not** yet contain a live country registry, country-specific document rules, national identity integrations, provider contracts, or live verification routes. No African country should currently be advertised as production-supported on the basis of this document.
 
 The existing persistence-neutral repository contracts and API-key lifecycle services are foundations only. Country policy, coverage records, provider routing and production persistence remain future implementation work.
 
@@ -139,7 +139,7 @@ The service now has a typed, versioned country/product coverage registry contrac
 
 ## Credential and evidence boundary
 
-VeriFire must not collect or persist end-user passwords, national-ID portal credentials, or provider account login credentials. Provider authentication material belongs in an independently approved provider-side secret custody arrangement and is not part of the coverage registry or operational records. This code does not select or provision a vault.
+Metadusk Identity must not collect or persist end-user passwords, national-ID portal credentials, or provider account login credentials. Provider authentication material belongs in an independently approved provider-side secret custody arrangement and is not part of the coverage registry or operational records. This code does not select or provision a vault.
 
 A future evidence flow, if legally and contractually necessary, must be separately designed around purpose limitation, secure transfer, minimal processing, short retention and verifiable deletion. It must not turn the platform into a document or credential repository.
 
