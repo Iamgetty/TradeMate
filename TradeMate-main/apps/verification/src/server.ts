@@ -61,11 +61,11 @@ function parseVerificationRequest(value: unknown): CreateVerificationRequest | n
 }
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   const contentType = request.headers['content-type'];
-  if (typeof contentType !== 'string' || !/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
+  if (typeof contentType !== 'string' || !/^application\/json(?:\s*;|$)/i.test(contentType)) {
     throw new HttpBodyError(415, 'unsupported_media_type', 'Content-Type must be application/json.');
   }
   const declaredLength = request.headers['content-length'];
-  if (declaredLength && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > MAX_REQUEST_BYTES)) {
+  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_REQUEST_BYTES)) {
     throw new HttpBodyError(413, 'request_too_large', 'The request body exceeds the allowed size.');
   }
   const chunks: Buffer[] = [];
@@ -220,7 +220,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const host = process.env.HOST ?? '0.0.0.0';
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
   const server = createVerificationServer();
-  server.listen(port, host, () => process.stdout.write(`VeriFire service listening on ${host}:${port}\\n`));
+  server.listen(port, host, () => process.stdout.write(`VeriFire service listening on ${host}:${port}\n`));
   const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }
