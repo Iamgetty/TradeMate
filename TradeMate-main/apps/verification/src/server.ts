@@ -10,6 +10,7 @@ import { VerificationRequestValidationError } from './request-validation.js';
 import { CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { ProviderExecutionError } from './provider-execution.js';
 import type { ProviderAdapter } from './provider-adapter.js';
+import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
 
 const API_VERSION = 'v1';
 const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -108,6 +109,7 @@ async function createVerification(
   runtime: VerificationServerRuntime | undefined,
   productId: string,
   id: string,
+  rateLimiter: StatelessTenantRateLimiter,
 ): Promise<void> {
   if (!runtime) {
     sendError(response, 503, 'verification_unavailable', 'Verification is not configured for this service instance.', id);
@@ -139,6 +141,14 @@ async function createVerification(
       return;
     }
     throw error;
+  }
+
+  const rateLimit = rateLimiter.consume(authorization.tenantId);
+  if (!rateLimit.allowed) {
+    response.setHeader('retry-after', String(rateLimit.retryAfterSeconds));
+    sendError(response, 429, 'rate_limit_exceeded', 'The tenant request limit has been reached. Retry after the indicated interval.', id);
+    request.resume();
+    return;
   }
 
   let body: unknown;
@@ -187,7 +197,8 @@ async function createVerification(
 async function route(
   request: IncomingMessage,
   response: ServerResponse,
-  runtime?: VerificationServerRuntime,
+  runtime: VerificationServerRuntime | undefined,
+  rateLimiter: StatelessTenantRateLimiter,
 ): Promise<void> {
   const id = requestId();
   const method = request.method ?? 'GET';
@@ -196,7 +207,7 @@ async function route(
   const verificationMatch = /^\/v1\/products\/([a-z][a-z0-9-]{1,63})\/verifications$/.exec(url.pathname);
   if (verificationMatch) {
     if (method === 'POST') {
-      await createVerification(request, response, runtime, verificationMatch[1]!, id);
+      await createVerification(request, response, runtime, verificationMatch[1]!, id, rateLimiter);
       return;
     }
     response.setHeader('allow', 'POST');
@@ -260,8 +271,9 @@ async function route(
 }
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
+  const rateLimiter = new StatelessTenantRateLimiter();
   const server = createNodeServer((request, response) => {
-    void route(request, response, runtime).catch(() => {
+    void route(request, response, runtime, rateLimiter).catch(() => {
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
       } else {
