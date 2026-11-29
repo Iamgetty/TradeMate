@@ -32,7 +32,7 @@ function mockAdapter(verify = async () => structuredClone(validResult)) {
 }
 
 test('executes a compatible provider and returns only normalized allowlisted fields', async () => {
-  const adapter = mockAdapter(async () => ({ ...validResult, rawPayload: { nationalId: 'must-not-escape' } }));
+  const adapter = mockAdapter(async () => ({ ...structuredClone(validResult), rawPayload: { nationalId: 'must-not-escape' } }));
   const result = await executeProviderCheck(adapter, request, context);
   assert.deepEqual(result, {
     check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
@@ -77,7 +77,7 @@ test('provider exceptions are replaced with a generic error without leaking deta
 test('best-effort scrubs adapter-owned raw response graphs and binary buffers', async () => {
   const binaryEvidence = new Uint8Array([9, 8, 7, 6]);
   const retainedResponse = {
-    ...validResult,
+    ...structuredClone(validResult),
     rawPayload: {
       nationalIdentifier: 'sensitive-national-identifier',
       nested: { providerToken: 'provider-secret-token' },
@@ -96,7 +96,7 @@ test('best-effort scrubs adapter-owned raw response graphs and binary buffers', 
 
 test('best-effort scrubs invalid provider output before returning a generic failure', async () => {
   const retainedResponse = {
-    ...validResult,
+    ...structuredClone(validResult),
     outcome: 'unrecognized',
     rawPayload: { accountNumber: 'sensitive-account-number' },
   };
