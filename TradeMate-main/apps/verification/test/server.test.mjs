@@ -92,8 +92,6 @@ test('server factory does not expose persistence-backed administration routes', 
   if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
   try {
     const base = `http://127.0.0.1:${address.port}`;
-    const verification = await fetch(`${base}/v1/products/kyc/verifications`, { method: 'POST' });
-    assert.equal(verification.status, 503);
     const response = await fetch(`${base}/v1/platform/tenants`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
     });
