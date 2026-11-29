@@ -43,6 +43,7 @@ interface LocalTesseractAssetManifest {
 interface VerifiedLocalTesseractRuntimePaths {
   corePath: string;
   langPath: string;
+  nodeWorkerPath: string;
 }
 
 export interface LocalOcrOptions {
@@ -96,6 +97,7 @@ export async function verifyLocalTesseractRuntimeAssets(
     const expectedPaths = {
       corePath: join(root, 'core'),
       langPath: join(root, 'lang'),
+      nodeWorkerPath: manifest.nodeWorkerPath,
     };
     if (manifest.version !== 1 || manifest.corePath !== expectedPaths.corePath ||
         manifest.langPath !== expectedPaths.langPath || !isAbsolute(manifest.nodeWorkerPath) ||
@@ -199,6 +201,7 @@ export function createLocalTesseractMrzExtractor(
       return createWorker('eng', 1, {
         corePath: paths.corePath,
         langPath: paths.langPath,
+        workerPath: paths.nodeWorkerPath,
         cacheMethod: 'none',
         logger: () => undefined,
         errorHandler: () => undefined,
