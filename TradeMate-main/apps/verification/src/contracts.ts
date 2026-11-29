@@ -21,6 +21,21 @@ export type VerificationStatus =
   | 'completed'
   | 'failed';
 
+export type VerificationEvidenceType =
+  | 'government_id_front'
+  | 'government_id_back'
+  | 'selfie'
+  | 'business_registration';
+
+export type VerificationEvidenceMediaType = 'image/jpeg' | 'image/png' | 'application/pdf';
+
+export interface VerificationEvidence {
+  type: VerificationEvidenceType;
+  mediaType: VerificationEvidenceMediaType;
+  /** Base64-encoded evidence; processed in memory and never returned or persisted. */
+  data: string;
+}
+
 export interface CreateVerificationRequest {
   kind: VerificationKind;
   countryCode: string;
@@ -33,9 +48,7 @@ export interface CreateVerificationRequest {
     capturedAt: string;
     noticeVersion: string;
   };
-  callback?: {
-    eventProfile: 'standard';
-  };
+  evidence: readonly VerificationEvidence[];
 }
 
 export interface VerificationCheckResult {
