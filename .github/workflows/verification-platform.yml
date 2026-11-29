@@ -43,6 +43,10 @@ jobs:
       - name: Typecheck and run service tests
         working-directory: TradeMate-main/apps/verification
         run: npm test
+      - name: Install deterministic synthetic fixture renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
       - name: Package offline Tesseract assets and qualify real OCR
         working-directory: TradeMate-main/apps/verification
         env:
@@ -50,7 +54,8 @@ jobs:
           METADUSK_TESSERACT_ENG_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz
           METADUSK_TESSERACT_ASSET_OUTPUT: ${{ runner.temp }}/metadusk-tesseract-runtime
         run: |
-          export METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
+          METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
+          export METADUSK_TESSERACT_ENG_SHA256
           package_output="$(npm run package:ocr-assets)"
           printf '%s\n' "$package_output"
           manifest_digest="$(printf '%s\n' "$package_output" | sed -n 's/^METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=//p' | tail -n 1)"
@@ -84,9 +89,11 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: TradeMate-main/packages/verification-sdk/package-lock.json
       - name: Install SDK dependencies
         working-directory: TradeMate-main/packages/verification-sdk
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Build and test SDK
         working-directory: TradeMate-main/packages/verification-sdk
         run: npm test
