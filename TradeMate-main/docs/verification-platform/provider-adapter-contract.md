@@ -42,6 +42,7 @@ The response may include only the check kind, normalized outcome, canonical reas
 - Unknown provider reason strings and identifier-bearing values are rejected.
 - Raw provider response fields do not survive normalization.
 - Provider exceptions containing secrets or identity data are replaced with a generic error.
+- Synthetic identity and provider-secret canaries never appear in console output, application logs, traces, metrics labels or error telemetry.
 - Unsupported country, product, assurance level or check kind fails before provider invocation.
 - Mandatory `validateEvidence()` executes before `verify()`; malformed or polyglot synthetic fixtures are rejected and provider invocation is skipped.
 - Evidence content parsing, safe decoding and provider-specific limits are enforced.
