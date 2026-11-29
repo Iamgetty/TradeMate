@@ -2,7 +2,7 @@ import { createServer as createNodeServer, type IncomingMessage, type Server, ty
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { CreateVerificationRequest } from './contracts.js';
-import { authorizeProductRequest, type AuthorizationRepositories } from './authorization.js';
+import { authorizeProductRequest, AuthorizationError, type AuthorizationRepositories } from './authorization.js';
 import { readBearerToken, HttpAuthenticationError } from './http-authentication.js';
 import { acceptVerificationRequest, VerificationAcceptanceError } from './verification-acceptance.js';
 import type { VeriFirePersistence } from './repository-contracts.js';
@@ -150,9 +150,12 @@ async function createVerification(request: IncomingMessage, response: ServerResp
     } else if (error instanceof VerificationAcceptanceError) {
       const status = error.code === 'invalid_request' ? 400 : error.code === 'not_authorized' ? 403 : 409;
       sendJson(response, status, { error: { code: error.code, message: error.message, requestId: id } });
-    } else {
-      // Do not disclose whether a key, tenant, entitlement, or repository failed.
+    } else if (error instanceof AuthorizationError) {
+      // Do not disclose whether the key, tenant, or entitlement failed.
       sendJson(response, 401, { error: { code: 'unauthorized', message: 'The supplied credentials are not authorized.', requestId: id } });
+    } else {
+      // Repository outages and unexpected failures are not authentication failures.
+      sendJson(response, 500, { error: { code: 'internal_error', message: 'The verification request could not be processed.', requestId: id } });
     }
   }
 }
