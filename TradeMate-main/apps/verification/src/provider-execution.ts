@@ -1,5 +1,5 @@
 import { ALLOWED_OUTCOMES, type CreateVerificationRequest, type VerificationCheckResult } from './contracts.js';
-import { assertAdapterSupports, type ProviderAdapter, type ProviderVerificationContext } from './provider-adapter.js';
+import { assertAdapterSupports, ProviderEvidenceValidationError, type ProviderAdapter, type ProviderVerificationContext } from './provider-adapter.js';
 
 export class ProviderExecutionError extends Error {
   constructor() {
@@ -117,7 +117,7 @@ export async function executeProviderCheck(
       source: { provider: adapter.key },
     };
   } catch (error) {
-    if (error instanceof ProviderExecutionError) throw error;
+    if (error instanceof ProviderExecutionError || error instanceof ProviderEvidenceValidationError) throw error;
     // Provider exceptions can contain credentials, identifiers or raw payloads.
     throw new ProviderExecutionError();
   } finally {
