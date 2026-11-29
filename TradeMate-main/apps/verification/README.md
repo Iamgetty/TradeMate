@@ -11,7 +11,7 @@ Every installer/integrator must build, test and prepare its own customer-facing 
 The integrator's frontend calls its own backend; that backend calls Metadusk Identity server-to-server. Never expose a Metadusk Identity credential or other server secret in browser/mobile code.
 
 The only bundled customer-facing visual asset is the compact verification watermark:
-- Metadusk Identity's own **Metadusk Identity mark** (brand) symbol.
+- Metadusk Identity brand mark (final artwork pending).
 - **Verified by Metadusk Identity**
 - **Powered by Metadusk Inc.**
 
@@ -50,7 +50,7 @@ Tenant provisioning, persistent API-key create/revoke, durable verification acce
 
 ## Current implementation status
 
-The branch currently contains exploratory persistence-oriented routes and domain modules for tenant provisioning, API-key lifecycle, verification acceptance and outbox processing. They depend on `Metadusk IdentityPersistence`, conflict with the accepted product architecture and must not be treated as production functionality. They must be removed or isolated before the service is considered aligned.
+The branch currently contains exploratory persistence-oriented routes and domain modules for tenant provisioning, API-key lifecycle, verification acceptance and outbox processing. They depend on `MetaduskIdentityPersistence`, conflict with the accepted product architecture and must not be treated as production functionality. They must be removed or isolated before the service is considered aligned.
 
 The active foundation to retain and review includes the independent service shell, health/catalogue endpoints, CLI product catalogue, country capability metadata, provider adapter boundary and research documents. No live verification provider, approved production country route or production stateless authentication configuration is currently established.
 
