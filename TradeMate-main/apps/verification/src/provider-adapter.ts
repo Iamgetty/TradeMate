@@ -20,6 +20,14 @@ export interface ProviderAdapter {
   readonly key: string;
   readonly capabilities: ProviderCapabilities;
 
+  /**
+   * Fully parse and validate every submitted evidence file before any provider
+   * call. Implementations must use bounded, safe decoding and reject malformed,
+   * truncated, polyglot, unsupported or policy-incompatible content. Signature
+   * sniffing in the generic HTTP layer is only an early filter, not validation.
+   */
+  validateEvidence(request: CreateVerificationRequest): Promise<void>;
+
   verify(
     request: CreateVerificationRequest,
     context: ProviderVerificationContext,
