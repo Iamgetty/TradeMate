@@ -71,9 +71,9 @@ The existing African market research and qualification documents are diligence a
 
 ## Current implementation boundary
 
-The current PR contains exploratory persistence-oriented domain code and HTTP handlers that depend on a `MetaduskIdentityPersistence` adapter. Those pieces conflict with this accepted product architecture and must not be treated as production-ready or enabled. They must be removed or isolated and replaced only after a stateless authentication and request/response design is approved.
+The current PR still contains isolated exploratory persistence-oriented domain modules that depend on a `MetaduskIdentityPersistence` adapter. They conflict with this accepted product architecture, are not imported by the active HTTP runtime, and must be removed from the production package before release.
 
-The existing health/catalogue service, CLI catalogue, product selection workflow, country capability metadata, provider adapter contracts and research documents are foundations to review against this architecture. Do not claim that a live verification path or production provider exists.
+The active service now has health/catalogue endpoints, a gated authenticated verification POST route, a signed-claim authorization helper, strict bounded evidence validation and an in-memory provider execution helper. The route returns unavailable unless a runtime is explicitly configured with an approved OIDC validator, country coverage registry and provider adapters. No live verification provider, approved production issuer configuration or production country route has been established. KYC, KYB and biometric have initial request shapes; the other catalogue products remain proposals without implemented request/provider paths.
 
 ## Infrastructure and change control
 
