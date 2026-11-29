@@ -116,3 +116,13 @@ test('JWKS fetch and provider HTTP failures are classified as infrastructure err
   });
   await assert.rejects(() => httpFailure.validate(token()), OidcTokenInfrastructureError);
 });
+
+
+test('classifies unusable JWKS signing-key data as provider infrastructure failure', async () => {
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(JSON.stringify({ keys: [{ kty: 'EC', kid: 'unsupported' }] }), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
+});
