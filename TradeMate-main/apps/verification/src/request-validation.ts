@@ -73,7 +73,7 @@ export function validateCreateVerificationRequest(
       !hasOnlyKeys(value.consent, ['captured', 'capturedAt', 'noticeVersion']) ||
       value.consent.captured !== true ||
       typeof value.consent.capturedAt !== 'string' ||
-      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value.consent.capturedAt) ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value.consent.capturedAt) ||
       !Number.isFinite(Date.parse(value.consent.capturedAt)) ||
       Date.parse(value.consent.capturedAt) > now.getTime() + MAX_FUTURE_CONSENT_SKEW_MS ||
       typeof value.consent.noticeVersion !== 'string' ||
