@@ -54,6 +54,8 @@ test('executes one approved verification in memory and returns a normalized resu
   assert.equal(result.countryCode, 'NG');
   assert.equal(result.policyVersion, 'ng-kyc-v1');
   assert.equal(result.checks[0].source.provider, 'approved-ng-kyc');
+  assert.equal('reference' in result.checks[0].source, false);
+  assert.equal(JSON.stringify(result).includes('opaque-ref'), false);
   assert.equal(JSON.stringify(result).includes('integrator-customer-reference'), false);
   assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
   assert.equal(JSON.stringify(result).includes(request.evidence[0].data), false);
