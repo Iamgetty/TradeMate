@@ -57,7 +57,7 @@ async function main() {
   const langPath = join(output, 'lang');
   const workerPath = join(output, 'worker.min.js');
   const manifestPath = join(output, 'runtime-assets.json');
-  const sourcePaths = [coreSource, dirname(workerSource), dirname(languageSource)].map(resolve);
+  const sourcePaths = [coreSource, dirname(workerSource), dirname(languageSource)].map(value => resolve(value));
   for (const source of sourcePaths) {
     const relativeSource = relative(source, output);
     if (relativeSource === '' || (!relativeSource.startsWith('..') && !relativeSource.startsWith('/'))) {
@@ -86,13 +86,13 @@ async function main() {
   for (const file of await listFiles(corePath)) files[`core/${file}`] = await sha256(join(corePath, file));
 
   const manifest = { version: 1, corePath, langPath, workerPath, files };
-  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\\n`);
+  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(manifestPath, manifestBytes, { mode: 0o600 });
   const manifestDigest = createHash('sha256').update(manifestBytes).digest('hex');
-  process.stdout.write(`METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=${manifestDigest}\\n`);
+  process.stdout.write(`METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=${manifestDigest}\n`);
 }
 
 main().catch(() => {
-  process.stderr.write('Tesseract asset packaging failed: check local Tesseract 7 sources and the reviewed English-data SHA-256.\\n');
+  process.stderr.write('Tesseract asset packaging failed: check local Tesseract 7 sources and the reviewed English-data SHA-256.\n');
   process.exitCode = 1;
 });
