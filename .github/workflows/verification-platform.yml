@@ -43,6 +43,23 @@ jobs:
       - name: Typecheck and run service tests
         working-directory: TradeMate-main/apps/verification
         run: npm test
+      - name: Package offline Tesseract assets and qualify real OCR
+        working-directory: TradeMate-main/apps/verification
+        env:
+          METADUSK_TESSERACT_CORE_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/tesseract.js-core
+          METADUSK_TESSERACT_WORKER_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/tesseract.js/dist/worker.min.js
+          METADUSK_TESSERACT_ENG_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz
+          METADUSK_TESSERACT_ASSET_OUTPUT: ${{ runner.temp }}/metadusk-tesseract-runtime
+        run: |
+          export METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
+          package_output="$(npm run package:ocr-assets)"
+          printf '%s\\n' "$package_output"
+          manifest_digest="$(printf '%s\\n' "$package_output" | sed -n 's/^METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=//p' | tail -n 1)"
+          test -n "$manifest_digest"
+          METADUSK_TESSERACT_QUALIFICATION=1 \\
+            METADUSK_TESSERACT_ASSET_MANIFEST_PATH="$METADUSK_TESSERACT_ASSET_OUTPUT/runtime-assets.json" \\
+            METADUSK_TESSERACT_ASSET_MANIFEST_SHA256="$manifest_digest" \\
+            node --test test/local-tesseract-real-engine.test.mjs
 
   verification-cli:
     name: Verification CLI tests
