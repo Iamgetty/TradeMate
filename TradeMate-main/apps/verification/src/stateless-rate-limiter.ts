@@ -1,3 +1,5 @@
+import { performance } from 'node:perf_hooks';
+
 export interface RateLimitDecision {
   allowed: boolean;
   retryAfterSeconds: number;
@@ -33,7 +35,7 @@ export class StatelessTenantRateLimiter {
     this.limit = options.limit ?? 60;
     this.windowMs = options.windowMs ?? 60_000;
     this.maxTenants = options.maxTenants ?? 10_000;
-    this.now = options.now ?? Date.now;
+    this.now = options.now ?? performance.now.bind(performance);
     if (!Number.isSafeInteger(this.limit) || this.limit < 1 || this.limit > 100_000 ||
         !Number.isSafeInteger(this.windowMs) || this.windowMs < 1_000 || this.windowMs > 3_600_000 ||
         !Number.isSafeInteger(this.maxTenants) || this.maxTenants < 1 || this.maxTenants > 100_000) {
