@@ -53,12 +53,12 @@ jobs:
         run: |
           export METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
           package_output="$(npm run package:ocr-assets)"
-          printf '%s\\n' "$package_output"
-          manifest_digest="$(printf '%s\\n' "$package_output" | sed -n 's/^METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=//p' | tail -n 1)"
+          printf '%s\n' "$package_output"
+          manifest_digest="$(printf '%s\n' "$package_output" | sed -n 's/^METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=//p' | tail -n 1)"
           test -n "$manifest_digest"
-          METADUSK_TESSERACT_QUALIFICATION=1 \\
-            METADUSK_TESSERACT_ASSET_MANIFEST_PATH="$METADUSK_TESSERACT_ASSET_OUTPUT/runtime-assets.json" \\
-            METADUSK_TESSERACT_ASSET_MANIFEST_SHA256="$manifest_digest" \\
+          METADUSK_TESSERACT_QUALIFICATION=1 \
+            METADUSK_TESSERACT_ASSET_MANIFEST_PATH="$METADUSK_TESSERACT_ASSET_OUTPUT/runtime-assets.json" \
+            METADUSK_TESSERACT_ASSET_MANIFEST_SHA256="$manifest_digest" \
             node --test test/local-tesseract-real-engine.test.mjs
 
   verification-cli:
