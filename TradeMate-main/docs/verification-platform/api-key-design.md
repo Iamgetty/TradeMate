@@ -1,11 +1,20 @@
-# VeriFire integration API key design
+# VeriFire authentication and credential boundary
 
-The VeriFire service-side primitive issues cryptographically random integration keys with the `vfy_live_` prefix. The plaintext is returned to the caller once; the caller must copy it into their own secret manager. The service persists only a SHA-256 verifier and a short display prefix.
+**Status: Stateless design required; the former persistent API-key registry proposal is not approved.**
 
-The primitive uses Node's cryptographic random generator and constant-time comparison. It does not persist keys, create tenants, issue entitlements, or expose an HTTP onboarding endpoint. Those operations require a reviewed persistence model, tenant ownership model, rotation/revocation semantics, audit trail and rate limiting.
+The previous `vfy_live_` API-key primitive creates a verifier intended for persistent storage. That design is incompatible with VeriFire's accepted no-storage requirement and must not be wired into production routes.
 
-Never store an integration key in `.verifirerc.json`, source control, logs, analytics or error messages. A local CLI product selection is not proof of entitlement.
+VeriFire must not persist API keys, key verifiers, tenant records, entitlements, revocation lists or audit records. Do not introduce a database or other durable registry to support authentication.
 
-## Supported API-key scopes
+A stateless credential proposal must be designed and reviewed before implementation. It must specify:
+- Cryptographic verification without a persistent lookup.
+- Issuer and tenant binding, allowed product/scope claims, audience and expiry.
+- Signing-key custody, rotation and compromise response.
+- The exact limitations for immediate revocation, replay prevention and historical audit.
+- How integrator secrets remain exclusively on the integrator's backend.
 
-The current HTTP surface supports one scope: `verification:create`, which authorizes submission to `POST /v1/products/:product/verifications`. API-key creation rejects unknown scopes rather than issuing keys that cannot authorize any implemented operation. Add future scopes only alongside their route-level enforcement and regression tests; do not infer `read`, `kyc:submit` or other permissions from product identifiers.
+Do not claim immediate revocation, durable replay protection or per-key usage history unless a reviewed stateless mechanism actually provides it. Prefer short-lived credentials where appropriate, but do not select a signing scheme or claim production readiness without a threat-model review.
+
+Never store an integration secret in `.verifirerc.json`, source control, logs, analytics or error messages. A local CLI product selection is not proof of entitlement.
+
+The former `verification:create` scope catalogue may inform a future stateless token claim design, but its presence does not authorize the current persistent key lifecycle implementation.
