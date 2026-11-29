@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { OutboxRecord, VeriFirePersistence } from './repository-contracts.js';
+import type { OutboxRecord, Metadusk IdentityPersistence } from './repository-contracts.js';
 
 const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,47}$/;
 const DEFAULT_MAX_ATTEMPTS = 8;
@@ -48,7 +48,7 @@ export function outboxRetryDelayMs(attempt: number): number {
  * before acknowledgement.
  */
 export async function dispatchOutboxBatch(
-  persistence: VeriFirePersistence,
+  persistence: Metadusk IdentityPersistence,
   options: DispatchOutboxOptions,
 ): Promise<DispatchOutboxSummary> {
   const now = options.now ?? new Date();
