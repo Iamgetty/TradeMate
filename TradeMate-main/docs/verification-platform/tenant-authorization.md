@@ -1,8 +1,8 @@
-# VeriFire tenant and product authorization boundary
+# Metadusk Identity tenant and product authorization boundary
 
 **Status: Stateless authorization design required; persistent tenant/membership/entitlement model is not approved.**
 
-VeriFire must not persist tenant records, tenant administrator memberships, product entitlements, provisioning requests, audit events or API-key records. The former repository-backed authorization and provisioning proposal is superseded by the stateless/no-storage architecture.
+Metadusk Identity must not persist tenant records, tenant administrator memberships, product entitlements, provisioning requests, audit events or API-key records. The former repository-backed authorization and provisioning proposal is superseded by the stateless/no-storage architecture.
 
 Any future request authorization must derive tenant identity, product permissions and scopes from a cryptographically verifiable, short-lived authorization context or another explicitly reviewed stateless mechanism. Caller-supplied tenant IDs, roles, issuer/subject values or entitlement claims must never be trusted without cryptographic validation and an approved issuer/audience policy.
 
