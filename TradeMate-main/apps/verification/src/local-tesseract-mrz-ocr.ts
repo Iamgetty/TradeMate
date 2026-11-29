@@ -94,11 +94,16 @@ export function createLocalTesseractMrzExtractor(
 
     let worker: LocalOcrWorker | undefined;
     let timedOut = false;
-    let terminated = false;
-    const terminateWorker = async (): Promise<void> => {
-      if (!worker || terminated) return;
-      terminated = true;
-      try { await worker.terminate(); } catch { /* best-effort worker shutdown */ }
+    let termination: Promise<void> | undefined;
+    const terminateWorker = (): Promise<void> => {
+      if (!worker) return Promise.resolve();
+      if (!termination) {
+        const activeWorker = worker;
+        termination = (async () => {
+          try { await activeWorker.terminate(); } catch { /* best-effort worker shutdown */ }
+        })();
+      }
+      return termination;
     };
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -109,6 +114,10 @@ export function createLocalTesseractMrzExtractor(
           throw new Error('OCR timeout');
         }
         await worker.setParameters?.({ tessedit_char_whitelist: MRZ_WHITELIST });
+        if (timedOut) {
+          await terminateWorker();
+          throw new Error('OCR timeout');
+        }
         return worker.recognize(image, {}, { text: true });
       })();
       const result = await Promise.race([
