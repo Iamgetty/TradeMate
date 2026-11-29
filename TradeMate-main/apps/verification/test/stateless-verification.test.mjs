@@ -36,6 +36,7 @@ function setup(verify = async () => ({
     assuranceLevels: ['standard'], status: 'enabled',
     key: 'approved-ng-kyc',
     capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
+    validateEvidence: async () => {},
     verify: async (...args) => { calls += 1; return verify(...args); },
   };
   return { adapter, calls: () => calls };
