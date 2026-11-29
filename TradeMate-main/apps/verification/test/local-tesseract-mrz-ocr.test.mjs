@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLocalTesseractMrzExtractor, createLocalTesseractTd3PassportStages } from '../dist/local-tesseract-mrz-ocr.js';
+import { createLocalTesseractMrzExtractor, createLocalTesseractTd3PassportStages, verifyLocalTesseractRuntimeAssets } from '../dist/local-tesseract-mrz-ocr.js';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const mrz = [
   'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
@@ -13,7 +17,21 @@ const jpeg = (width = 256, height = 256) => Buffer.from([
   0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00,
   0xff, 0xd9,
 ]);
-const runtimeAssets = { corePath: '/opt/metadusk/tesseract/tesseract-core.wasm.js', langPath: '/opt/metadusk/tesseract/lang', workerPath: '/opt/metadusk/tesseract/worker.min.js' };
+const coreFiles = [
+  'tesseract-core.wasm.js', 'tesseract-core-simd.wasm.js',
+  'tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js',
+];
+const digest = value => createHash('sha256').update(value).digest('hex');
+const runtimeAssets = {
+  corePath: '/opt/metadusk/tesseract/core',
+  langPath: '/opt/metadusk/tesseract/lang',
+  workerPath: '/opt/metadusk/tesseract/worker.min.js',
+  integrity: {
+    workerSha256: 'a'.repeat(64),
+    englishDataSha256: 'b'.repeat(64),
+    coreSha256: Object.fromEntries(coreFiles.map(name => [name, 'c'.repeat(64)])),
+  },
+};
 const request = (mediaType = 'image/jpeg', image = jpeg()) => ({
   kind: 'government_id', countryCode: 'NG',
   subject: { reference: 'synthetic', type: 'individual' },
@@ -155,9 +173,41 @@ test('rejects oversized base64 input before decoding or creating a worker', asyn
 });
 
 
-test('built-in OCR factory requires explicit local runtime assets and rejects remote URLs', () => {
-  assert.throws(() => createLocalTesseractMrzExtractor(), /Local absolute Tesseract/);
+test('built-in OCR factory requires local paths and a complete SHA-256 manifest', () => {
+  assert.throws(() => createLocalTesseractMrzExtractor(), /runtime assets/);
   assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
     runtimeAssets: { ...runtimeAssets, langPath: 'https://example.invalid/tessdata' },
-  }), /Local absolute Tesseract/);
+  }), /runtime asset paths/);
+  assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
+    runtimeAssets: { ...runtimeAssets, integrity: undefined },
+  }), /runtime assets/);
+});
+
+test('validates Tesseract asset directory layout and every pinned SHA-256 digest', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'metadusk-ocr-assets-'));
+  const corePath = join(root, 'core');
+  const langPath = join(root, 'lang');
+  const workerPath = join(root, 'worker.min.js');
+  await Promise.all([mkdir(corePath), mkdir(langPath)]);
+  const contents = new Map([
+    [workerPath, 'synthetic-worker'],
+    [join(langPath, 'eng.traineddata.gz'), 'synthetic-language-data'],
+    ...coreFiles.map((name, index) => [join(corePath, name), `synthetic-core-${index}`]),
+  ]);
+  try {
+    for (const [file, value] of contents) await writeFile(file, value);
+    const integrity = {
+      workerSha256: digest(contents.get(workerPath)),
+      englishDataSha256: digest(contents.get(join(langPath, 'eng.traineddata.gz'))),
+      coreSha256: Object.fromEntries(coreFiles.map(name => [
+        name, digest(contents.get(join(corePath, name))),
+      ])),
+    };
+    const assets = { corePath, langPath, workerPath, integrity };
+    await verifyLocalTesseractRuntimeAssets(assets);
+    await writeFile(workerPath, 'tampered-worker');
+    await assert.rejects(() => verifyLocalTesseractRuntimeAssets(assets), /integrity verification/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
