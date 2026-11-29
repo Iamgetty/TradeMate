@@ -80,7 +80,7 @@ Documented methods include `getPermissionByLevel`, `searchByNIN`, `searchByDemo`
 
 Dear NINAuth Team,
 
-We are assessing a privacy-preserving, server-to-server identity-verification integration for Metadusk Metadusk Identity. Before selecting an approved integration route, we would appreciate written clarification on eligibility and the required contracting structure.
+We are assessing a privacy-preserving, server-to-server identity-verification integration for Metadusk Identity. Before selecting an approved integration route, we would appreciate written clarification on eligibility and the required contracting structure.
 
 In particular, please confirm:
 - whether a non-Nigerian technology platform may participate as an authorized processor/subprocessor for a Nigerian enterprise applicant;
@@ -134,7 +134,7 @@ Official references:
 
 Dear NIA IVSP Team,
 
-We are assessing a server-to-server integration with the NIA Identity Verification System Platform for Metadusk Metadusk Identity, a headless verification service intended to support institutions through their own customer-facing applications and backend systems.
+We are assessing a server-to-server integration with the NIA Identity Verification System Platform for Metadusk Identity, a headless verification service intended to support institutions through their own customer-facing applications and backend systems.
 
 Before submitting a formal application, please clarify:
 - whether a Ghanaian customer may be the direct NIA applicant and contracting institution while Metadusk Identity participates as its authorized processor/subprocessor;
@@ -207,7 +207,7 @@ Official references:
 
 Dear eCitizen / Health ID Support Team,
 
-We are assessing the official Health ID service for a potential institutional integration with Metadusk Metadusk Identity, a headless, server-to-server verification platform. We understand from the public Health ID materials that authorized entities may use biometric eKYC with liveness and matching against NRB records.
+We are assessing the official Health ID service for a potential institutional integration with Metadusk Identity, a headless, server-to-server verification platform. We understand from the public Health ID materials that authorized entities may use biometric eKYC with liveness and matching against NRB records.
 
 Before any technical or commercial commitment, please direct us to the responsible NRB/Health ID institutional onboarding team and clarify:
 - eligibility and application requirements for private-sector and foreign institutions;
@@ -276,7 +276,7 @@ Official references:
 
 Dear NIRA Team,
 
-We are assessing a privacy-preserving institutional integration with the National Identification Register for Metadusk Metadusk Identity, a headless verification platform. We reviewed the Registration of Persons (Access and Use of Information) Regulations, 2015 and NIRA's published PKI-secured-services initiative describing citizen e-consent for eKYC and point-of-service verification of digitally signed documents.
+We are assessing a privacy-preserving institutional integration with the National Identification Register for Metadusk Identity, a headless verification platform. We reviewed the Registration of Persons (Access and Use of Information) Regulations, 2015 and NIRA's published PKI-secured-services initiative describing citizen e-consent for eKYC and point-of-service verification of digitally signed documents.
 
 Please advise:
 - whether NIRA is currently onboarding third-party providers under the PKI-secured-services initiative;
@@ -362,7 +362,7 @@ Official references:
 
 Dear NIDA / RISA Team,
 
-We are conducting an initial institutional-access assessment for Metadusk Metadusk Identity, a headless, server-to-server verification platform. We have reviewed NIDA's public digital identity programme information and RISA's 2026 procurement and consolidated clarifications for biometric verification endpoint technologies supporting the Single Digital Identity ecosystem.
+We are conducting an initial institutional-access assessment for Metadusk Identity, a headless, server-to-server verification platform. We have reviewed NIDA's public digital identity programme information and RISA's 2026 procurement and consolidated clarifications for biometric verification endpoint technologies supporting the Single Digital Identity ecosystem.
 
 Before considering any application or technical work, please clarify:
 - whether SDID/National Population Register verification is available to private-sector institutions and the applicable eligibility/contracting route;
@@ -433,7 +433,7 @@ Official references:
 
 1. Is the upgraded OVS currently onboarding new private-sector customers, and what categories of legal entities qualify?
 2. Must the applicant be a South African-incorporated entity, locally registered foreign company, FIC accountable institution, or another regulated entity? Can a foreign platform apply directly?
-3. Can a South African customer be the OVS contracting party while Metadusk Metadusk Identity is its expressly named operator/technical processor or sub-operator? Is prior written DHA approval required for that delegation?
+3. Can a South African customer be the OVS contracting party while Metadusk Identity is its expressly named operator/technical processor or sub-operator? Is prior written DHA approval required for that delegation?
 4. Does DHA permit a technology provider to serve multiple customer institutions through a single approved connection, or must each customer contract and connect independently?
 5. What is the current application, due-diligence, security assessment and contracting process, and what evidence of lawful purpose/consent is required?
 6. Please provide current OVS API/interface specifications, authentication, encryption, network connectivity, certificate/key custody, test environment and certification procedure.
@@ -470,7 +470,7 @@ Official references:
 
 Dear Department of Home Affairs Team,
 
-We are assessing the Department's upgraded National Population Register Online Verification Service for a potential institutional integration with Metadusk Metadusk Identity, a headless, server-to-server verification platform.
+We are assessing the Department's upgraded National Population Register Online Verification Service for a potential institutional integration with Metadusk Identity, a headless, server-to-server verification platform.
 
 The Department's public announcements confirm that the upgraded OVS supports government and private-sector users and that the 2025 Digital Partnership Model provides participating banks with secure API-based integration. We would appreciate referral to the team responsible for new private-sector OVS onboarding and clarification of:
 - eligibility and application requirements for a new private-sector applicant;
@@ -498,7 +498,7 @@ Kind regards,
 
 Dear CIPC APIVerse Team,
 
-We are evaluating CIPC's Companies API and beneficial-ownership API for Metadusk Metadusk Identity, a headless business-verification platform.
+We are evaluating CIPC's Companies API and beneficial-ownership API for Metadusk Identity, a headless business-verification platform.
 
 Please confirm foreign-provider eligibility, subscription and production approval requirements, current pricing, available company and beneficial-ownership fields, API documentation and test facilities. We would also appreciate clarification on whether Metadusk Identity may provide API-derived verification results to customer institutions as a paid service, and whether a customer may hold its own CIPC subscription while Metadusk Identity operates as its expressly authorized operator. Please specify any restrictions on caching, retention, redistribution, resale, sub-licensing, audit, rate limits and onward disclosure.
 
@@ -609,7 +609,7 @@ Sources:
 
 ### Questions for PDPC / Egyptian counsel
 
-1. Which controller/processor licence or permit category applies to Metadusk Metadusk Identity if it processes Egyptian identity data solely on documented customer instructions?
+1. Which controller/processor licence or permit category applies to Metadusk Identity if it processes Egyptian identity data solely on documented customer instructions?
 2. Must Metadusk Identity appoint a local representative, and can the representative authenticate on Digital Egypt and submit all PDPC applications for a foreign legal entity?
 3. Which separate authorization/licence is required for biometric or other sensitive personal data processing, and is explicit consent also required?
 4. What cross-border transfer licence/permit applies to each destination and data category? Does the PDPC require destination-specific safeguards, local storage or prior approval for remote access/support?
@@ -625,7 +625,7 @@ Sources:
 
 Dear Central Bank of Egypt Team,
 
-We are assessing the Digital Financial Identity platform established under the CBE's August 2026 eKYC regulations for a potential institutional integration with Metadusk Metadusk Identity, a headless, server-to-server verification platform.
+We are assessing the Digital Financial Identity platform established under the CBE's August 2026 eKYC regulations for a potential institutional integration with Metadusk Identity, a headless, server-to-server verification platform.
 
 Please clarify the eligibility and onboarding route for licensed entities, whether an eligible Egyptian bank or licensed institution may appoint Metadusk Identity as its expressly authorized foreign technology supplier/processor, and whether a separate approval is required for each customer integration. We would also appreciate the current platform rules, technical specifications, sandbox and certification process, permitted identity/biometric methods and result fields, consent requirements, local hosting and cybersecurity controls, outsourcing and cross-border requirements, fees and service levels.
 
@@ -647,7 +647,7 @@ Dear Team,
 
 We are assessing Egypt's biometric verification and e-signature integration platform announced in August 2026, including the pilot for licensed telecom operators and its coordination with the Civil Status Sector.
 
-Please clarify whether participation is currently limited to licensed telecom operators, whether additional regulated institutions or technology providers may apply, and whether an eligible Egyptian institution may sponsor Metadusk Metadusk Identity as an expressly authorized foreign processor/technical supplier. Please also provide the responsible contracting authority, eligibility criteria, application and approval process, API/interface specifications, sandbox, permitted verification methods and fields, local hosting and security requirements, consent and retention rules, cross-border restrictions, fees and SLA.
+Please clarify whether participation is currently limited to licensed telecom operators, whether additional regulated institutions or technology providers may apply, and whether an eligible Egyptian institution may sponsor Metadusk Identity as an expressly authorized foreign processor/technical supplier. Please also provide the responsible contracting authority, eligibility criteria, application and approval process, API/interface specifications, sandbox, permitted verification methods and fields, local hosting and security requirements, consent and retention rules, cross-border restrictions, fees and SLA.
 
 We will not request credentials or process live identity data during this assessment. Please advise the formal institutional enquiry route and required documents.
 
@@ -665,7 +665,7 @@ Kind regards,
 
 Dear FRA Team,
 
-We are assessing how Metadusk Metadusk Identity, a headless verification platform, could support an FRA-regulated Egyptian institution with national-ID authenticity checks, mobile-line ownership verification, AML/watchlist screening and auditable OTP evidence.
+We are assessing how Metadusk Identity, a headless verification platform, could support an FRA-regulated Egyptian institution with national-ID authenticity checks, mobile-line ownership verification, AML/watchlist screening and auditable OTP evidence.
 
 Please identify the applicable current consolidated rules, including Resolution No. 186 of 2024 and Resolution No. 133 of 2026, and clarify the obligations applying to the regulated institution versus its fintech outsourcing service provider. In particular, please advise whether a foreign verification platform requires prior approval, notification, local representation or local contracting; which source providers and verification methods are acceptable; and what outsourcing, cybersecurity, audit, data-residency, cross-border and incident requirements apply.
 
@@ -789,7 +789,7 @@ Official references:
 
 Madame, Monsieur,
 
-Nous réalisons une étude préliminaire sur les possibilités légales d'intégration institutionnelle avec la Direction de l'Automatisation des Fichiers (DAF) pour Metadusk Metadusk Identity, une plateforme de vérification sans interface utilisateur hébergée, fonctionnant exclusivement par échanges serveur-à-serveur.
+Nous réalisons une étude préliminaire sur les possibilités légales d'intégration institutionnelle avec la Direction de l'Automatisation des Fichiers (DAF) pour Metadusk Identity, une plateforme de vérification sans interface utilisateur hébergée, fonctionnant exclusivement par échanges serveur-à-serveur.
 
 Nous avons consulté les informations publiques du Ministère relatives à la carte nationale d'identité biométrique ainsi que les communiqués de la DAF de février et septembre 2026. Nous souhaiterions être orientés vers le service compétent et obtenir des précisions sur les points suivants :
 - l'existence d'un service de vérification de l'identité ou du statut d'une carte destiné aux institutions privées, distinct du service de délivrance des cartes ;
@@ -816,7 +816,7 @@ Cordialement,
 
 Madame, Monsieur,
 
-Nous évaluons un modèle de traitement pour Metadusk Metadusk Identity, une plateforme de vérification sans interface utilisateur destinée à fonctionner comme sous-traitant technique d'institutions clientes. Nous souhaitons confirmer les formalités applicables au titre de la loi n° 2008-12 avant toute intégration ou collecte de données.
+Nous évaluons un modèle de traitement pour Metadusk Identity, une plateforme de vérification sans interface utilisateur destinée à fonctionner comme sous-traitant technique d'institutions clientes. Nous souhaitons confirmer les formalités applicables au titre de la loi n° 2008-12 avant toute intégration ou collecte de données.
 
 Pour un cas d'usage de vérification d'identité pouvant impliquer un numéro national d'identification, des données biométriques et un traitement technique par un prestataire étranger, pourriez-vous préciser :
 - les formalités de déclaration et les autorisations préalables requises au titre des articles 18, 20 et 22 ;
