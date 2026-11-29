@@ -139,3 +139,16 @@ test('does not start recognition after the deadline expires during worker config
   assert.equal(recognitionStarted, false);
   assert.equal(terminated, true);
 });
+
+
+test('rejects oversized base64 input before decoding or creating a worker', async () => {
+  let created = false;
+  const extractor = createLocalTesseractMrzExtractor(async () => {
+    created = true;
+    throw new Error('worker must not be created');
+  });
+  const oversized = request();
+  oversized.evidence[0].data = 'A'.repeat(4 * Math.ceil((5 * 1024 * 1024) / 3) + 4);
+  assert.equal(await extractor(oversized), null);
+  assert.equal(created, false);
+});
