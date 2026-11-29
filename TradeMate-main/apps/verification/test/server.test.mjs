@@ -59,3 +59,14 @@ test('unsupported methods are rejected', async () => {
     assert.equal(response.headers.get('allow'), 'GET, HEAD');
   });
 });
+
+test('HEAD requests return GET-equivalent headers without a response body', async () => {
+  await withServer(async (base) => {
+    const get = await fetch(`${base}/v1/products`);
+    const head = await fetch(`${base}/v1/products`, { method: 'HEAD' });
+    assert.equal(head.status, get.status);
+    assert.equal(head.headers.get('content-type'), get.headers.get('content-type'));
+    assert.equal(head.headers.get('content-length'), get.headers.get('content-length'));
+    assert.equal(await head.text(), '');
+  });
+});
