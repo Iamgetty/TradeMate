@@ -64,7 +64,7 @@ export class MetaduskIdentityError extends Error {
   }
 }
 
-const JWT_BEARER_PATTERN = /^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/;
+const JWT_BEARER_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 export class MetaduskIdentityClient {
   private readonly baseUrl: string;
@@ -91,7 +91,7 @@ export class MetaduskIdentityClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await this.getAccessToken();
-    if (typeof token !== 'string' || token.length < 32 || token.length > 16_384 || /\s/.test(token)) {
+    if (typeof token !== 'string' || token.length < 32 || token.length > 16_384 || !JWT_BEARER_PATTERN.test(token)) {
       throw new TypeError('The access-token provider returned an invalid bearer token.');
     }
     const headers = new Headers(init.headers);
