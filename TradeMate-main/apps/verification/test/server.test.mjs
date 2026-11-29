@@ -56,7 +56,7 @@ test('unsupported methods are rejected', async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/v1/products`, { method: 'PATCH' });
     assert.equal(response.status, 405);
-    assert.equal(response.headers.get('allow'), 'GET, HEAD, POST');
+    assert.equal(response.headers.get('allow'), 'GET, HEAD, POST, DELETE');
   });
 });
 
@@ -121,4 +121,58 @@ test('HEAD requests are bodyless across all public routes and error responses', 
       assert.equal(await head.text(), '', `HEAD response included a body for ${route}`);
     }
   });
+});
+
+
+test('platform tenant provisioning is disabled without runtime configuration', async () => {
+  await withServer(async (base) => {
+    const response = await fetch(`${base}/v1/platform/tenants`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}'
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, 'admin_api_unavailable');
+  });
+});
+
+test('tenant API-key administration is disabled without runtime configuration', async () => {
+  await withServer(async (base) => {
+    const create = await fetch(`${base}/v1/tenants/tenant_123/api-keys`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ scopes: ['kyc:submit'], expiresAt: null })
+    });
+    assert.equal(create.status, 503);
+    assert.equal((await create.json()).error.code, 'admin_api_unavailable');
+    const revoke = await fetch(`${base}/v1/tenants/tenant_123/api-keys/key_123`, { method: 'DELETE' });
+    assert.equal(revoke.status, 503);
+    assert.equal((await revoke.json()).error.code, 'admin_api_unavailable');
+  });
+});
+
+test('platform and tenant administration reject unauthenticated identities before persistence access', async () => {
+  let persistenceCalls = 0;
+  const runtime = {
+    persistence: { withTransaction: async () => { persistenceCalls += 1; throw new Error('unexpected persistence access'); } },
+    coverageRegistry: { version: 'test', entries: [] },
+    providerAdapters: [],
+    oidcValidator: { validate: async () => { throw new Error('invalid token'); } },
+    platformAdminGrants: []
+  };
+  const server = createVerificationServer(runtime);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    const base = `http://127.0.0.1:${address.port}`;
+    const headers = { authorization: `Bearer ${'a'.repeat(48)}`, 'content-type': 'application/json' };
+    const platform = await fetch(`${base}/v1/platform/tenants`, { method: 'POST', headers, body: '{}' });
+    assert.equal(platform.status, 401);
+    const tenant = await fetch(`${base}/v1/tenants/tenant_123/api-keys`, { method: 'POST', headers, body: '{}' });
+    assert.equal(tenant.status, 401);
+    assert.equal(persistenceCalls, 0);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });
