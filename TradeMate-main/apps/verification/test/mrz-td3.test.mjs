@@ -56,3 +56,25 @@ test('rejects invalid calendar expiry dates', () => {
   assert.equal(parsed.expiryDateCalendarValid, false);
   assert.equal(parsed.valid, false);
 });
+
+
+function mrzCheck(value) {
+  const weights = [7, 3, 1];
+  const digit = char => char === '<' ? 0 : /[0-9]/.test(char) ? Number(char) : char.charCodeAt(0) - 55;
+  return String([...value].reduce((sum, char, index) => sum + digit(char) * weights[index % 3], 0) % 10);
+}
+
+test('rejects impossible birth calendar dates even when all MRZ checksums are valid', () => {
+  const lines = validSample.split('\\n');
+  const second = lines[1].split('');
+  second.splice(13, 6, ...'991332');
+  second[19] = mrzCheck(second.slice(13, 19).join(''));
+  second[43] = mrzCheck(
+    second.slice(0, 10).join('') + second.slice(13, 20).join('') + second.slice(21, 43).join(''),
+  );
+  const parsed = parseTd3PassportMrz(lines[0] + '\\n' + second.join(''), new Date('2026-11-29T00:00:00Z'));
+  assert.ok(parsed);
+  assert.ok(Object.values(parsed.checks).every(Boolean));
+  assert.equal(parsed.birthDateCalendarValid, false);
+  assert.equal(parsed.valid, false);
+});
