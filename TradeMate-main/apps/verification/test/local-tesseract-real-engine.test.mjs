@@ -11,23 +11,11 @@ const enabled = process.env.METADUSK_TESSERACT_QUALIFICATION === '1';
 
 test('real local Tesseract engine recognizes a synthetic MRZ fixture offline', { skip: !enabled }, async () => {
   const fixturePath = process.env.METADUSK_TESSERACT_FIXTURE_PATH;
-  const corePath = process.env.METADUSK_TESSERACT_CORE_PATH;
-  const langPath = process.env.METADUSK_TESSERACT_LANG_PATH;
-  const workerPath = process.env.METADUSK_TESSERACT_WORKER_PATH;
-  const integrity = {
-    workerSha256: process.env.METADUSK_TESSERACT_WORKER_SHA256,
-    englishDataSha256: process.env.METADUSK_TESSERACT_ENG_SHA256,
-    coreSha256: {
-      'tesseract-core.wasm.js': process.env.METADUSK_TESSERACT_CORE_WASM_JS_SHA256,
-      'tesseract-core-simd.wasm.js': process.env.METADUSK_TESSERACT_CORE_SIMD_WASM_JS_SHA256,
-      'tesseract-core-lstm.wasm.js': process.env.METADUSK_TESSERACT_CORE_LSTM_WASM_JS_SHA256,
-      'tesseract-core-simd-lstm.wasm.js': process.env.METADUSK_TESSERACT_CORE_SIMD_LSTM_WASM_JS_SHA256,
-    },
-  };
+  const manifestPath = process.env.METADUSK_TESSERACT_ASSET_MANIFEST_PATH;
+  const manifestSha256 = process.env.METADUSK_TESSERACT_ASSET_MANIFEST_SHA256;
   assert.ok(typeof fixturePath === 'string' && isAbsolute(fixturePath), 'an absolute synthetic fixture path is required');
-  assert.ok(typeof corePath === 'string' && isAbsolute(corePath));
-  assert.ok(typeof langPath === 'string' && isAbsolute(langPath));
-  assert.ok(typeof workerPath === 'string' && isAbsolute(workerPath));
+  assert.ok(typeof manifestPath === 'string' && isAbsolute(manifestPath));
+  assert.match(manifestSha256 ?? '', /^[a-f0-9]{64}$/i);
 
   const image = await readFile(fixturePath);
   assert.ok(image.length > 0 && image.length <= 5 * 1024 * 1024, 'fixture must be at most 5 MiB');
@@ -36,7 +24,7 @@ test('real local Tesseract engine recognizes a synthetic MRZ fixture offline', {
     : extension.endsWith('.jpg') || extension.endsWith('.jpeg') ? 'image/jpeg' : null;
   assert.ok(mediaType, 'synthetic fixture must be PNG or JPEG');
 
-  const runtimeAssets = { corePath, langPath, workerPath, integrity };
+  const runtimeAssets = { manifestPath, manifestSha256 };
   await verifyLocalTesseractRuntimeAssets(runtimeAssets);
   const extractor = createLocalTesseractMrzExtractor(undefined, { runtimeAssets });
   const recognized = await extractor({
