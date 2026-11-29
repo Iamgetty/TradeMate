@@ -18,7 +18,17 @@ export function createTd3MrzValidationStage(extractMrz: MrzTextExtractor): Nativ
       if (!text) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
       const parsed = parseTd3PassportMrz(text);
       if (!parsed) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
-      return parsed.valid
+      const valid = parsed.valid;
+      // Clear parsed identity fields best-effort before returning the normalized result.
+      parsed.surname = '';
+      parsed.givenNames = '';
+      parsed.documentNumber = '';
+      parsed.nationality = '';
+      parsed.birthDateYYMMDD = '';
+      parsed.expiryDateYYMMDD = '';
+      parsed.issuingState = '';
+      parsed.documentCode = '';
+      return valid
         ? { outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'] }
         : { outcome: 'not_verified', reasonCodes: ['DOCUMENT_INVALID'] };
     },
