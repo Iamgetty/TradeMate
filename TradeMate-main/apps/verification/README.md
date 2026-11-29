@@ -48,6 +48,10 @@ The service listens on `0.0.0.0:8080` by default. Set `PORT` and `HOST` to overr
 
 Tenant provisioning, persistent API-key create/revoke, durable verification acceptance, outbox delivery and repository-backed authorization are not part of the approved runtime.
 
+## Developer SDK
+
+The server-side TypeScript package `@metadusk/identity-sdk` provides product discovery, version discovery and verification request methods. It requests a short-lived bearer token for each API call, does not cache credentials and does not automatically retry verification requests. It must be used only from the integrator's backend, never browser/mobile code.
+
 ## Current implementation status
 
 Persistence-oriented tenant provisioning, API-key lifecycle, verification acceptance, repository contracts and outbox modules have been removed from the service package. The active build contains no persistence adapter or database integration.
