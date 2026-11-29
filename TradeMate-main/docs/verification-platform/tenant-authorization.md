@@ -23,8 +23,8 @@ The issuer that signs these claims is responsible for deciding which tenant rece
 
 Issuer onboarding, signing-key custody/rotation runbooks, incident response and production configuration require explicit approval. The implementation does not claim immediate per-token revocation, durable replay protection, idempotency, audit history or key usage history. Short token lifetimes and issuer-side key rotation are the available stateless controls; their operational parameters must be agreed before production.
 
-## Superseded prototype code
+## Removed persistence-based prototype
 
-`tenant-provisioning.ts`, `tenant-admin-membership-lifecycle.ts`, `tenant-admin-authorization.ts`, `platform-admin-authorization.ts`, `authorization.ts`, and the repository-backed HTTP administration routes are exploratory persistence-oriented prototypes. They are not production capabilities and must be removed or isolated from the active service unless redesigned to meet the accepted stateless requirement.
+The former repository-backed tenant provisioning, membership, API-key, verification acceptance and outbox modules have been deleted from the service package. The active runtime has no persistence adapter or database dependency.
 
-The OIDC validator and stateless authorization helper are foundations only. No verification HTTP route is enabled and no production issuer configuration has been approved.
+The OIDC validator and stateless authorization helper are foundations only. The verification HTTP route remains disabled unless an explicitly configured issuer, country coverage registry and approved provider adapters are supplied. No production issuer configuration has been approved.
