@@ -286,3 +286,32 @@ test('P2P page module uses explicit live state and cache dependencies', async ({
   expect(result.changed).toContain('data-arg="included"');
   expect(result.changed).not.toContain('data-arg="out-of-range"');
 });
+
+
+test('profile navigation opens the redesigned profile renderer after runtime modules load', async ({ page }) => {
+  await isolateApi(page);
+  await page.goto('/app');
+  await expectPublicLanding(page);
+
+  // The profile renderer is installed by identity-pass.js after app.js.
+  // Wait for that registration before exercising the real delegated data-pg click path.
+  await expect.poll(() => page.evaluate(() => {
+    return typeof (window as Window & { PG?: { profile?: unknown } }).PG?.profile;
+  })).toBe('function');
+
+  await page.evaluate(() => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.dataset.pg = 'profile';
+    trigger.textContent = 'Open profile test trigger';
+    document.body.appendChild(trigger);
+    trigger.click();
+    trigger.remove();
+  });
+
+  await expect(page.locator('#pg .pgs[data-id="profile"] .idp-grid')).toBeVisible();
+  await expect(page.locator('#pg .pgs[data-id="profile"] .idp-cq')).toBeVisible();
+
+  await page.locator('#pg .pgs[data-id="profile"] [data-back]').click();
+  await expect(page.locator('#pg .pgs[data-id="profile"]')).toHaveCount(0);
+});
