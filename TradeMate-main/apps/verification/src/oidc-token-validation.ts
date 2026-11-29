@@ -132,7 +132,7 @@ export class OidcTokenValidator {
     const keys = document.keys.filter((key) => key && key.kty === 'RSA' && typeof key.kid === 'string' && key.kid.length > 0 &&
       (key.use === undefined || key.use === 'sig') && (key.alg === undefined || key.alg === 'RS256') &&
       typeof key.n === 'string' && typeof key.e === 'string');
-    if (keys.length === 0) throw new OidcTokenValidationError();
+    if (keys.length === 0) throw new OidcTokenInfrastructureError();
     const result = { expiresAt: this.now() + this.cacheTtlMs, keys };
     this.cache.set(config.issuer, result);
     return result;
