@@ -16,12 +16,16 @@ const coverage = {
     approvals,
   }],
 };
-const request = {
-  kind: 'government_id', countryCode: 'NG',
-  subject: { reference: 'integrator-customer-reference', type: 'individual' },
-  consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/' }],
-};
+let request;
+test.beforeEach(() => {
+  request = {
+    kind: 'government_id', countryCode: 'NG',
+    subject: { reference: 'integrator-customer-reference', type: 'individual' },
+    consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
+    evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/' }],
+  };
+});
+
 function setup(verify = async () => ({
   check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
   checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
@@ -38,6 +42,7 @@ function setup(verify = async () => ({
 }
 
 test('executes one approved verification in memory and returns a normalized result without subject evidence', async () => {
+  const submittedEvidence = request.evidence[0].data;
   const { adapter, calls } = setup(async () => ({
     check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
     checkedAt: '2026-11-29T10:00:01.000Z',
@@ -57,7 +62,7 @@ test('executes one approved verification in memory and returns a normalized resu
   assert.equal('reference' in result.checks[0].source, false);
   assert.equal(JSON.stringify(result).includes('integrator-customer-reference'), false);
   assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
-  assert.equal(JSON.stringify(result).includes(request.evidence[0].data), false);
+  assert.equal(JSON.stringify(result).includes(submittedEvidence), false);
 });
 
 test('fails closed when country/product coverage is not live', async () => {
