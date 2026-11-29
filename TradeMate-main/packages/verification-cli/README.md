@@ -45,4 +45,4 @@ The CLI never collects end-user identity evidence or stores integration API keys
 
 ## Run the CLI tests
 
-From this directory, run `npm test` using Node.js 20 or later.
+From this directory, run `npm test` using Node.js 24 or later, matching the package engine requirement.
