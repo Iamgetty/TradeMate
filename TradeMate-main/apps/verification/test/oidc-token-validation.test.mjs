@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { OidcTokenValidator, OidcTokenValidationError } from '../dist/oidc-token-validation.js';
+
+const issuer = 'https://login.example.test/';
+const audience = 'verifire-api';
+const now = 1_800_000_000_000;
+const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'key-1', use: 'sig', alg: 'RS256' };
+
+function encode(value) { return Buffer.from(JSON.stringify(value)).toString('base64url'); }
+function token(overrides = {}, headerOverrides = {}) {
+  const header = encode({ alg: 'RS256', typ: 'JWT', kid: 'key-1', ...headerOverrides });
+  const claims = encode({
+    iss: issuer, sub: 'opaque-user-subject', aud: audience,
+    iat: Math.floor(now / 1000) - 5, exp: Math.floor(now / 1000) + 300,
+    ...overrides,
+  });
+  const input = header + '.' + claims;
+  return input + '.' + sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url');
+}
+function validator() {
+  return new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/.well-known/jwks.json' }],
+    now: () => now,
+    fetcher: async () => new Response(JSON.stringify({ keys: [publicJwk] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    }),
+  });
+}
+
+test('validates an allowlisted RS256 issuer, audience and subject', async () => {
+  const identity = await validator().validate(token());
+  assert.equal(identity.issuer, issuer);
+  assert.equal(identity.subject, 'opaque-user-subject');
+  assert.equal(identity.audience, audience);
+});
+
+test('rejects wrong issuer, audience, expired and not-yet-valid tokens', async () => {
+  const instance = validator();
+  await assert.rejects(() => instance.validate(token({ iss: 'https://attacker.example/' })), OidcTokenValidationError);
+  await assert.rejects(() => instance.validate(token({ aud: 'another-api' })), OidcTokenValidationError);
+  await assert.rejects(() => instance.validate(token({ exp: Math.floor(now / 1000) - 600 })), OidcTokenValidationError);
+  await assert.rejects(() => instance.validate(token({ nbf: Math.floor(now / 1000) + 600 })), OidcTokenValidationError);
+});
+
+test('rejects unsupported algorithms and tampered signatures', async () => {
+  const instance = validator();
+  await assert.rejects(() => instance.validate(token({}, { alg: 'none' })), OidcTokenValidationError);
+  const valid = token();
+  const parts = valid.split('.');
+  parts[1] = encode({ iss: issuer, sub: 'attacker', aud: audience, iat: Math.floor(now / 1000), exp: Math.floor(now / 1000) + 300 });
+  await assert.rejects(() => instance.validate(parts.join('.')), OidcTokenValidationError);
+});
+
+test('rejects unknown signing keys and malformed tokens', async () => {
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(JSON.stringify({ keys: [] }), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(token()), OidcTokenValidationError);
+  await assert.rejects(() => validator().validate('not-a-jwt'), OidcTokenValidationError);
+});
+
+test('requires explicit HTTPS issuer and JWKS configuration', () => {
+  assert.throws(() => new OidcTokenValidator({
+    issuers: [{ issuer: 'http://login.example.test/', audience, jwksUri: 'https://login.example.test/jwks' }],
+  }));
+});
