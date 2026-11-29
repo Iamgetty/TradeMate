@@ -1,13 +1,29 @@
 import { createServer as createNodeServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import type { CreateVerificationRequest } from './contracts.js';
+import { readBearerToken, HttpAuthenticationError } from './http-authentication.js';
+import { OidcTokenValidator, OidcTokenInfrastructureError, OidcTokenValidationError } from './oidc-token-validation.js';
+import { authorizeStatelessVerification, StatelessAuthorizationError } from './stateless-authorization.js';
+import { executeStatelessVerification } from './stateless-verification.js';
+import { VerificationRequestValidationError } from './request-validation.js';
+import { CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
+import { ProviderExecutionError } from './provider-execution.js';
+import type { ProviderAdapter } from './provider-adapter.js';
 
 const API_VERSION = 'v1';
+const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
 const CATALOG_URL = new URL('../../../packages/verification-cli/catalog/products.json', import.meta.url);
 
 interface CatalogueRelease { version: string; status: string }
 interface CatalogueProduct { id: string; name: string; description: string; versions: CatalogueRelease[] }
 interface ProductCatalogue { schemaVersion: number; products: CatalogueProduct[] }
+
+export interface VerificationServerRuntime {
+  oidcValidator: OidcTokenValidator;
+  coverageRegistry: CountryCoverageRegistry;
+  providerAdapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
+}
 
 let cachedCatalogue: ProductCatalogue | undefined;
 async function loadCatalogue(): Promise<ProductCatalogue> {
@@ -30,19 +46,159 @@ function sendJson(response: ServerResponse, status: number, body: unknown, headO
   response.end(headOnly ? undefined : payload);
 }
 
+function sendError(response: ServerResponse, status: number, code: string, message: string, id: string): void {
+  sendJson(response, status, { error: { code, message, requestId: id } });
+}
+
 function requestId(): string { return crypto.randomUUID(); }
 
-async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
+class RequestBodyTooLargeError extends Error {}
+class InvalidRequestBodyError extends Error {}
+
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  const contentType = request.headers['content-type'];
+  if (typeof contentType !== 'string' || !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType)) {
+    throw new InvalidRequestBodyError();
+  }
+  const contentLength = request.headers['content-length'];
+  if (contentLength !== undefined && (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_REQUEST_BYTES)) {
+    throw new RequestBodyTooLargeError();
+  }
+
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    for await (const chunk of request) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buffer.length;
+      if (total > MAX_REQUEST_BYTES) {
+        buffer.fill(0);
+        throw new RequestBodyTooLargeError();
+      }
+      chunks.push(buffer);
+    }
+    if (total === 0) throw new InvalidRequestBodyError();
+    const body = Buffer.concat(chunks, total);
+    try {
+      return JSON.parse(body.toString('utf8')) as unknown;
+    } catch {
+      throw new InvalidRequestBodyError();
+    } finally {
+      body.fill(0);
+    }
+  } finally {
+    for (const chunk of chunks) chunk.fill(0);
+  }
+}
+
+function clearEvidence(value: unknown): void {
+  if (!value || typeof value !== 'object' || !('evidence' in value) || !Array.isArray(value.evidence)) return;
+  for (const item of value.evidence) {
+    if (item && typeof item === 'object' && 'data' in item && typeof item.data === 'string') {
+      (item as { data: string }).data = '';
+    }
+  }
+}
+
+async function createVerification(
+  request: IncomingMessage,
+  response: ServerResponse,
+  runtime: VerificationServerRuntime | undefined,
+  productId: string,
+  id: string,
+): Promise<void> {
+  if (!runtime) {
+    sendError(response, 503, 'verification_unavailable', 'Verification is not configured for this service instance.', id);
+    return;
+  }
+
+  let identity;
+  try {
+    identity = await runtime.oidcValidator.validate(readBearerToken(request));
+  } catch (error) {
+    if (error instanceof OidcTokenInfrastructureError) {
+      sendError(response, 503, 'authentication_unavailable', 'The authorization service is temporarily unavailable.', id);
+      return;
+    }
+    if (error instanceof OidcTokenValidationError || error instanceof HttpAuthenticationError) {
+      sendError(response, 401, 'unauthorized', 'A valid bearer token is required.', id);
+      return;
+    }
+    throw error;
+  }
+
+  let authorization;
+  try {
+    authorization = authorizeStatelessVerification(identity, productId);
+  } catch (error) {
+    if (error instanceof StatelessAuthorizationError) {
+      sendError(response, 403, 'forbidden', 'The token is not authorized for this product or operation.', id);
+      return;
+    }
+    throw error;
+  }
+
+  let body: unknown;
+  try {
+    body = await readJsonBody(request);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      sendError(response, 413, 'request_too_large', 'The verification request exceeds the permitted size.', id);
+      return;
+    }
+    if (error instanceof InvalidRequestBodyError) {
+      sendError(response, 400, 'invalid_request', 'A valid JSON request with application/json content type is required.', id);
+      return;
+    }
+    throw error;
+  }
+
+  try {
+    const result = await executeStatelessVerification({
+      tenantId: authorization.tenantId,
+      productId,
+      request: body as CreateVerificationRequest,
+      registry: runtime.coverageRegistry,
+      adapters: runtime.providerAdapters,
+    });
+    sendJson(response, 200, { apiVersion: API_VERSION, verification: result, requestId: id });
+  } catch (error) {
+    if (error instanceof VerificationRequestValidationError) {
+      sendError(response, 400, 'invalid_verification_request', error.message, id);
+      return;
+    }
+    if (error instanceof CoverageUnavailableError) {
+      sendError(response, 422, 'coverage_unavailable', 'The requested verification capability is not currently available.', id);
+      return;
+    }
+    if (error instanceof ProviderExecutionError) {
+      sendError(response, 502, 'provider_unavailable', 'The verification provider could not complete this check.', id);
+      return;
+    }
+    throw error;
+  } finally {
+    clearEvidence(body);
+  }
+}
+
+async function route(
+  request: IncomingMessage,
+  response: ServerResponse,
+  runtime?: VerificationServerRuntime,
+): Promise<void> {
   const id = requestId();
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://localhost');
 
-  // Persistence-oriented administration and verification workflows have been
-  // deliberately removed from the active HTTP runtime. They must not be
-  // re-enabled by injecting a repository or other storage adapter.
+  const verificationMatch = /^\/v1\/products\/([a-z][a-z0-9-]{1,63})\/verifications$/.exec(url.pathname);
+  if (verificationMatch && method === 'POST') {
+    await createVerification(request, response, runtime, verificationMatch[1]!, id);
+    return;
+  }
+
   if (method !== 'GET' && method !== 'HEAD') {
     response.setHeader('allow', 'GET, HEAD');
-    sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only read-only catalogue and health endpoints are currently available.', requestId: id } });
+    sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only read-only catalogue, health, and configured verification endpoints are available.', requestId: id } });
     return;
   }
 
@@ -95,9 +251,9 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
   sendJson(response, 404, { error: { code: 'not_found', message: 'The requested endpoint does not exist.', requestId: id } }, method === 'HEAD');
 }
 
-export function createVerificationServer(): Server {
+export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
   return createNodeServer((request, response) => {
-    void route(request, response).catch(() => {
+    void route(request, response, runtime).catch(() => {
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
       } else {
@@ -112,7 +268,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const host = process.env.HOST ?? '0.0.0.0';
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
   const server = createVerificationServer();
-  server.listen(port, host, () => process.stdout.write(`Metadusk Identity service listening on ${host}:${port}\n`));
+  server.listen(port, host, () => process.stdout.write(`Metadusk Identity service listening on ${host}:${port}\\n`));
   const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
