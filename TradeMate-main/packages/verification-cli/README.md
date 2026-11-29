@@ -5,7 +5,7 @@ The CLI is the terminal installer and product selector for the standalone verifi
 ## Install the CLI
 
 ```sh
-npm install --global @metadusk/metadusk-identity-cli
+npm install --global @metadusk/identity-cli
 metadusk-identity init --url <hosted-api-url>
 ```
 
