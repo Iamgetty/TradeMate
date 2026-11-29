@@ -174,10 +174,10 @@ test('rejects oversized base64 input before decoding or creating a worker', asyn
 
 
 test('built-in OCR factory requires local paths and a complete SHA-256 manifest', () => {
-  assert.throws(() => createLocalTesseractMrzExtractor(), /runtime assets/);
+  assert.throws(() => createLocalTesseractMrzExtractor(), /Local Tesseract/);
   assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
     runtimeAssets: { ...runtimeAssets, langPath: 'https://example.invalid/tessdata' },
-  }), /runtime asset paths/);
+  }), /Local Tesseract paths/);
   assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
     runtimeAssets: { ...runtimeAssets, integrity: undefined },
   }), /runtime assets/);
