@@ -152,7 +152,14 @@ export function createLocalTesseractMrzExtractor(
   const timeoutMs = options.timeoutMs ?? OCR_TIMEOUT_MS;
   const assets = options.runtimeAssets;
   if (!createWorkerForRequest) {
-    if (!assets) throw new TypeError('Local Tesseract runtime assets and integrity manifest are required.');
+    if (!assets || ![assets.corePath, assets.langPath, assets.workerPath].every(
+      value => typeof value === 'string' && value.length > 0 && isAbsolute(value) &&
+        !/^[a-z][a-z0-9+.-]*:\/\//i.test(value),
+    ) || !isSha256(assets.integrity?.workerSha256) ||
+      !isSha256(assets.integrity?.englishDataSha256) ||
+      !CORE_ASSET_FILES.every(name => isSha256(assets.integrity?.coreSha256?.[name]))) {
+      throw new TypeError('Local Tesseract paths and a complete SHA-256 integrity manifest are required.');
+    }
     let integrityCheck: Promise<void> | undefined;
     createWorkerForRequest = async () => {
       integrityCheck ??= verifyLocalTesseractRuntimeAssets(assets);
