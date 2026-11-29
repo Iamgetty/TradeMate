@@ -33,7 +33,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Redirects are rejected for JWKS fetches; fetches have a timeout; RSA keys below 2048 bits, duplicate key IDs, oversized/control-character JWT key IDs, unsupported JOSE extensions and invalid NumericDate claims are rejected.
 - Signed `tenant_id`, `products` and `scopes` claims are validated before the authorization helper grants `verification:create`.
 - Tenant/product authorization performs no database lookup and trusts no caller-supplied tenant or entitlement values.
-- The server-side TypeScript SDK replaces token-provider exceptions with a generic error so issuer secret text is not propagated.
+- The server-side TypeScript SDK replaces token-provider exceptions with a generic error so issuer secret text is not propagated; it rejects service URL paths, caps response bodies at 1 MiB, rejects malformed UTF-8/JSON and clears temporary response byte buffers after parsing.
 - Request body limit is 14 MiB; evidence is limited to four items, 5 MiB per item and 10 MiB total.
 - Strict request fields, ISO consent timestamp, evidence-type/product matching, base64 validation and initial JPEG/PNG/PDF signature sniffing against declared media type. Each adapter must additionally implement `validateEvidence()`; the executor calls it before provider verification, and rejects the request if it fails.
 - Country/product coverage must be explicitly `live` with all approval flags and an enabled approved adapter.
