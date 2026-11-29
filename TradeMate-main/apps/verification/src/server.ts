@@ -1,13 +1,28 @@
 import { createServer as createNodeServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import type { CreateVerificationRequest } from './contracts.js';
+import { authorizeProductRequest, type AuthorizationRepositories } from './authorization.js';
+import { readBearerToken, HttpAuthenticationError } from './http-authentication.js';
+import { acceptVerificationRequest, VerificationAcceptanceError } from './verification-acceptance.js';
+import type { VeriFirePersistence } from './repository-contracts.js';
+import { resolveCountryCoverage, CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 
 const API_VERSION = 'v1';
 const CATALOG_URL = new URL('../../../packages/verification-cli/catalog/products.json', import.meta.url);
+const MAX_REQUEST_BYTES = 16_384;
 
 interface CatalogueRelease { version: string; status: string }
 interface CatalogueProduct { id: string; name: string; description: string; versions: CatalogueRelease[] }
 interface ProductCatalogue { schemaVersion: number; products: CatalogueProduct[] }
+
+export interface VerificationHttpRuntime {
+  /** A real adapter must provide ACID transactions and tenant-scoped repositories. */
+  persistence: VeriFirePersistence;
+  /** Explicitly approved country coverage and enabled provider routing metadata. */
+  coverageRegistry: CountryCoverageRegistry;
+  providerAdapters: readonly ApprovedProviderAdapter[];
+}
 
 let cachedCatalogue: ProductCatalogue | undefined;
 async function loadCatalogue(): Promise<ProductCatalogue> {
@@ -25,13 +40,139 @@ function sendJson(response: ServerResponse, status: number, body: unknown, headO
 }
 function requestId(): string { return crypto.randomUUID(); }
 
-async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+function parseVerificationRequest(value: unknown): CreateVerificationRequest | null {
+  if (!isObject(value) || !hasOnlyKeys(value, ['kind', 'countryCode', 'subject', 'consent', 'callback'])) return null;
+  if (typeof value.kind !== 'string' || typeof value.countryCode !== 'string' ||
+      !isObject(value.subject) || !hasOnlyKeys(value.subject, ['reference', 'type']) ||
+      !isObject(value.consent) || !hasOnlyKeys(value.consent, ['captured', 'capturedAt', 'noticeVersion'])) return null;
+  if (value.callback !== undefined && (!isObject(value.callback) || !hasOnlyKeys(value.callback, ['eventProfile']))) return null;
+  if (typeof value.subject.reference !== 'string' ||
+      (value.subject.type !== 'individual' && value.subject.type !== 'business') ||
+      typeof value.consent.captured !== 'boolean' || typeof value.consent.capturedAt !== 'string' ||
+      typeof value.consent.noticeVersion !== 'string' ||
+      (value.callback !== undefined && value.callback.eventProfile !== 'standard')) return null;
+  return value as unknown as CreateVerificationRequest;
+}
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  const contentType = request.headers['content-type'];
+  if (typeof contentType !== 'string' || !/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
+    throw new HttpBodyError(415, 'unsupported_media_type', 'Content-Type must be application/json.');
+  }
+  const declaredLength = request.headers['content-length'];
+  if (declaredLength && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > MAX_REQUEST_BYTES)) {
+    throw new HttpBodyError(413, 'request_too_large', 'The request body exceeds the allowed size.');
+  }
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buffer.length;
+    if (total > MAX_REQUEST_BYTES) throw new HttpBodyError(413, 'request_too_large', 'The request body exceeds the allowed size.');
+    chunks.push(buffer);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown; }
+  catch { throw new HttpBodyError(400, 'invalid_json', 'The request body must contain valid JSON.'); }
+}
+class HttpBodyError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) { super(message); }
+}
+function authorizationRepositories(persistence: VeriFirePersistence): AuthorizationRepositories {
+  return {
+    findApiKeyByPrefix: (prefix) => persistence.withTransaction((tx) => tx.apiKeys.findByPrefix(prefix)),
+    findTenantById: (tenantId) => persistence.withTransaction((tx) => tx.tenants.findById(tenantId)),
+    findProductEntitlement: (tenantId, productId) => persistence.withTransaction((tx) => tx.entitlements.findForProduct(tenantId, productId)),
+  };
+}
+
+async function createVerification(request: IncomingMessage, response: ServerResponse, id: string, productId: string, runtime?: VerificationHttpRuntime): Promise<void> {
+  if (!runtime) {
+    sendJson(response, 503, { error: { code: 'verification_unavailable', message: 'Verification submission is not configured on this service.', requestId: id } });
+    return;
+  }
+  let bearer: string;
+  try { bearer = readBearerToken(request); }
+  catch { sendJson(response, 401, { error: { code: 'unauthorized', message: 'Authentication is required.', requestId: id } }); return; }
+
+  let body: unknown;
+  try { body = await readJsonBody(request); }
+  catch (error) {
+    if (error instanceof HttpBodyError) sendJson(response, error.status, { error: { code: error.code, message: error.message, requestId: id } });
+    else sendJson(response, 400, { error: { code: 'invalid_request', message: 'The request body could not be read.', requestId: id } });
+    return;
+  }
+  const verificationRequest = parseVerificationRequest(body);
+  if (!verificationRequest) {
+    sendJson(response, 400, { error: { code: 'invalid_request', message: 'The request must contain only the documented verification fields.', requestId: id } });
+    return;
+  }
+  const idempotencyKey = request.headers['idempotency-key'];
+  if (typeof idempotencyKey !== 'string' || idempotencyKey.length > 128) {
+    sendJson(response, 400, { error: { code: 'idempotency_key_required', message: 'A valid Idempotency-Key header is required.', requestId: id } });
+    return;
+  }
+
+  try {
+    const authorization = await authorizeProductRequest(bearer, productId, authorizationRepositories(runtime.persistence));
+    const coverage = resolveCountryCoverage(runtime.coverageRegistry, runtime.providerAdapters, {
+      countryCode: verificationRequest.countryCode,
+      productId,
+      subjectType: verificationRequest.subject.type === 'individual' ? 'person' : 'business',
+      assuranceLevel: 'standard',
+    });
+    const accepted = await acceptVerificationRequest(runtime.persistence, {
+      authorization,
+      requestId: id,
+      idempotencyKey,
+      request: verificationRequest,
+      policyVersion: coverage.coverage.policyVersion,
+    });
+    response.setHeader('location', `/${API_VERSION}/verifications/${accepted.verification.id}`);
+    if (accepted.replayed) response.setHeader('idempotency-replayed', 'true');
+    sendJson(response, 202, {
+      apiVersion: API_VERSION,
+      id: accepted.verification.id,
+      status: accepted.verification.status,
+      product: productId,
+      countryCode: accepted.verification.countryCode,
+      policyVersion: accepted.verification.policyVersion,
+      createdAt: accepted.verification.createdAt,
+      requestId: id,
+    });
+  } catch (error) {
+    if (error instanceof CoverageUnavailableError) {
+      sendJson(response, 422, { error: { code: 'coverage_unavailable', message: error.message, requestId: id } });
+    } else if (error instanceof VerificationAcceptanceError) {
+      const status = error.code === 'invalid_request' ? 400 : error.code === 'not_authorized' ? 403 : 409;
+      sendJson(response, status, { error: { code: error.code, message: error.message, requestId: id } });
+    } else {
+      // Do not disclose whether a key, tenant, entitlement, or repository failed.
+      sendJson(response, 401, { error: { code: 'unauthorized', message: 'The supplied credentials are not authorized.', requestId: id } });
+    }
+  }
+}
+
+async function route(request: IncomingMessage, response: ServerResponse, runtime?: VerificationHttpRuntime): Promise<void> {
   const id = requestId();
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://localhost');
-  if (method !== 'GET' && method !== 'HEAD') {
-    response.setHeader('allow', 'GET, HEAD');
-    sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only GET and HEAD are supported.', requestId: id } });
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+    response.setHeader('allow', 'GET, HEAD, POST');
+    sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'The requested method is not supported.', requestId: id } });
+    return;
+  }
+  if (method === 'POST') {
+    const verificationMatch = new RegExp(`^/${API_VERSION}/products/([a-z][a-z0-9-]*)/verifications$`).exec(url.pathname);
+    if (verificationMatch) {
+      await createVerification(request, response, id, verificationMatch[1]!, runtime);
+      return;
+    }
+    sendJson(response, 404, { error: { code: 'not_found', message: 'The requested endpoint does not exist.', requestId: id } });
     return;
   }
   if (url.pathname === '/health/live') {
@@ -66,9 +207,9 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
   }
   sendJson(response, 404, { error: { code: 'not_found', message: 'The requested endpoint does not exist.', requestId: id } }, method === 'HEAD');
 }
-export function createVerificationServer(): Server {
+export function createVerificationServer(runtime?: VerificationHttpRuntime): Server {
   return createNodeServer((request, response) => {
-    void route(request, response).catch(() => {
+    void route(request, response, runtime).catch(() => {
       if (!response.headersSent) sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
       else response.destroy();
     });
@@ -79,7 +220,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const host = process.env.HOST ?? '0.0.0.0';
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
   const server = createVerificationServer();
-  server.listen(port, host, () => process.stdout.write(`VeriFire service listening on ${host}:${port}\n`));
+  server.listen(port, host, () => process.stdout.write(`VeriFire service listening on ${host}:${port}\\n`));
   const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 }
