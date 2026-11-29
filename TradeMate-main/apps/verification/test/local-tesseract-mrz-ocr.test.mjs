@@ -23,14 +23,8 @@ const coreFiles = [
 ];
 const digest = value => createHash('sha256').update(value).digest('hex');
 const runtimeAssets = {
-  corePath: '/opt/metadusk/tesseract/core',
-  langPath: '/opt/metadusk/tesseract/lang',
-  workerPath: '/opt/metadusk/tesseract/worker.min.js',
-  integrity: {
-    workerSha256: 'a'.repeat(64),
-    englishDataSha256: 'b'.repeat(64),
-    coreSha256: Object.fromEntries(coreFiles.map(name => [name, 'c'.repeat(64)])),
-  },
+  manifestPath: '/opt/metadusk/tesseract/runtime-assets.json',
+  manifestSha256: 'a'.repeat(64),
 };
 const request = (mediaType = 'image/jpeg', image = jpeg()) => ({
   kind: 'government_id', countryCode: 'NG',
@@ -173,21 +167,22 @@ test('rejects oversized base64 input before decoding or creating a worker', asyn
 });
 
 
-test('built-in OCR factory requires local paths and a complete SHA-256 manifest', () => {
-  assert.throws(() => createLocalTesseractMrzExtractor(), /Local Tesseract/);
+test('built-in OCR factory requires a local manifest path and pinned digest', () => {
+  assert.throws(() => createLocalTesseractMrzExtractor(), /manifest path/);
   assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
-    runtimeAssets: { ...runtimeAssets, langPath: 'https://example.invalid/tessdata' },
-  }), /Local Tesseract paths/);
+    runtimeAssets: { manifestPath: 'https://example.invalid/runtime-assets.json', manifestSha256: 'a'.repeat(64) },
+  }), /manifest path/);
   assert.throws(() => createLocalTesseractMrzExtractor(undefined, {
-    runtimeAssets: { ...runtimeAssets, integrity: undefined },
-  }), /Local Tesseract/);
+    runtimeAssets: { manifestPath: '/opt/runtime-assets.json', manifestSha256: 'not-a-digest' },
+  }), /manifest path/);
 });
 
-test('validates Tesseract asset directory layout and every pinned SHA-256 digest', async () => {
+test('verifies the pinned manifest and every file in the full local core bundle', async () => {
   const root = await mkdtemp(join(tmpdir(), 'metadusk-ocr-assets-'));
   const corePath = join(root, 'core');
   const langPath = join(root, 'lang');
   const workerPath = join(root, 'worker.min.js');
+  const manifestPath = join(root, 'runtime-assets.json');
   await Promise.all([mkdir(corePath), mkdir(langPath)]);
   const contents = new Map([
     [workerPath, 'synthetic-worker'],
@@ -196,17 +191,25 @@ test('validates Tesseract asset directory layout and every pinned SHA-256 digest
   ]);
   try {
     for (const [file, value] of contents) await writeFile(file, value);
-    const integrity = {
-      workerSha256: digest(contents.get(workerPath)),
-      englishDataSha256: digest(contents.get(join(langPath, 'eng.traineddata.gz'))),
-      coreSha256: Object.fromEntries(coreFiles.map(name => [
-        name, digest(contents.get(join(corePath, name))),
+    const files = {
+      'worker.min.js': digest(contents.get(workerPath)),
+      'lang/eng.traineddata.gz': digest(contents.get(join(langPath, 'eng.traineddata.gz'))),
+      ...Object.fromEntries(coreFiles.map(name => [
+        `core/${name}`, digest(contents.get(join(corePath, name))),
       ])),
     };
-    const assets = { corePath, langPath, workerPath, integrity };
-    await verifyLocalTesseractRuntimeAssets(assets);
-    await writeFile(workerPath, 'tampered-worker');
+    const manifestBytes = Buffer.from(JSON.stringify({ version: 1, corePath, langPath, workerPath, files }));
+    await writeFile(manifestPath, manifestBytes);
+    const assets = { manifestPath, manifestSha256: digest(manifestBytes) };
+    assert.deepEqual(await verifyLocalTesseractRuntimeAssets(assets), { corePath, langPath, workerPath });
+
+    await writeFile(join(corePath, coreFiles[0]), 'tampered-core');
     await assert.rejects(() => verifyLocalTesseractRuntimeAssets(assets), /integrity verification/);
+    await writeFile(manifestPath, Buffer.from(JSON.stringify({ version: 1, corePath, langPath, workerPath, files })));
+    await assert.rejects(
+      () => verifyLocalTesseractRuntimeAssets({ ...assets, manifestSha256: '0'.repeat(64) }),
+      /integrity verification/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
