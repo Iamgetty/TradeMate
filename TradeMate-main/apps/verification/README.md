@@ -25,10 +25,10 @@ No database, persistence adapter, persistent key/tenant/entitlement registry, ca
 
 ## Local development
 
-Requires Node.js 24 or later.
+Requires Node.js 24 or later. The synthetic OCR qualification fixture also uses ImageMagick and the DejaVu Sans Mono font; on Ubuntu install them with `sudo apt-get install imagemagick fonts-dejavu-core`.
 
 ```sh
-npm install
+npm ci
 npm run typecheck
 npm test
 npm start
