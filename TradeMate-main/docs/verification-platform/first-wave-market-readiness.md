@@ -280,7 +280,7 @@ Official references:
 
 Dear NIDA / RISA Team,
 
-We are conducting an initial institutional-access assessment for Metadusk Metadusk Identity, a headless, server-to-server verification platform. We have reviewed NIDA's public digital identity programme information and RISA's 2026 procurement and consolidated clarifications for biometric verification endpoint technologies supporting the Single Digital Identity (SDID) ecosystem.
+We are conducting an initial institutional-access assessment for Metadusk Identity, a headless, server-to-server verification platform. We have reviewed NIDA's public digital identity programme information and RISA's 2026 procurement and consolidated clarifications for biometric verification endpoint technologies supporting the Single Digital Identity (SDID) ecosystem.
 
 Before considering any application or technical work, please clarify:
 - whether SDID/National Population Register verification is currently available to private-sector institutions, and the applicable eligibility and contracting route;
