@@ -92,7 +92,7 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
   assert.throws(() => validateCreateVerificationRequest({
     ...valid,
     kind: 'liveness',
-    evidence: [{ type: 'selfie', mediaType: 'application/pdf', data: '/9j/' }],
+    evidence: [{ type: 'selfie', mediaType: 'application/pdf', data: 'JVBERi0=' }],
   }, now, 'biometric'), VerificationRequestValidationError);
 });
 
