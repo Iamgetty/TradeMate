@@ -14,6 +14,11 @@ export interface OidcTokenValidatorOptions {
 export class OidcTokenValidationError extends Error {
   constructor() { super('The supplied identity token is invalid or not authorized.'); this.name = 'OidcTokenValidationError'; }
 }
+
+/** Identity-provider/JWKS availability failures are operational errors, not bad credentials. */
+export class OidcTokenInfrastructureError extends Error {
+  constructor() { super('The identity provider could not be reached or returned unavailable key data.'); this.name = 'OidcTokenInfrastructureError'; }
+}
 const TOKEN_MAX_LENGTH = 16_384;
 const MIN_RSA_MODULUS_BITS = 2_048;
 function decode(segment: string): Buffer {
@@ -61,7 +66,10 @@ export class OidcTokenValidator {
 
   async validate(token: string): Promise<ValidatedOidcIdentity> {
     try { return await this.validateToken(token); }
-    catch { throw new OidcTokenValidationError(); }
+    catch (error) {
+      if (error instanceof OidcTokenInfrastructureError) throw error;
+      throw new OidcTokenValidationError();
+    }
   }
 
   private async validateToken(token: string): Promise<ValidatedOidcIdentity> {
@@ -107,13 +115,20 @@ export class OidcTokenValidator {
   }
 
   private async refresh(config: OidcIssuerConfiguration): Promise<{ expiresAt: number; keys: JwkSet['keys'] }> {
-    const response = await this.fetcher(config.jwksUri, {
-      method: 'GET', headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) throw new OidcTokenValidationError();
-    const document = await response.json() as JwkSet;
+    let response: Response;
+    try {
+      response = await this.fetcher(config.jwksUri, {
+        method: 'GET', headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      throw new OidcTokenInfrastructureError();
+    }
+    if (!response.ok) throw new OidcTokenInfrastructureError();
+    let document: JwkSet;
+    try { document = await response.json() as JwkSet; }
+    catch { throw new OidcTokenInfrastructureError(); }
     if (!document || !Array.isArray(document.keys) || document.keys.length < 1 || document.keys.length > 100)
-      throw new OidcTokenValidationError();
+      throw new OidcTokenInfrastructureError();
     const keys = document.keys.filter((key) => key && key.kty === 'RSA' && typeof key.kid === 'string' && key.kid.length > 0 &&
       (key.use === undefined || key.use === 'sig') && (key.alg === undefined || key.alg === 'RS256') &&
       typeof key.n === 'string' && typeof key.e === 'string');
