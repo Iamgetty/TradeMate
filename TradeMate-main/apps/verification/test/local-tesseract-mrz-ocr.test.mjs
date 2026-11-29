@@ -116,3 +116,23 @@ test('rejects timeout settings that exceed the production ceiling', () => {
     throw new Error('not called');
   }, { timeoutMs: 10_001 }), /between 1 and 10000/);
 });
+
+
+test('does not start recognition after the deadline expires during worker configuration', async () => {
+  let terminated = false;
+  let recognitionStarted = false;
+  const extractor = createLocalTesseractMrzExtractor(async () => ({
+    setParameters: async () => new Promise(resolve => setTimeout(resolve, 25)),
+    recognize: async () => {
+      recognitionStarted = true;
+      return { data: { text: mrz } };
+    },
+    terminate: async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      terminated = true;
+    },
+  }), { timeoutMs: 5 });
+  assert.equal(await extractor(request()), null);
+  assert.equal(recognitionStarted, false);
+  assert.equal(terminated, true);
+});
