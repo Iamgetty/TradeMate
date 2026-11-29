@@ -39,6 +39,15 @@ test('rejects non-synthetic, empty, oversized and unbounded fixture sets', async
   await assert.rejects(() => runSyntheticStageBenchmark(adapter, Array.from({ length: 10_001 }, () => fixture('positive', 1))));
 });
 
+test('clears valid fixture buffers when a later fixture fails validation', async () => {
+  const first = fixture('positive', 21);
+  await assert.rejects(() => runSyntheticStageBenchmark({
+    key: 'face_match',
+    runSyntheticFixture: async () => positive,
+  }, [first, { synthetic: false, label: 'negative', bytes: new Uint8Array([23]) }]));
+  assert.ok(first.bytes.every(byte => byte === 0));
+});
+
 test('rejects contradictory positive and negative engine decisions and clears fixtures', async () => {
   const item = fixture('negative', 9);
   await assert.rejects(() => runSyntheticStageBenchmark({
