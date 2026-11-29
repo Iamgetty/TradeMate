@@ -54,13 +54,13 @@ test('does not call an adapter that lacks country or check capability', async ()
 
 test('rejects mismatched checks, provider identity, invalid outcomes and non-canonical reason codes', async () => {
   for (const result of [
-    { ...validResult, check: 'face_match' },
-    { ...validResult, source: { provider: 'unexpected-provider' } },
-    { ...validResult, outcome: 'maybe' },
-    { ...validResult, reasonCodes: ['national-id:123456'] },
-    { ...validResult, reasonCodes: ['NIN_12345678901'] },
-    { ...validResult, checkedAt: 'not-a-date' },
-    { ...validResult, reasonCodes: Array(33).fill('DOCUMENT_VALID') },
+    { ...structuredClone(validResult), check: 'face_match' },
+    { ...structuredClone(validResult), source: { provider: 'unexpected-provider' } },
+    { ...structuredClone(validResult), outcome: 'maybe' },
+    { ...structuredClone(validResult), reasonCodes: ['national-id:123456'] },
+    { ...structuredClone(validResult), reasonCodes: ['NIN_12345678901'] },
+    { ...structuredClone(validResult), checkedAt: 'not-a-date' },
+    { ...structuredClone(validResult), reasonCodes: Array(33).fill('DOCUMENT_VALID') },
   ]) {
     await assert.rejects(executeProviderCheck(mockAdapter(async () => result), request, context), ProviderExecutionError);
   }
