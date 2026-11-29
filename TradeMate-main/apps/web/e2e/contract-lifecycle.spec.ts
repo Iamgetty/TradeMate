@@ -237,13 +237,16 @@ test('two separate accounts complete a contract through the Clients and Alpha UI
     const profilePage = seller.locator('#pg .pgs[data-id="profile"]');
     await expect(profilePage.locator('.idp-grid')).toBeVisible();
     await expect(profilePage.locator('.idp-cq')).toBeVisible();
-    await profilePage.locator('[data-back]').click();
+    // The profile sheet is dismissed by tapping the dimmed backdrop on mobile;
+    // use the same backdrop handler here instead of assuming the header close
+    // control is in the visible viewport at every responsive breakpoint.
+    await seller.locator('#pg').click({ position: { x: 6, y: 6 } });
     await expect(profilePage).toHaveCount(0);
 
     // Reopen to catch stale stack / one-shot renderer failures.
     await profileButton.click();
     await expect(profilePage.locator('.idp-grid')).toBeVisible();
-    await profilePage.locator('[data-back]').click();
+    await seller.locator('#pg').click({ position: { x: 6, y: 6 } });
     await expect(profilePage).toHaveCount(0);
 
     console.log('[contract-e2e] seller profile open/close/reopen passed; switching to Alpha');
