@@ -1,0 +1,114 @@
+import type { CreateVerificationRequest, VerificationOutcome, VerificationKind, VerificationCheckResult } from './contracts.js';
+
+export type NativeVerificationStageKey = 'document_detection' | 'document_authenticity' | 'face_match' | 'liveness';
+
+export interface NativeVerificationStageResult {
+  outcome: VerificationOutcome;
+  reasonCodes: string[];
+}
+
+export interface NativeVerificationStage {
+  readonly key: NativeVerificationStageKey;
+  /** Stage implementations must process evidence transiently and must not log, retain, or persist it. */
+  run(request: CreateVerificationRequest): Promise<NativeVerificationStageResult>;
+}
+
+const STAGE_TO_CHECK: Readonly<Record<NativeVerificationStageKey, VerificationKind>> = {
+  document_detection: 'government_id',
+  document_authenticity: 'individual_identity',
+  face_match: 'face_match',
+  liveness: 'liveness',
+};
+
+const ALLOWED_OUTCOMES = new Set<VerificationOutcome>([
+  'verified', 'not_verified', 'inconclusive', 'manual_review', 'not_supported',
+]);
+const ALLOWED_REASON_CODES = new Set([
+  'DOCUMENT_VALID', 'DOCUMENT_INVALID', 'DOCUMENT_EXPIRED', 'DOCUMENT_UNREADABLE',
+  'IDENTITY_MATCH', 'IDENTITY_MISMATCH', 'FACE_MATCH', 'FACE_MISMATCH',
+  'LIVENESS_CONFIRMED', 'LIVENESS_FAILED', 'RECORD_FOUND', 'RECORD_NOT_FOUND',
+  'OWNERSHIP_CONFIRMED', 'OWNERSHIP_MISMATCH', 'INSUFFICIENT_EVIDENCE',
+  'DATA_MISMATCH', 'MANUAL_REVIEW_REQUIRED', 'SOURCE_UNAVAILABLE', 'CONSENT_REQUIRED',
+]);
+
+export class NativePipelineConfigurationError extends Error {
+  constructor() {
+    super('The native verification pipeline is not fully configured.');
+    this.name = 'NativePipelineConfigurationError';
+  }
+}
+
+export class NativeStageExecutionError extends Error {
+  constructor() {
+    super('A native verification stage could not safely complete.');
+    this.name = 'NativeStageExecutionError';
+  }
+}
+
+function clearRequest(request: CreateVerificationRequest): void {
+  try { request.subject.reference = ''; } catch { /* best effort */ }
+  for (const evidence of request.evidence) {
+    try { evidence.data = ''; } catch { /* best effort */ }
+  }
+}
+
+function normalizeStageResult(result: NativeVerificationStageResult): NativeVerificationStageResult {
+  if (!result || !ALLOWED_OUTCOMES.has(result.outcome) || !Array.isArray(result.reasonCodes) ||
+      result.reasonCodes.length > 12 || result.reasonCodes.some(code =>
+        typeof code !== 'string' || !ALLOWED_REASON_CODES.has(code))) {
+    throw new NativeStageExecutionError();
+  }
+  return { outcome: result.outcome, reasonCodes: [...new Set(result.reasonCodes)] };
+}
+
+/** Verified requires every stage to pass. A negative result dominates, then review, unsupported, inconclusive. */
+export function aggregateNativeOutcome(outcomes: readonly VerificationOutcome[]): VerificationOutcome {
+  if (!outcomes.length) return 'inconclusive';
+  if (outcomes.includes('not_verified')) return 'not_verified';
+  if (outcomes.includes('manual_review')) return 'manual_review';
+  if (outcomes.includes('not_supported')) return 'not_supported';
+  if (outcomes.includes('inconclusive')) return 'inconclusive';
+  return outcomes.every(value => value === 'verified') ? 'verified' : 'inconclusive';
+}
+
+/**
+ * Executes a multi-stage native ID/selfie pipeline sequentially in-memory.
+ * This orchestrates engines but does not itself perform OCR, image authenticity,
+ * face matching, or liveness; production stages must be backed by vetted engines.
+ */
+export async function executeNativeVerificationPipeline(
+  request: CreateVerificationRequest,
+  stages: readonly NativeVerificationStage[],
+  now: () => Date = () => new Date(),
+): Promise<VerificationCheckResult[]> {
+  const required: NativeVerificationStageKey[] = ['document_detection', 'document_authenticity', 'face_match', 'liveness'];
+  try {
+    if (stages.length !== required.length || new Set(stages.map(stage => stage.key)).size !== required.length ||
+        required.some(key => !stages.some(stage => stage.key === key))) {
+      throw new NativePipelineConfigurationError();
+    }
+    const hasFront = request.evidence.some(item => item.type === 'government_id_front');
+    const hasSelfie = request.evidence.some(item => item.type === 'selfie');
+    if (!hasFront || !hasSelfie) throw new NativePipelineConfigurationError();
+
+    const checks: VerificationCheckResult[] = [];
+    for (const key of required) {
+      const stage = stages.find(item => item.key === key)!;
+      let raw: NativeVerificationStageResult;
+      try { raw = await stage.run(request); } catch { throw new NativeStageExecutionError(); }
+      const normalized = normalizeStageResult(raw);
+      const checkedAt = now();
+      if (!(checkedAt instanceof Date) || !Number.isFinite(checkedAt.getTime())) throw new NativeStageExecutionError();
+      checks.push({
+        check: STAGE_TO_CHECK[key],
+        outcome: normalized.outcome,
+        reasonCodes: normalized.reasonCodes,
+        checkedAt: checkedAt.toISOString(),
+        source: { provider: 'metadusk-native' },
+      });
+    }
+    return checks;
+  } finally {
+    clearRequest(request);
+  }
+}
