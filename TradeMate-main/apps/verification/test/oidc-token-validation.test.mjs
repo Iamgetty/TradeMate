@@ -61,6 +61,13 @@ test('rejects wrong issuer, audience, expired and not-yet-valid tokens', async (
   await assert.rejects(() => instance.validate(token({ nbf: Math.floor(now / 1000) + 600 })), OidcTokenValidationError);
 });
 
+test('rejects authorization tokens whose lifetime exceeds the configured maximum', async () => {
+  await assert.rejects(() => validator().validate(token({
+    iat: Math.floor(now / 1000) - 5,
+    exp: Math.floor(now / 1000) + 3_601,
+  })), OidcTokenValidationError);
+});
+
 test('rejects fractional or unsafe JWT NumericDate claims', async () => {
   const instance = validator();
   await assert.rejects(() => instance.validate(token({ exp: Math.floor(now / 1000) + 300.5 })), OidcTokenValidationError);
