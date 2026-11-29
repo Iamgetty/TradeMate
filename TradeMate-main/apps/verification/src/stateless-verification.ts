@@ -54,7 +54,7 @@ export async function executeStatelessVerification(
     request = validateCreateVerificationRequest(options.request, now(), options.productId);
     const { tenantId, registry, adapters } = options;
     if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
-        /[\\u0000-\\u001f\\u007f]/.test(tenantId)) {
+        /[\u0000-\u001f\u007f]/.test(tenantId)) {
       throw new TypeError('A validated tenant context is required.');
     }
 
