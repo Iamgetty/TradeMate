@@ -26,7 +26,7 @@ test('MRZ stage safely reports unreadable OCR or malformed MRZ', async () => {
 
 test('MRZ stage flags checksum failure as negative without returning sensitive fields', async () => {
   const invalid = validMrz.replace('7408122', '7408123');
-  const stage = createTd3MrzValidationStage(async () => invalid);
+  const stage = createTd3MrzValidationStage(async () => invalid, () => new Date('2012-01-01T00:00:00Z'));
   assert.deepEqual(await stage.run({ evidence: [] }), { outcome: 'not_verified', reasonCodes: ['DOCUMENT_INVALID'] });
 });
 
