@@ -209,8 +209,9 @@ export default function TradeMateRuntime() {
           // Profile navigation must never silently land on an empty page when
           // this optional renderer fails to load or aborts during registration.
           const recoverProfileRenderer = () => {
-            if (typeof window.PG !== 'undefined' && !window.PG.profile && window.PG.uc) {
-              window.PG.profile = window.PG.uc;
+            const profileGlobal = (window as unknown as { PG?: { profile?: unknown; uc?: unknown } }).PG;
+            if (profileGlobal && !profileGlobal.profile && profileGlobal.uc) {
+              profileGlobal.profile = profileGlobal.uc;
               console.error('[TradeMate] identity-pass did not register PG.profile; using the built-in profile renderer.');
             }
           };
