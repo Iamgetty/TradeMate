@@ -6,6 +6,7 @@ on:
     paths:
       - 'TradeMate-main/apps/verification/**'
       - 'TradeMate-main/packages/verification-cli/**'
+      - 'TradeMate-main/packages/verification-sdk/**'
       - 'TradeMate-main/docs/verification-platform/**'
       - '.github/workflows/verification-platform.yml'
   push:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'TradeMate-main/apps/verification/**'
       - 'TradeMate-main/packages/verification-cli/**'
+      - 'TradeMate-main/packages/verification-sdk/**'
       - 'TradeMate-main/docs/verification-platform/**'
       - '.github/workflows/verification-platform.yml'
 
@@ -53,4 +55,21 @@ jobs:
           node-version: 24.22.1
       - name: Run CLI tests
         working-directory: TradeMate-main/packages/verification-cli
+        run: npm test
+
+  verification-sdk:
+    name: Metadusk Identity TypeScript SDK tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.1
+      - name: Install SDK dependencies
+        working-directory: TradeMate-main/packages/verification-sdk
+        run: npm install --no-audit --no-fund
+      - name: Build and test SDK
+        working-directory: TradeMate-main/packages/verification-sdk
         run: npm test
