@@ -38,7 +38,7 @@ export function authorizeStatelessVerification(
       !Array.isArray(identity.productIds) ||
       !identity.productIds.includes(productId) ||
       !Array.isArray(identity.scopes) ||
-      !isSupportedApiKeyScope(requiredScope) ||
+      !isSupportedOperationScope(requiredScope) ||
       !identity.scopes.includes(requiredScope)) {
     throw new StatelessAuthorizationError();
   }
