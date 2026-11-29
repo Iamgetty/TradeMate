@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addTenantAdmin,
   suspendTenantAdmin,
+  reactivateTenantAdmin,
   TenantAdminMembershipLifecycleError,
 } from '../dist/tenant-admin-membership-lifecycle.js';
 import { TenantAdminAuthorizationError } from '../dist/tenant-admin-authorization.js';
@@ -86,5 +87,27 @@ test('owner cannot suspend any owner, itself, a cross-tenant member or an inacti
   await assert.rejects(() => suspendTenantAdmin(db, owner, 'owner-2'), TenantAdminMembershipLifecycleError);
   await assert.rejects(() => suspendTenantAdmin(db, owner, 'admin-2'), TenantAdminMembershipLifecycleError);
   await assert.rejects(() => suspendTenantAdmin(db, owner, 'other-tenant-admin'), TenantAdminMembershipLifecycleError);
+  assert.equal(db.audits.length, 0);
+});
+
+test('owner can reactivate a suspended admin and audit it atomically', async () => {
+  const db = fakePersistence();
+  db.memberships.set('admin-2', { ...ownerRecord, id: 'admin-2', role: 'admin', identitySubject: 'admin-sub', status: 'suspended' });
+  await reactivateTenantAdmin(db, owner, 'admin-2', new Date('2026-11-29T00:00:00.000Z'));
+  assert.equal(db.memberships.get('admin-2').status, 'active');
+  assert.equal(db.audits[0].action, 'tenant_admin.reactivated');
+  assert.equal(db.audits[0].targetId, 'admin-2');
+  assert.equal(db.transactions, 1);
+});
+
+test('reactivation rejects owners, active admins, self and cross-tenant targets', async () => {
+  const db = fakePersistence();
+  db.memberships.set('admin-active', { ...ownerRecord, id: 'admin-active', role: 'admin', identitySubject: 'active-admin' });
+  db.memberships.set('admin-suspended', { ...ownerRecord, id: 'admin-suspended', role: 'admin', identitySubject: 'suspended-admin', status: 'suspended' });
+  db.memberships.set('other-tenant-admin', { ...ownerRecord, id: 'other-tenant-admin', tenantId: 'tenant-2', role: 'admin', status: 'suspended' });
+  await assert.rejects(() => reactivateTenantAdmin(db, owner, 'owner-1'), TenantAdminMembershipLifecycleError);
+  await assert.rejects(() => reactivateTenantAdmin(db, owner, 'admin-active'), TenantAdminMembershipLifecycleError);
+  await assert.rejects(() => reactivateTenantAdmin(db, owner, 'other-tenant-admin'), TenantAdminMembershipLifecycleError);
+  await assert.rejects(() => reactivateTenantAdmin(db, owner, 'admin-suspended'), TenantAdminAuthorizationError);
   assert.equal(db.audits.length, 0);
 });
