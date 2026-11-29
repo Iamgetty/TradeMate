@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { issueApiKey } from './api-keys.js';
 import type { VeriFirePersistence } from './repository-contracts.js';
+import { isSupportedApiKeyScope } from './scope-catalogue.js';
 
 export class ApiKeyLifecycleError extends Error {
   constructor(message: string) { super(message); this.name = 'ApiKeyLifecycleError'; }
@@ -39,9 +40,9 @@ export async function createIntegrationApiKey(
     throw new ApiKeyLifecycleError('A valid authenticated tenant administrator context is required.');
   }
   if (!Array.isArray(input.scopes) || input.scopes.length === 0 || input.scopes.length > 32 ||
-      input.scopes.some((scope) => typeof scope !== 'string' || !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(scope)) ||
+      input.scopes.some((scope) => typeof scope !== 'string' || !isSupportedApiKeyScope(scope)) ||
       new Set(input.scopes).size !== input.scopes.length) {
-    throw new ApiKeyLifecycleError('At least one unique, valid API-key scope is required.');
+    throw new ApiKeyLifecycleError('At least one unique, supported API-key scope is required.');
   }
   if (input.expiresAt !== null && (!Number.isFinite(Date.parse(input.expiresAt)) || Date.parse(input.expiresAt) <= now.getTime())) {
     throw new ApiKeyLifecycleError('API-key expiry must be a valid future timestamp.');
