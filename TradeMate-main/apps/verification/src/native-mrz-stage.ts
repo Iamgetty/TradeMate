@@ -9,14 +9,14 @@ export type MrzTextExtractor = (request: CreateVerificationRequest) => Promise<s
  * OCR itself is not included here. Parsed personal fields are deliberately not
  * returned, logged, or retained; only a normalized check outcome is emitted.
  */
-export function createTd3MrzValidationStage(extractMrz: MrzTextExtractor): NativeVerificationStage {
+export function createTd3MrzValidationStage(extractMrz: MrzTextExtractor, referenceDate: () => Date = () => new Date()): NativeVerificationStage {
   return {
     key: 'document_detection',
     async run(request): Promise<NativeVerificationStageResult> {
       let text: string | null;
       try { text = await extractMrz(request); } catch { return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] }; }
       if (!text) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
-      const parsed = parseTd3PassportMrz(text);
+      const parsed = parseTd3PassportMrz(text, referenceDate());
       if (!parsed) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
       const expired = parsed.expired;
       const valid = parsed.valid;
