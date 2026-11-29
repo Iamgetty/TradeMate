@@ -24,7 +24,7 @@ function checksum(value: string): string | null {
   for (let i = 0; i < value.length; i += 1) {
     const n = CHAR_VALUES[value[i]!];
     if (n === undefined) return null;
-    sum += n * MRZ_WEIGHTS[i % MRZ_WEIGHTS.length];
+    sum += n * MRZ_WEIGHTS[i % MRZ_WEIGHTS.length]!;
   }
   return String(sum % 10);
 }
