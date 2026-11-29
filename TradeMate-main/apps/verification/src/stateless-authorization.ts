@@ -29,10 +29,12 @@ export function authorizeStatelessVerification(
   identity: ValidatedOidcIdentity,
   productId: string,
   requiredScope = 'verification:create',
+  nowSeconds = Math.floor(Date.now() / 1000),
 ): StatelessTenantAuthorization {
   if (!identity || typeof identity.issuer !== 'string' || !identity.issuer ||
       typeof identity.subject !== 'string' || !identity.subject ||
-      !Number.isSafeInteger(identity.expiresAt) ||
+      !Number.isSafeInteger(identity.expiresAt) || !Number.isSafeInteger(nowSeconds) ||
+      identity.expiresAt <= nowSeconds ||
       typeof identity.tenantId !== 'string' ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(identity.tenantId) ||
       !Array.isArray(identity.productIds) ||
