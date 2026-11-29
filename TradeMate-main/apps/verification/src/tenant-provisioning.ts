@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { Metadusk IdentityPersistence } from './repository-contracts.js';
+import type { MetaduskIdentityPersistence } from './repository-contracts.js';
 
 export interface PlatformAdminContext {
   /** Supplied only by a future trusted platform-admin authentication layer. */
@@ -111,7 +111,7 @@ function validateInput(admin: PlatformAdminContext, input: ProvisionTenantInput,
  * a platform operator and validate the external identity claims before entry.
  */
 export async function provisionTenant(
-  persistence: Metadusk IdentityPersistence,
+  persistence: MetaduskIdentityPersistence,
   admin: PlatformAdminContext,
   input: ProvisionTenantInput,
   now: Date = new Date(),
