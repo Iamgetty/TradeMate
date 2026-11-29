@@ -34,7 +34,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Signed `tenant_id`, `products` and `scopes` claims are validated before the authorization helper grants `verification:create`.
 - Tenant/product authorization performs no database lookup and trusts no caller-supplied tenant or entitlement values.
 - Request body limit is 14 MiB; evidence is limited to four items, 5 MiB per item and 10 MiB total.
-- Strict request fields, ISO consent timestamp, evidence-type/product matching, base64 validation and initial JPEG/PNG/PDF signature sniffing against declared media type.
+- Strict request fields, ISO consent timestamp, evidence-type/product matching, base64 validation and initial JPEG/PNG/PDF signature sniffing against declared media type. Each adapter must additionally implement `validateEvidence()`; the executor calls it before provider verification, and rejects the request if it fails.
 - Country/product coverage must be explicitly `live` with all approval flags and an enabled approved adapter.
 - Provider output is rebuilt from an allowlist; provider references, raw payloads and exception details are excluded from public results. Reason codes must match the fixed platform vocabulary. After normalization or rejection, the service best-effort scrubs writable strings and binary buffers throughout the adapter-owned result graph, bounded to 10,000 objects and 32 levels. This cannot erase frozen/non-writable objects, copies retained outside the returned graph, provider-side records or physical memory.
 - All HTTP responses use `Cache-Control: no-store`; request buffers and evidence references are cleared where practical.\n- Authenticated verification requests are subject to a bounded process-local tenant fixed-window limiter (60 requests per 60 seconds by default); limiter state is memory-only, capped at 10,000 tenant entries and contains no identity evidence.
@@ -64,7 +64,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Token lifetime, signing-key custody, rotation and compromise procedures.
 - Edge/gateway rate limiting, concurrency limits and abuse controls that do not persist identity evidence. The in-process tenant limiter is only a single-instance defense and must not be treated as a distributed quota.
 - Provider contracts and adapter-specific no-storage/no-logging review. The service best-effort scrubs the returned provider object graph but cannot control adapter logging, provider-side retention, frozen objects or provider-owned copies; contractual and implementation review remain mandatory.
-- Full evidence file-format/content validation, safe decoder/parser isolation and malformed/polyglot-file defenses (the generic API layer currently performs prefix signature sniffing only).
+- Implement and independently test full evidence file-format/content validation, safe decoder/parser isolation and malformed/polyglot-file defenses for every approved adapter. The mandatory `validateEvidence()` gate is now enforced by the executor, but no production parser/adapter exists yet; the generic API layer still performs prefix signature sniffing only.
 - Country/product legal basis, data-transfer, provider, security and operational approvals.
 - Automated tests proving sensitive data never reaches logs, traces, analytics, caches, errors or durable stores.
 - Independent security review/penetration test of the configured production deployment.
