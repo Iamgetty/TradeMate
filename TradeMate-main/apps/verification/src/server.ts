@@ -47,6 +47,11 @@ function sendJson(response: ServerResponse, status: number, body: unknown, headO
   response.end(headOnly ? undefined : payload);
 }
 
+function discardRequestBody(request: IncomingMessage): void {
+  // Drain rejected uploads without buffering them or invoking verification code.
+  request.resume();
+}
+
 function sendError(response: ServerResponse, status: number, code: string, message: string, id: string): void {
   sendJson(response, status, { error: { code, message, requestId: id } });
 }
@@ -118,6 +123,7 @@ async function createVerification(
   rateLimiter: StatelessTenantRateLimiter,
 ): Promise<void> {
   if (!runtime) {
+    discardRequestBody(request);
     sendError(response, 503, 'verification_unavailable', 'Verification is not configured for this service instance.', id);
     return;
   }
@@ -127,10 +133,12 @@ async function createVerification(
     identity = await runtime.oidcValidator.validate(readBearerToken(request));
   } catch (error) {
     if (error instanceof OidcTokenInfrastructureError) {
+      discardRequestBody(request);
       sendError(response, 503, 'authentication_unavailable', 'The authorization service is temporarily unavailable.', id);
       return;
     }
     if (error instanceof OidcTokenValidationError || error instanceof BearerTokenError) {
+      discardRequestBody(request);
       response.setHeader('www-authenticate', 'Bearer realm="metadusk-identity"');
       sendError(response, 401, 'unauthorized', 'A valid bearer token is required.', id);
       return;
@@ -143,6 +151,7 @@ async function createVerification(
     authorization = authorizeStatelessVerification(identity, productId);
   } catch (error) {
     if (error instanceof StatelessAuthorizationError) {
+      discardRequestBody(request);
       sendError(response, 403, 'forbidden', 'The token is not authorized for this product or operation.', id);
       return;
     }
@@ -220,12 +229,14 @@ async function route(
       await createVerification(request, response, runtime, verificationMatch[1]!, id, rateLimiter);
       return;
     }
+    discardRequestBody(request);
     response.setHeader('allow', 'POST');
     sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only POST is supported for verification requests.', requestId: id } });
     return;
   }
 
   if (method !== 'GET' && method !== 'HEAD') {
+    discardRequestBody(request);
     response.setHeader('allow', 'GET, HEAD');
     sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only read-only catalogue, health, and configured verification endpoints are available.', requestId: id } });
     return;
