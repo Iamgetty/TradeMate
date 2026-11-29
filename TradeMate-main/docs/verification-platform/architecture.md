@@ -1,4 +1,4 @@
-# Metadusk Metadusk Identity — Authoritative Architecture
+# Metadusk Identity — Authoritative Architecture
 
 **Status:** Product architecture decision. This document supersedes earlier persistence-oriented architecture proposals.
 
@@ -12,7 +12,7 @@ Metadusk Identity does not provide a dashboard, login portal, onboarding screens
 
 ## Only bundled visual asset: verification watermark
 
-The only customer-facing visual asset bundled with an installed Metadusk Identity product is a compact verification watermark/badge. It uses Metadusk Identity's own **Metadusk Identity mark** mark: a distinctive brand mark. Do not reuse or imitate a reference badge's unrelated logo.
+The only customer-facing visual asset bundled with an installed Metadusk Identity product is a compact verification watermark/badge. It uses Metadusk Identity's own brand mark; final artwork is pending. Do not reuse or imitate a reference badge's unrelated logo.
 
 Required attribution:
 - **Verified by Metadusk Identity**
@@ -69,7 +69,7 @@ The existing African market research and qualification documents are diligence a
 
 ## Current implementation boundary
 
-The current PR contains exploratory persistence-oriented domain code and HTTP handlers that depend on a `Metadusk IdentityPersistence` adapter. Those pieces conflict with this accepted product architecture and must not be treated as production-ready or enabled. They must be removed or isolated and replaced only after a stateless authentication and request/response design is approved.
+The current PR contains exploratory persistence-oriented domain code and HTTP handlers that depend on a `MetaduskIdentityPersistence` adapter. Those pieces conflict with this accepted product architecture and must not be treated as production-ready or enabled. They must be removed or isolated and replaced only after a stateless authentication and request/response design is approved.
 
 The existing health/catalogue service, CLI catalogue, product selection workflow, country capability metadata, provider adapter contracts and research documents are foundations to review against this architecture. Do not claim that a live verification path or production provider exists.
 
