@@ -83,7 +83,7 @@ export class OidcTokenValidator {
     const jwk = await this.signingKey(config, header.kid);
     if (jwk.kty !== 'RSA' || (jwk.use !== undefined && jwk.use !== 'sig') || (jwk.alg !== undefined && jwk.alg !== 'RS256'))
       throw new OidcTokenValidationError();
-    const key = createPublicKey({ key: jwk, format: 'jwk' });
+    const key = createPublicKey({ key: jwk as unknown as JsonWebKey, format: 'jwk' });
     if (!verifySignature('RSA-SHA256', Buffer.from(parts.slice(0, 2).join('.'), 'ascii'), key, decode(parts[2]!)))
       throw new OidcTokenValidationError();
     return { issuer: claims.iss, subject: claims.sub, audience: config.audience, issuedAt: claims.iat, expiresAt: claims.exp };
