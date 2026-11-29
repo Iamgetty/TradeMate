@@ -1,4 +1,5 @@
 import { verifyApiKey } from './api-keys.js';
+import { isSupportedApiKeyScope } from './scope-catalogue.js';
 
 export type TenantStatus = 'active' | 'suspended' | 'closed';
 export type ApiKeyStatus = 'active' | 'revoked';
@@ -45,7 +46,7 @@ export class AuthorizationError extends Error {
 }
 
 export function requireScope(context: AuthorizedTenantContext, requiredScope: string): void {
-  if (!/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(requiredScope) || !context.scopes.includes(requiredScope)) {
+  if (!isSupportedApiKeyScope(requiredScope) || !context.scopes.includes(requiredScope)) {
     throw new AuthorizationError();
   }
 }
