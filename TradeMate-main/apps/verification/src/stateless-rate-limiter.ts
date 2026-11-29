@@ -63,6 +63,7 @@ export class StatelessTenantRateLimiter {
       return { allowed: true, retryAfterSeconds: 0 };
     }
 
+    if (!existing && this.windows.size >= this.maxTenants) this.prune(now);
     if (!existing && this.windows.size >= this.maxTenants) {
       return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(this.windowMs / 1000)) };
     }
