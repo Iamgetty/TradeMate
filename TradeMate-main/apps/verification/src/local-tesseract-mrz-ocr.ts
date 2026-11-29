@@ -24,29 +24,29 @@ export interface LocalOcrOptions {
   timeoutMs?: number;
 }
 
-function dimensionsWithinLimits(image: Buffer, mediaType: string): boolean {
+function readImageDimensions(image: Buffer, mediaType: string): { width: number; height: number } | null {
   let width = 0;
   let height = 0;
   if (mediaType === 'image/png') {
-    if (image.length < 24 || image.subarray(12, 16).toString('ascii') !== 'IHDR') return false;
+    if (image.length < 24 || image.subarray(12, 16).toString('ascii') !== 'IHDR') return null;
     width = image.readUInt32BE(16);
     height = image.readUInt32BE(20);
   } else {
-    if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8) return false;
+    if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8) return null;
     let offset = 2;
     while (offset + 4 <= image.length) {
-      if (image[offset] !== 0xff) return false;
+      if (image[offset] !== 0xff) return null;
       while (offset < image.length && image[offset] === 0xff) offset++;
-      if (offset >= image.length) return false;
+      if (offset >= image.length) return null;
       const marker = image[offset++]!;
       if (marker === 0xd9 || marker === 0xda) break;
       if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-      if (offset + 2 > image.length) return false;
+      if (offset + 2 > image.length) return null;
       const segmentLength = image.readUInt16BE(offset);
-      if (segmentLength < 2 || offset + segmentLength > image.length) return false;
+      if (segmentLength < 2 || offset + segmentLength > image.length) return null;
       const isStartOfFrame = [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker);
       if (isStartOfFrame) {
-        if (segmentLength < 8) return false;
+        if (segmentLength < 8) return null;
         height = image.readUInt16BE(offset + 3);
         width = image.readUInt16BE(offset + 5);
         break;
@@ -54,8 +54,9 @@ function dimensionsWithinLimits(image: Buffer, mediaType: string): boolean {
       offset += segmentLength;
     }
   }
-  return width > 0 && height > 0 && width <= MAX_IMAGE_DIMENSION &&
-    height <= MAX_IMAGE_DIMENSION && width * height <= MAX_IMAGE_PIXELS;
+  if (width <= 0 || height <= 0 || width > MAX_IMAGE_DIMENSION ||
+      height > MAX_IMAGE_DIMENSION || width * height > MAX_IMAGE_PIXELS) return null;
+  return { width, height };
 }
 
 /**
@@ -86,8 +87,8 @@ export function createLocalTesseractMrzExtractor(
     const validSignature = evidence.mediaType === 'image/jpeg'
       ? image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff
       : image.length >= 8 && image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-    if (!validSignature || image.length === 0 || image.length > MAX_IMAGE_BYTES ||
-        !dimensionsWithinLimits(image, evidence.mediaType)) {
+    const dimensions = readImageDimensions(image, evidence.mediaType);
+    if (!validSignature || image.length === 0 || image.length > MAX_IMAGE_BYTES || !dimensions) {
       image.fill(0);
       return null;
     }
@@ -118,7 +119,10 @@ export function createLocalTesseractMrzExtractor(
           await terminateWorker();
           throw new Error('OCR timeout');
         }
-        return worker.recognize(image, {}, { text: true });
+        const top = Math.floor(dimensions.height * 0.6);
+        return worker.recognize(image, {
+          rectangle: { left: 0, top, width: dimensions.width, height: dimensions.height - top },
+        }, { text: true });
       })();
       const result = await Promise.race([
         operation,
