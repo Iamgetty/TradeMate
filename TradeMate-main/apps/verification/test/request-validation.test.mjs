@@ -56,9 +56,10 @@ test('rejects business and individual subject/evidence mismatches', () => {
   assert.throws(() => validateCreateVerificationRequest({
     ...valid, subject: { reference: 'person-1', type: 'business' },
   }, now), VerificationRequestValidationError);
-  assert.throws(() => validateCreateVerificationRequest({
+  const business = validateCreateVerificationRequest({
     ...valid, kind: 'business_ownership',
     subject: { reference: 'business-1', type: 'business' },
     evidence: [{ type: 'business_registration', mediaType: 'application/pdf', data: 'aGVsbG8=' }],
-  }, now), () => true);
+  }, now);
+  assert.equal(business.subject.type, 'business');
 });
