@@ -72,3 +72,8 @@ An opt-in native multi-stage orchestration path is now available for KYC `face_m
 
 The pipeline runs sequentially, returns each stage as an independent normalized check, aggregates conservatively (all stages must pass for an overall pass), rejects incomplete/duplicate stage configuration and clears mutable evidence/subject references on success and failure. It is currently an orchestration contract with synthetic tests only: **no actual OCR, passport/NID parsing, image authenticity model, face-comparison model or liveness model is bundled yet**. Production use is not enabled. Engine implementation and safe image decoding/isolated processing remain required before real evidence is accepted.
 
+
+
+### Passport MRZ processing
+
+The service now includes an ICAO TD3 passport MRZ parser and a document-detection stage adapter. The parser validates the four MRZ check digits and extracts TD3 fields transiently; the adapter emits only allowlisted reason codes/outcomes and never returns parsed personal fields. OCR text extraction is injected and remains unimplemented pending a selected OCR engine. MRZ parsing does not prove document authenticity, validate physical security features, or establish government-record identity.
