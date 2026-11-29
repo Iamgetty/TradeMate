@@ -22,6 +22,10 @@ test('parses known ICAO TD3 passport example and validates check digits', () => 
   assert.ok(Object.values(parsed.checks).every(Boolean));
 });
 
+test('rejects oversized OCR text before parsing', () => {
+  assert.equal(parseTd3PassportMrz('P'.repeat(257)), null);
+});
+
 test('rejects malformed line lengths, non-passport type, and invalid alphabet', () => {
   assert.equal(parseTd3PassportMrz('short\nline'), null);
   assert.equal(parseTd3PassportMrz(validSample.replace('P<UTO', 'I<UTO')), null);
