@@ -1,5 +1,5 @@
 import type { ValidatedOidcIdentity } from './oidc-token-validation.js';
-import { isSupportedApiKeyScope } from './scope-catalogue.js';
+import { isSupportedOperationScope } from './scope-catalogue.js';
 
 export interface StatelessTenantAuthorization {
   tenantId: string;
