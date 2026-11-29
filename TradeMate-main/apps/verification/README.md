@@ -77,3 +77,10 @@ The pipeline runs sequentially, returns each stage as an independent normalized 
 ### Passport MRZ processing
 
 The service now includes an ICAO TD3 passport MRZ parser and a document-detection stage adapter. The parser validates the four MRZ check digits and extracts TD3 fields transiently; the adapter emits only allowlisted reason codes/outcomes and never returns parsed personal fields. OCR text extraction is injected and remains unimplemented pending a selected OCR engine. MRZ parsing does not prove document authenticity, validate physical security features, or establish government-record identity.
+
+
+### Local OCR engine (initial implementation)
+
+A local Tesseract.js 7 engine adapter now performs English OCR against the submitted government-ID front image in a per-request worker. It accepts JPEG/PNG only (Tesseract.js does not support PDF input), limits OCR text to 256 characters, requires exactly two 44-character TD3-shaped lines, disables trained-data caching, suppresses engine logging, clears the mutable image buffer and terminates the worker on every path. The OCR adapter is independently injectable and covered by synthetic worker tests.
+
+This is an initial passport-MRZ OCR path, not general-purpose ID extraction. Tesseract's WASM/core and English trained-data assets must be controlled and pinned in the deployment supply chain; the adapter does not upload identity images to an OCR provider, but the default Tesseract runtime may retrieve its engine assets when initialized. The OCR result is only input to MRZ parsing and does not establish document authenticity. Image decoding/resource isolation, production model qualification, OCR accuracy evaluation and runtime wiring remain release gates.
