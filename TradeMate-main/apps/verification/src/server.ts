@@ -132,7 +132,11 @@ async function provisionTenantRoute(request: IncomingMessage, response: ServerRe
   if (!runtime) { sendJson(response, 503, { error: { code: 'admin_api_unavailable', message: 'Platform administration is not configured.', requestId: id } }); return; }
   let admin;
   try { admin = await authenticatePlatformAdminRequest(request, runtime.oidcValidator, runtime.platformAdminGrants, id); }
-  catch { sendJson(response, 401, { error: { code: 'unauthorized', message: 'Platform administrator authentication is required.', requestId: id } }); return; }
+  catch (error) {
+    if (error instanceof HttpAuthenticationError) sendJson(response, 401, { error: { code: 'unauthorized', message: 'Platform administrator authentication is required.', requestId: id } });
+    else sendJson(response, 500, { error: { code: 'internal_error', message: 'Platform authentication could not be completed.', requestId: id } });
+    return;
+  }
   let body: unknown;
   try { body = await readJsonBody(request); }
   catch (error) { const e = error instanceof HttpBodyError ? error : new HttpBodyError(400, 'invalid_json', 'The request body must contain valid JSON.'); sendJson(response, e.status, { error: { code: e.code, message: e.message, requestId: id } }); return; }
