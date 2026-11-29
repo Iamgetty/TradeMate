@@ -63,3 +63,9 @@ test('rejects business and individual subject/evidence mismatches', () => {
   }, now);
   assert.equal(business.subject.type, 'business');
 });
+
+test('binds request kinds to implemented KYC, KYB and biometric product surfaces', () => {
+  assert.equal(validateCreateVerificationRequest(valid, now, 'kyc').kind, 'government_id');
+  assert.throws(() => validateCreateVerificationRequest(valid, now, 'aml'), VerificationRequestValidationError);
+  assert.throws(() => validateCreateVerificationRequest(valid, now, 'kyb'), VerificationRequestValidationError);
+});
