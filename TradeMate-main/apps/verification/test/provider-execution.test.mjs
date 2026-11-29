@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeProviderCheck, ProviderExecutionError } from '../dist/provider-execution.js';
+import { ProviderEvidenceValidationError } from '../dist/provider-adapter.js';
 
 const request = {
   kind: 'government_id',
@@ -128,4 +129,17 @@ test('fails closed and does not call the provider when evidence validation fails
     (error) => error instanceof ProviderExecutionError && !error.message.includes('malformed document'),
   );
   assert.equal(providerCalled, false);
+});
+
+
+test('preserves only the safe evidence-validation error type for invalid uploads', async () => {
+  const adapter = {
+    ...mockAdapter(),
+    async validateEvidence() { throw new ProviderEvidenceValidationError(); },
+  };
+  await assert.rejects(
+    executeProviderCheck(adapter, request, context),
+    (error) => error instanceof ProviderEvidenceValidationError &&
+      error.message === 'The submitted evidence is invalid or unsupported.',
+  );
 });
