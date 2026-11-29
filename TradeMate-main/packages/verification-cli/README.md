@@ -2,7 +2,16 @@
 
 The CLI is the terminal installer and product selector for the standalone verification platform. Each verification product is selected and versioned independently; there is no all-products installation command.
 
-## Install the CLI
+## Availability
+
+The CLI is implemented in this repository but is **not published to npm** yet. Publication is intentionally blocked until the standalone package, security review and release process are approved. For local development, run it from this package directory:
+
+```sh
+npm test
+node bin/verification.mjs --help
+```
+
+After an approved release, the intended installation command will be:
 
 ```sh
 npm install --global @metadusk/identity-cli
