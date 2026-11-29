@@ -1,5 +1,5 @@
 /**
- * Country-aware VeriFire coverage registry and provider routing contracts.
+ * Country-aware Metadusk Identity coverage registry and provider routing contracts.
  * Registry records contain capability metadata only—never provider credentials,
  * end-user passwords, identity evidence, or raw provider responses.
  */
