@@ -4,6 +4,7 @@ import { resolveCountryCoverage, type ApprovedProviderAdapter, type CountryCover
 import { executeProviderCheck } from './provider-execution.js';
 import type { ProviderAdapter } from './provider-adapter.js';
 import { validateCreateVerificationRequest } from './request-validation.js';
+import { aggregateNativeOutcome, executeNativeVerificationPipeline, type NativeVerificationStage } from './native-verification-pipeline.js';
 
 export interface StatelessVerificationOptions {
   /** Must come from a separately validated, trusted authorization context. */
@@ -12,11 +13,13 @@ export interface StatelessVerificationOptions {
   productId: string;
   registry: CountryCoverageRegistry;
   adapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
+  /** Optional local engines; face_match requests use these when all four stages are installed. */
+  nativeVerificationStages?: readonly NativeVerificationStage[];
   now?: () => Date;
 }
 
 /**
- * Execute one verification entirely within the request lifecycle.
+ * Execute a verification entirely within the request lifecycle.
  *
  * No case, result, evidence, provider response, idempotency record or audit
  * event is persisted. The returned result is delivered to the caller; Metadusk Identity
@@ -51,13 +54,35 @@ export async function executeStatelessVerification(
     request = validateCreateVerificationRequest(options.request, now(), options.productId);
     const { tenantId, registry, adapters } = options;
     if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
-        /[\u0000-\u001f\u007f]/.test(tenantId)) {
+        /[\\u0000-\\u001f\\u007f]/.test(tenantId)) {
       throw new TypeError('A validated tenant context is required.');
     }
 
     const createdAt = now();
     if (!(createdAt instanceof Date) || !Number.isFinite(createdAt.getTime())) {
       throw new TypeError('The request clock is invalid.');
+    }
+
+    const verificationId = randomUUID();
+
+    // Native multi-stage path is opt-in through runtime injection. It currently
+    // orchestrates engines only; real OCR/vision/liveness implementations are not bundled.
+    if (options.productId === 'kyc' && request.kind === 'face_match' && options.nativeVerificationStages) {
+      const checks = await executeNativeVerificationPipeline(request, options.nativeVerificationStages, now);
+      const completedAt = now();
+      if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {
+        throw new TypeError('The request clock is invalid.');
+      }
+      return {
+        id: verificationId,
+        status: 'completed',
+        outcome: aggregateNativeOutcome(checks.map(item => item.outcome)),
+        countryCode: request.countryCode,
+        policyVersion: 'native-pipeline-v1',
+        createdAt: createdAt.toISOString(),
+        updatedAt: completedAt.toISOString(),
+        checks,
+      };
     }
 
     const route = resolveCountryCoverage(registry, adapters, {
@@ -71,7 +96,6 @@ export async function executeStatelessVerification(
     const adapter = adapters.find((candidate) => candidate.adapterKey === route.adapter.adapterKey);
     if (!adapter) throw new Error('The approved provider adapter is unavailable.');
 
-    const verificationId = randomUUID();
     const check = await executeProviderCheck(adapter, request, {
       tenantId,
       verificationId,
@@ -95,9 +119,6 @@ export async function executeStatelessVerification(
     };
   } finally {
     // Best-effort reference clearing; managed runtimes do not guarantee physical erasure.
-    // Clear the integrator's subject reference as well as submitted evidence.
-    // Provider adapters may retain object references; those references must no
-    // longer expose request identifiers or evidence after this call settles.
     if (request) clearRequestReferences(request);
     clearRequestReferences(options.request);
   }
