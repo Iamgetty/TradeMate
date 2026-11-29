@@ -34,5 +34,5 @@ test('real local Tesseract engine exactly recognizes the non-personal synthetic 
       data: image.toString('base64'),
     }],
   });
-  assert.equal(recognized, expectedLines.join('\\n'));
+  assert.equal(recognized, expectedLines.join('\n'));
 });
