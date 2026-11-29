@@ -41,7 +41,6 @@ jobs:
         working-directory: TradeMate-main/apps/verification
         env:
           METADUSK_TESSERACT_CORE_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/tesseract.js-core
-          METADUSK_TESSERACT_WORKER_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/tesseract.js/dist/worker.min.js
           METADUSK_TESSERACT_ENG_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz
           METADUSK_TESSERACT_ASSET_OUTPUT: ${{ runner.temp }}/metadusk-tesseract-runtime
         run: |
