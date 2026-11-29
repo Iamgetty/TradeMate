@@ -9,7 +9,6 @@ export class ProviderExecutionError extends Error {
 }
 
 const REASON_CODE = /^[A-Z][A-Z0-9_:-]{0,63}$/;
-const PROVIDER_REFERENCE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 /**
  * Execute one provider check outside any database transaction.
@@ -43,9 +42,7 @@ export async function executeProviderCheck(
     result.reasonCodes.length > 32 ||
     !result.reasonCodes.every((code) => typeof code === 'string' && REASON_CODE.test(code)) ||
     !result.source ||
-    result.source.provider !== adapter.key ||
-    (result.source.reference !== undefined &&
-      (typeof result.source.reference !== 'string' || !PROVIDER_REFERENCE.test(result.source.reference)))
+    result.source.provider !== adapter.key
   ) {
     throw new ProviderExecutionError();
   }
