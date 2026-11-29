@@ -8,7 +8,10 @@ export class BearerTokenError extends Error {
 }
 
 /** Accept exactly one RFC 6750 Bearer credential; never read tokens from URLs or bodies. */
-export function readBearerToken(request: Pick<IncomingMessage, 'headers'>): string {
+export function readBearerToken(request: Pick<IncomingMessage, 'headers' | 'rawHeaders'>): string {
+  const authorizationHeaders = request.rawHeaders.filter((value, index) =>
+    index % 2 === 0 && value.toLowerCase() === 'authorization');
+  if (authorizationHeaders.length !== 1) throw new BearerTokenError();
   const authorization = request.headers.authorization;
   if (typeof authorization !== 'string' || authorization.length > 16_500) {
     throw new BearerTokenError();
