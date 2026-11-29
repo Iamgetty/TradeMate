@@ -69,3 +69,29 @@ test('binds request kinds to implemented KYC, KYB and biometric product surfaces
   assert.throws(() => validateCreateVerificationRequest(valid, now, 'aml'), VerificationRequestValidationError);
   assert.throws(() => validateCreateVerificationRequest(valid, now, 'kyb'), VerificationRequestValidationError);
 });
+
+test('accepts the initial biometric and KYB evidence shapes only for their matching products', () => {
+  const faceMatch = validateCreateVerificationRequest({
+    ...valid,
+    kind: 'face_match',
+    evidence: [
+      { type: 'government_id_front', mediaType: 'image/jpeg', data: 'aGVsbG8=' },
+      { type: 'selfie', mediaType: 'image/png', data: 'aGVsbG8=' },
+    ],
+  }, now, 'biometric');
+  assert.equal(faceMatch.kind, 'face_match');
+
+  const business = validateCreateVerificationRequest({
+    ...valid,
+    kind: 'business_registry',
+    subject: { reference: 'business-ref', type: 'business' },
+    evidence: [{ type: 'business_registration', mediaType: 'application/pdf', data: 'aGVsbG8=' }],
+  }, now, 'kyb');
+  assert.equal(business.subject.type, 'business');
+
+  assert.throws(() => validateCreateVerificationRequest({
+    ...valid,
+    kind: 'liveness',
+    evidence: [{ type: 'selfie', mediaType: 'application/pdf', data: 'aGVsbG8=' }],
+  }, now, 'biometric'), VerificationRequestValidationError);
+});
