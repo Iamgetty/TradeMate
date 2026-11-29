@@ -75,6 +75,10 @@ export async function executeStatelessVerification(
     };
   } finally {
     // Best-effort reference clearing; managed runtimes do not guarantee physical erasure.
+    // Clear the integrator's subject reference as well as submitted evidence.
+    // Provider adapters may retain object references; those references must no
+    // longer expose request identifiers or evidence after this call settles.
+    request.subject.reference = '';
     for (const item of request.evidence) (item as { data: string }).data = '';
   }
 }
