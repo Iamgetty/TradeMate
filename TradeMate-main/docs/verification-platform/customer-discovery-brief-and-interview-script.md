@@ -1,4 +1,4 @@
-# VeriFire customer discovery brief and no-personal-data interview script
+# Metadusk Identity customer discovery brief and no-personal-data interview script
 
 **Version:** 1.0 — 28 November 2026  
 **Purpose:** Validate commercial demand and customer readiness before any provider selection, integration or live-data pilot.  
@@ -11,7 +11,7 @@
 - Do not request, accept or record real names of end users, national identifiers, identity documents, selfies, fingerprints, biometric templates, account credentials, production API keys or customer data exports.
 - Use fictional examples and aggregate metrics only. If a participant begins sharing personal or confidential data, stop them and ask them to remove it from the discussion.
 - Do not promise access to a national database, provider, regulator, API, sandbox, price, accuracy level or country launch.
-- Do not imply VeriFire is approved, certified, contracted or production-ready in a country.
+- Do not imply Metadusk Identity is approved, certified, contracted or production-ready in a country.
 - Do not contact an authority/provider or send the institutional enquiry pack without separate explicit business approval.
 - Record source and confidence for every statement: customer-reported, public-source verified, written authority confirmation, or unverified assumption.
 
@@ -80,7 +80,7 @@ Do not interpret a participant's assumption as an authority approval. Capture th
 5. What audit events and evidence must be exportable?
 6. What support hours, incident notification windows, recovery objectives and escalation paths are required?
 7. Would a synthetic-data sandbox be sufficient for initial technical evaluation?
-8. Confirm the customer owns the end-user interface and calls VeriFire through its own backend; browser/mobile clients must not receive server API secrets.
+8. Confirm the customer owns the end-user interface and calls Metadusk Identity through its own backend; browser/mobile clients must not receive server API secrets.
 
 ### Commercial qualification (7 minutes)
 
@@ -93,7 +93,7 @@ Do not interpret a participant's assumption as an authority approval. Capture th
 7. What would make a new service materially better than the current approach?
 8. Would the organization sponsor a non-production evaluation using synthetic data, subject to approvals?
 
-Avoid quoting a VeriFire price until product scope, provider costs, support model and unit economics are established.
+Avoid quoting a Metadusk Identity price until product scope, provider costs, support model and unit economics are established.
 
 ### Close (3 minutes)
 
@@ -175,7 +175,7 @@ A score cannot override a hard legal, privacy, source-access or security blocker
 ### Nigeria
 - Is the organization an approved NINAuth applicant, verification partner or customer of an approved aggregator?
 - Does the relevant route require Nigerian physical presence for the applicant, and who satisfies it?
-- Has NIMC/aggregator confirmed in writing whether the customer may appoint VeriFire as processor/subprocessor?
+- Has NIMC/aggregator confirmed in writing whether the customer may appoint Metadusk Identity as processor/subprocessor?
 - What exact purpose, consent, field permissions, audit, reporting and independent-audit requirements apply?
 - How do NINAuth/aggregator retention terms interact with customer and processor deletion obligations?
 
@@ -192,7 +192,7 @@ Do not propose or activate a live-data pilot until a written decision record ide
 
 - named customer and accountable business sponsor;
 - source/provider and proof of customer entitlement;
-- written approval for VeriFire's exact processor/subprocessor role;
+- written approval for Metadusk Identity's exact processor/subprocessor role;
 - purpose, lawful basis, consent/notice and data-subject rights workflow;
 - exact request/response fields and minimum data design;
 - primary, backup, log, support and subprocessor data locations;
