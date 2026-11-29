@@ -229,7 +229,15 @@ test('two separate accounts complete a contract through the Clients and Alpha UI
 
     console.log('[contract-e2e] seller login starting');
     await login(seller, 'seller@example.test');
-    console.log('[contract-e2e] seller login complete; switching to Alpha');
+
+    // Exercise the same desktop sidebar profile card the user clicks.
+    const profileButton = seller.locator('#sbar .dk-me[data-pg="profile"]:visible');
+    await expect(profileButton).toBeVisible();
+    await profileButton.click();
+    const profilePage = seller.locator('#pg .pgs[data-id="profile"]');
+    await expect(profilePage.locator('.idp-grid')).toBeVisible();
+    await expect(profilePage.locator('.idp-cq')).toBeVisible();
+    console.log('[contract-e2e] seller profile opened and redesigned content is visible; switching to Alpha');
     await seller.locator('#sbar .dk-me[data-pg="profile"]:visible, #app .view .top button[data-pg="profile"]:visible, #mwbar .tm-av[data-pg="profile"]:visible').click();
     await seller.locator('[data-act="mode"]').click();
     await seller.locator('#sbar [data-f="Contracts"]').click();
