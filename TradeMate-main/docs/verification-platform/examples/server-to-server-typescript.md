@@ -17,17 +17,19 @@
 ```ts
 import { MetaduskIdentityClient, MetaduskIdentityError } from '@metadusk/identity-sdk';
 
-const identity = new MetaduskIdentityClient({
-  baseUrl: process.env.METADUSK_IDENTITY_URL!,
-  // This function calls your issuer. Do not hard-code or cache bearer tokens.
-  getAccessToken: async () => yourIssuer.issueShortLivedToken({
-    audience: 'metadusk-identity-api',
-    tenantId: authenticatedTenant.id,
-    products: ['kyc'],
-    scopes: ['verification:create'],
-    lifetimeSeconds: 300,
-  }),
-});
+function identityClientForTenant(tenantId: string) {
+  return new MetaduskIdentityClient({
+    baseUrl: process.env.METADUSK_IDENTITY_URL!,
+    // This function calls your issuer. Do not hard-code or cache bearer tokens.
+    getAccessToken: async () => yourIssuer.issueShortLivedToken({
+      audience: 'metadusk-identity-api',
+      tenantId,
+      products: ['kyc'],
+      scopes: ['verification:create'],
+      lifetimeSeconds: 300,
+    }),
+  });
+}
 ```
 
 The issuer function above is illustrative, not an API supplied by Metadusk Identity. Your issuer must enforce tenant ownership and entitlement grants before signing claims.
@@ -39,6 +41,7 @@ async function submitIdentityVerification(appRequest, appResponse) {
   // Your own authentication/session and authorization checks happen first.
   const customer = await requireAuthenticatedCustomer(appRequest);
   const consent = await requireCurrentConsentAttestation(appRequest, customer);
+  const identity = identityClientForTenant(customer.tenantId);
 
   // The upload middleware must use bounded memory storage only. Never use
   // disk-backed temp files, object storage or a durable upload queue.
