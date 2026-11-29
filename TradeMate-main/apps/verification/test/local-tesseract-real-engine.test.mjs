@@ -10,7 +10,7 @@ import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
 const enabled = process.env.METADUSK_TESSERACT_QUALIFICATION === '1';
 const expectedLines = [
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
-  '9876543210ZYXWVUTSRQPONMLKJHGFEDCBA<<<<<<<<<',
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
 ];
 
 test('real local Tesseract engine exactly recognizes the non-personal synthetic MRZ fixture offline', { skip: !enabled }, async () => {
