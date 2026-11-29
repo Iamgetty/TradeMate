@@ -176,3 +176,28 @@ test('platform and tenant administration reject unauthenticated identities befor
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 });
+
+test('platform OIDC runtime failures are reported as server errors, not invalid credentials', async () => {
+  const runtime = {
+    persistence: { withTransaction: async () => { throw new Error('must not touch persistence'); } },
+    coverageRegistry: { version: 'test', entries: [] },
+    providerAdapters: [],
+    oidcValidator: { validate: async () => { throw new Error('JWKS fetch outage'); } },
+    platformAdminGrants: []
+  };
+  const server = createVerificationServer(runtime);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/v1/platform/tenants`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${'a'.repeat(48)}`, 'content-type': 'application/json' },
+      body: '{}'
+    });
+    assert.equal(response.status, 500);
+    assert.equal((await response.json()).error.code, 'internal_error');
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
