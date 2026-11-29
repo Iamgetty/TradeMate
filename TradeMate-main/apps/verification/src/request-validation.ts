@@ -9,6 +9,7 @@ export class VerificationRequestValidationError extends Error {
 
 const MAX_EVIDENCE_ITEMS = 4;
 const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+const MAX_EVIDENCE_BASE64_LENGTH = Math.ceil(MAX_EVIDENCE_BYTES / 3) * 4;
 const MAX_TOTAL_EVIDENCE_BYTES = 10 * 1024 * 1024;
 const MAX_SUBJECT_REFERENCE = 128;
 const MAX_NOTICE_VERSION = 64;
@@ -33,7 +34,7 @@ function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[])
 }
 
 function decodedBase64Length(value: string): number | null {
-  if (!value || value.length % 4 !== 0 ||
+  if (!value || value.length > MAX_EVIDENCE_BASE64_LENGTH || value.length % 4 !== 0 ||
       !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return null;
   const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
   return (value.length / 4) * 3 - padding;
