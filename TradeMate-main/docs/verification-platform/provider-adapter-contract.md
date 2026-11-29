@@ -14,7 +14,8 @@ A provider adapter is a server-side boundary between an approved identity source
 - Do not retain raw provider response objects after mapping.
 - Do not return raw provider errors, provider reference IDs, identity attributes or source payloads.
 - Do not add retries that duplicate identity submissions unless the provider contract and stateless safety design explicitly support them.
-- Validate actual file signatures/content and provider-specific size/type constraints; declared MIME type and base64 validity alone are insufficient.
+- Implement the mandatory `validateEvidence(request)` adapter method. It runs before `verify()` and must fully parse actual file content, use bounded safe decoding, and reject malformed, truncated, polyglot, unsupported or policy-incompatible files. Generic MIME/base64/signature checks are only an early filter and are not full file validation.
+- The service best-effort scrubs writable strings and binary buffers in the returned provider object graph after normalization or rejection (bounded to 10,000 objects and 32 levels). This cannot erase frozen/non-writable objects, copies retained elsewhere, provider-side records or physical memory; adapters remain contractually responsible for not retaining or logging data.
 - Clear mutable buffers and references where practical. Do not claim guaranteed physical erasure from a managed runtime.
 
 ## Normalized output
@@ -42,7 +43,8 @@ The response may include only the check kind, normalized outcome, canonical reas
 - Raw provider response fields do not survive normalization.
 - Provider exceptions containing secrets or identity data are replaced with a generic error.
 - Unsupported country, product, assurance level or check kind fails before provider invocation.
-- Evidence content/signature validation and provider-specific limits are enforced.
+- Mandatory `validateEvidence()` executes before `verify()`; malformed or polyglot synthetic fixtures are rejected and provider invocation is skipped.
+- Evidence content parsing, safe decoding and provider-specific limits are enforced.
 - Tests use synthetic fixtures only; never use real identity data in unit or CI tests.
 
 ## Current boundary
