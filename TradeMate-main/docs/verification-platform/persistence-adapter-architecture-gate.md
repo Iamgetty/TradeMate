@@ -1,12 +1,12 @@
-# VeriFire stateless architecture decision
+# Metadusk Identity stateless architecture decision
 
 **Status: Accepted product requirement — supersedes the former persistence-adapter proposal.**
 
 ## Decision
 
-VeriFire is a stateless verification platform. It receives identity information, reads and processes it temporarily in memory, performs the requested verification against an approved source/provider, returns a normalized result, and discards the submitted information. It must never save identity details, identity documents, biometrics, government identifiers, end-user credentials or raw provider responses.
+Metadusk Identity is a stateless verification platform. It receives identity information, reads and processes it temporarily in memory, performs the requested verification against an approved source/provider, returns a normalized result, and discards the submitted information. It must never save identity details, identity documents, biometrics, government identifiers, end-user credentials or raw provider responses.
 
-Temporary in-memory processing is explicitly permitted and necessary to perform verification. Persistent or durable retention is not. VeriFire must not require or introduce a database, persistence adapter, persistent operational store, or other durable storage layer to perform verification.
+Temporary in-memory processing is explicitly permitted and necessary to perform verification. Persistent or durable retention is not. Metadusk Identity must not require or introduce a database, persistence adapter, persistent operational store, or other durable storage layer to perform verification.
 
 This is a product boundary, not a temporary infrastructure deferral.
 
@@ -47,7 +47,7 @@ Some domain primitives and repository abstractions in this PR were drafted aroun
 
 ## Explicit guardrails
 
-No database, D1, RDS, DynamoDB, Aurora, PostgreSQL, S3/R2 bucket, durable queue, schema, migration, persistence service, or storage infrastructure may be introduced for VeriFire under this decision.
+No database, D1, RDS, DynamoDB, Aurora, PostgreSQL, S3/R2 bucket, durable queue, schema, migration, persistence service, or storage infrastructure may be introduced for Metadusk Identity under this decision.
 
 No AWS organization policy, Cloudflare account setting, deployment, route, binding, secret or infrastructure change is authorized by this document.
 
