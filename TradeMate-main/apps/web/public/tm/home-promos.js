@@ -1,6 +1,6 @@
 /*
  * Home screen: replaces the single "Your promotion could appear here" card with
- * a swipeable slide of four cards in the same style as the Explore page slides
+ * a swipeable slide of five cards in the same style as the Explore page slides
  * (.tbn): a tag, a headline with one highlighted word, a short line, and a row
  * of chips. There are no buttons. Each card covers two Contract categories and
  * shows real activity (live listing counts) as chips; tapping the card, or a
@@ -31,6 +31,9 @@
     { tag: 'PROMOTION \u00b7 FINANCE & INSTITUTION', lead: 'Zero contract ', em: 'fees',
       sub: 'Publish your first offer free this month.',
       cats: [{ key: 'Finance & Investment', label: 'Finance', div: 'finance_investment' }, { key: 'Institution & Infrastructure', label: 'Institution', div: 'institution_infrastructure' }] },
+    { tag: 'ACTIVITY \\u00b7 SPORTS & ENTERTAINMENT', lead: '', em: '',
+      sub: '',
+      cats: [{ key: 'Sports', label: 'Sports Transfer', div: 'sports' }, { key: 'Entertainment', label: 'Art', div: 'entertainment' }] }
   ];
   var TTL = 60000;
   var counts = null;        // { division: number } once the listings feed has loaded
