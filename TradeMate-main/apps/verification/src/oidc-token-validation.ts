@@ -80,7 +80,7 @@ export class OidcTokenValidator {
     if (!config || !hasAudience(claims.aud, config.audience) ||
         (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== config.audience) ||
         typeof claims.sub !== 'string' || claims.sub.length < 1 || claims.sub.length > 255 ||
-        /[\\u0000-\\u001f\\u007f]/.test(claims.sub) || !Number.isFinite(claims.exp) ||
+        /[\u0000-\u001f\u007f]/.test(claims.sub) || !Number.isFinite(claims.exp) ||
         !Number.isFinite(claims.iat) || (claims.nbf !== undefined && !Number.isFinite(claims.nbf))) throw new OidcTokenValidationError();
     const now = Math.floor(this.now() / 1000);
     if (claims.exp <= now - this.skew || claims.iat > now + this.skew ||
