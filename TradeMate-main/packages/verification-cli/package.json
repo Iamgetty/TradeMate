@@ -17,5 +17,6 @@
   "scripts": {
     "test": "node --test"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "private": true
 }
