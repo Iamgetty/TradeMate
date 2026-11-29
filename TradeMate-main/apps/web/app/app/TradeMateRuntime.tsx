@@ -204,6 +204,22 @@ export default function TradeMateRuntime() {
         const moduleScript = document.createElement('script');
         moduleScript.src = `/tm/${moduleName}.js?v=${moduleName === 'identity-pass' ? '2' : '1'}`;
         moduleScript.async = false;
+        moduleScript.dataset.tmModule = moduleName;
+        if (moduleName === 'identity-pass') {
+          // Profile navigation must never silently land on an empty page when
+          // this optional renderer fails to load or aborts during registration.
+          const recoverProfileRenderer = () => {
+            if (typeof window.PG !== 'undefined' && !window.PG.profile && window.PG.uc) {
+              window.PG.profile = window.PG.uc;
+              console.error('[TradeMate] identity-pass did not register PG.profile; using the built-in profile renderer.');
+            }
+          };
+          moduleScript.onload = recoverProfileRenderer;
+          moduleScript.onerror = () => {
+            recoverProfileRenderer();
+            console.error('[TradeMate] Failed to load /tm/identity-pass.js; profile renderer fallback enabled.');
+          };
+        }
         document.body.appendChild(moduleScript);
       });
     };
