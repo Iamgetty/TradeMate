@@ -40,6 +40,51 @@ export const ALLOWED_REASON_CODES: ReadonlySet<string> = new Set([
  * Metadusk Identity's domain model. Raw provider payloads and arbitrary
  * provider error messages are discarded.
  */
+function clearProviderOutput(value: unknown): void {
+  const seen = new WeakSet<object>();
+  let visited = 0;
+  const clear = (current: unknown, depth: number): void => {
+    if (!current || typeof current !== 'object' || depth > 32 || visited >= 10_000) return;
+    if (seen.has(current)) return;
+    seen.add(current);
+    visited += 1;
+
+    try {
+      if (ArrayBuffer.isView(current)) {
+        if (current instanceof DataView) {
+          new Uint8Array(current.buffer, current.byteOffset, current.byteLength).fill(0);
+        } else {
+          (current as Uint8Array).fill(0);
+        }
+        return;
+      }
+      if (current instanceof ArrayBuffer) {
+        new Uint8Array(current).fill(0);
+        return;
+      }
+
+      for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(current))) {
+        if (!('value' in descriptor)) continue;
+        if (typeof descriptor.value === 'string') {
+          if (descriptor.writable) Reflect.set(current, key, '');
+        } else {
+          clear(descriptor.value, depth + 1);
+        }
+      }
+    } catch {
+      // Provider objects may be frozen, proxied or otherwise non-mutable.
+    }
+  };
+  clear(value, 0);
+}
+
+/**
+ * Execute one provider check outside any database transaction.
+ *
+ * Provider output is validated and rebuilt from an allowlisted result
+ * vocabulary. The adapter-owned result graph is then best-effort scrubbed,
+ * including unexpected nested payloads and binary buffers, before returning.
+ */
 export async function executeProviderCheck(
   adapter: ProviderAdapter,
   request: CreateVerificationRequest,
@@ -47,34 +92,38 @@ export async function executeProviderCheck(
 ): Promise<VerificationCheckResult> {
   assertAdapterSupports(adapter, request.countryCode, request.kind);
 
-  let result: VerificationCheckResult;
+  let providerResult: unknown;
   try {
-    result = await adapter.verify(request, context);
-  } catch {
+    providerResult = await adapter.verify(request, context);
+    const result = providerResult as VerificationCheckResult;
+
+    if (
+      !result ||
+      result.check !== request.kind ||
+      !ALLOWED_OUTCOMES.includes(result.outcome) ||
+      typeof result.checkedAt !== 'string' ||
+      !Number.isFinite(Date.parse(result.checkedAt)) ||
+      !Array.isArray(result.reasonCodes) ||
+      result.reasonCodes.length > 32 ||
+      !result.reasonCodes.every((code) => typeof code === 'string' && ALLOWED_REASON_CODES.has(code)) ||
+      !result.source ||
+      result.source.provider !== adapter.key
+    ) {
+      throw new ProviderExecutionError();
+    }
+
+    return {
+      check: request.kind,
+      outcome: result.outcome,
+      reasonCodes: [...result.reasonCodes],
+      checkedAt: new Date(result.checkedAt).toISOString(),
+      source: { provider: adapter.key },
+    };
+  } catch (error) {
+    if (error instanceof ProviderExecutionError) throw error;
     // Provider exceptions can contain credentials, identifiers or raw payloads.
     throw new ProviderExecutionError();
+  } finally {
+    clearProviderOutput(providerResult);
   }
-
-  if (
-    !result ||
-    result.check !== request.kind ||
-    !ALLOWED_OUTCOMES.includes(result.outcome) ||
-    typeof result.checkedAt !== 'string' ||
-    !Number.isFinite(Date.parse(result.checkedAt)) ||
-    !Array.isArray(result.reasonCodes) ||
-    result.reasonCodes.length > 32 ||
-    !result.reasonCodes.every((code) => typeof code === 'string' && ALLOWED_REASON_CODES.has(code)) ||
-    !result.source ||
-    result.source.provider !== adapter.key
-  ) {
-    throw new ProviderExecutionError();
-  }
-
-  return {
-    check: request.kind,
-    outcome: result.outcome,
-    reasonCodes: [...result.reasonCodes],
-    checkedAt: new Date(result.checkedAt).toISOString(),
-    source: { provider: adapter.key },
-  };
 }
