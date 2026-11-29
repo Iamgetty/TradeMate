@@ -32,7 +32,11 @@ function mockAdapter(verify = async () => validResult) {
 test('executes a compatible provider and returns only normalized allowlisted fields', async () => {
   const adapter = mockAdapter(async () => ({ ...validResult, rawPayload: { nationalId: 'must-not-escape' } }));
   const result = await executeProviderCheck(adapter, request, context);
-  assert.deepEqual(result, validResult);
+  assert.deepEqual(result, {
+    check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+    checkedAt: '2026-11-28T10:00:01.000Z', source: { provider: 'mock-ng-id' },
+  });
+  assert.equal('reference' in result.source, false);
   assert.equal('rawPayload' in result, false);
 });
 
