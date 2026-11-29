@@ -251,7 +251,7 @@ export interface OutboxRepository {
  * in a callback. Tenant ownership must be checked on every tenant-scoped query.
  * No provider network call may execute inside this transaction.
  */
-export interface Metadusk IdentityTransaction {
+export interface MetaduskIdentityTransaction {
   tenants: TenantRepository;
   tenantAdmins: TenantAdminMembershipRepository;
   platformProvisioning: PlatformProvisioningRepository;
@@ -264,6 +264,6 @@ export interface Metadusk IdentityTransaction {
   outbox: OutboxRepository;
 }
 
-export interface Metadusk IdentityPersistence {
-  withTransaction<T>(work: (transaction: Metadusk IdentityTransaction) => Promise<T>): Promise<T>;
+export interface MetaduskIdentityPersistence {
+  withTransaction<T>(work: (transaction: MetaduskIdentityTransaction) => Promise<T>): Promise<T>;
 }
