@@ -233,3 +233,38 @@ test('binds provider context only to the authenticated tenant claim and rejects 
     assert.deepEqual(observedTenants, ['tenant-alpha', 'tenant-beta']);
   });
 });
+
+
+test('does not write submitted identity markers or provider exception details to console output', async () => {
+  const markers = ['identity-canary-7d91f', 'provider-secret-canary-4ac20'];
+  const output = [];
+  const methods = ['debug', 'info', 'log', 'warn', 'error'];
+  const originals = new Map(methods.map((name) => [name, console[name]]));
+  for (const name of methods) {
+    console[name] = (...args) => output.push(args.map((value) => String(value)).join(' '));
+  }
+  const failingAdapter = {
+    ...adapter,
+    async verify() { throw new Error(markers[1]); },
+  };
+  try {
+    await withServer(runtime({ providerAdapters: [failingAdapter] }), async (base) => {
+      const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...evidenceRequest,
+          subject: { ...evidenceRequest.subject, reference: markers[0] },
+        }),
+      });
+      assert.equal(response.status, 502);
+      const body = await response.text();
+      assert.equal(body.includes(markers[0]), false);
+      assert.equal(body.includes(markers[1]), false);
+    });
+    const emitted = output.join('\n');
+    for (const marker of markers) assert.equal(emitted.includes(marker), false);
+  } finally {
+    for (const name of methods) console[name] = originals.get(name);
+  }
+});
