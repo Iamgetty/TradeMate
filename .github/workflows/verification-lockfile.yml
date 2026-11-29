@@ -4,9 +4,8 @@ on:
   push:
     branches: [feat/standalone-verification-platform]
     paths:
-      - 'TradeMate-main/apps/verification/**'
+      - 'TradeMate-main/apps/verification/package.json'
       - '.github/workflows/verification-lockfile.yml'
-      - '.github/workflows/verification-platform.yml'
 
 permissions:
   contents: write
