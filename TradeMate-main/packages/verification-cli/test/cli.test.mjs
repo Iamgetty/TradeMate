@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cli = resolve(here, '../bin/verification.mjs');
 
 async function withProject(fn) {
-  const cwd = await mkdtemp(join(tmpdir(), 'verifire-cli-'));
+  const cwd = await mkdtemp(join(tmpdir(), 'metadusk-identity-cli-'));
   try { await fn(cwd); } finally { await rm(cwd, { recursive: true, force: true }); }
 }
 
@@ -30,7 +30,7 @@ test('product selection requires an explicit published version', async () => {
     assert.equal(run(cwd, 'init', '--url', 'https://verify.example.test').status, 0);
     const result = run(cwd, 'install', 'kyc@1.0.0');
     assert.equal(result.status, 0, result.stderr);
-    const config = JSON.parse(await readFile(join(cwd, '.verifirerc.json'), 'utf8'));
+    const config = JSON.parse(await readFile(join(cwd, '.metadusk-identityrc.json'), 'utf8'));
     assert.equal(config.products.kyc.version, '1.0.0');
     assert.equal(config.products.kyb, undefined);
     assert.match(result.stdout, /does not activate a hosted entitlement/);
@@ -42,7 +42,7 @@ test('unknown versions are rejected without changing selection', async () => {
     run(cwd, 'init', '--url', 'https://verify.example.test');
     const result = run(cwd, 'install', 'kyc@9.9.9');
     assert.notEqual(result.status, 0);
-    const config = JSON.parse(await readFile(join(cwd, '.verifirerc.json'), 'utf8'));
+    const config = JSON.parse(await readFile(join(cwd, '.metadusk-identityrc.json'), 'utf8'));
     assert.deepEqual(config.products, {});
   });
 });
@@ -50,10 +50,10 @@ test('unknown versions are rejected without changing selection', async () => {
 test('init never overwrites an existing project configuration', async () => {
   await withProject(async (cwd) => {
     run(cwd, 'init', '--url', 'https://verify.example.test');
-    const before = await readFile(join(cwd, '.verifirerc.json'), 'utf8');
+    const before = await readFile(join(cwd, '.metadusk-identityrc.json'), 'utf8');
     const result = run(cwd, 'init', '--url', 'https://other.example.test');
     assert.notEqual(result.status, 0);
-    assert.equal(await readFile(join(cwd, '.verifirerc.json'), 'utf8'), before);
+    assert.equal(await readFile(join(cwd, '.metadusk-identityrc.json'), 'utf8'), before);
   });
 });
 
@@ -65,7 +65,7 @@ test('products can be listed and removed independently', async () => {
     assert.match(run(cwd, 'list').stdout, /kyc@1.0.0/);
     assert.match(run(cwd, 'list').stdout, /kyb@1.0.0/);
     assert.equal(run(cwd, 'remove', 'kyc').status, 0);
-    const config = JSON.parse(await readFile(join(cwd, '.verifirerc.json'), 'utf8'));
+    const config = JSON.parse(await readFile(join(cwd, '.metadusk-identityrc.json'), 'utf8'));
     assert.equal(config.products.kyc, undefined);
     assert.equal(config.products.kyb.version, '1.0.0');
   });
