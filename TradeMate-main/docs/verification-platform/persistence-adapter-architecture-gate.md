@@ -22,6 +22,16 @@ The connected AWS session identifies account `661406600284`. Read-only inventory
 
 **Result:** the current AWS connection cannot establish a trustworthy inventory of the resources relevant to a VeriFire persistence decision. Do not infer that AWS resources do not exist. The AWS organization administrator must grant the required read-only discovery permissions or provide an authoritative inventory before an AWS hosting decision.
 
+## Follow-up verification (read-only, 2026-11-29)
+
+The connected Cloudflare account was rechecked. It still lists only the three existing Worker scripts `persona-inspector`, `trademate`, and `trademate-staging`. D1 and Queues return successful empty account-level listings. R2 remains unavailable because the account returns error 10042 and requires dashboard enablement. No VeriFire-specific resource was found or created.
+
+The connected AWS session was rechecked against the active regions in account `661406600284`. The account identity is readable, but regional discovery for RDS, DynamoDB, Lambda and ECS is blocked by explicit organization service-control-policy denies. This is a permissions boundary, not evidence of an empty account. The persistence selection gate therefore remains closed.
+
+### Additional repository concurrency invariant
+
+The tenant-admin membership repository contract now requires `transitionStatus(tenantId, membershipId, expectedStatus, nextStatus, updatedAt)` to perform an atomic compare-and-set. Suspension must transition only `active → suspended`; reactivation must transition only `suspended → active`. A stale transition must return false and must not append an audit event. Production adapters must enforce this in the database statement itself, not by a prior read followed by an unconditional update. Integration tests must exercise two concurrent transitions against the real candidate engine.
+
 ## Decision gate — information required before choosing a persistence engine
 
 1. **Hosting ownership:** confirm which AWS account and Cloudflare account own the VeriFire runtime, data plane, backups and operational alerts.
