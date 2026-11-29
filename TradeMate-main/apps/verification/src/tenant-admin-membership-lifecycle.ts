@@ -27,7 +27,7 @@ export async function addTenantAdmin(
   if (!Number.isFinite(now.getTime()) ||
       typeof input.issuer !== 'string' || !/^https:\/\//.test(input.issuer) ||
       typeof input.subject !== 'string' || input.subject.length < 1 ||
-      input.subject.length > 255 || /[\\u0000-\\u001f\\u007f]/.test(input.subject)) {
+      input.subject.length > 255 || /[\x00-\x1f\x7f]/.test(input.subject)) {
     throw new TenantAdminMembershipLifecycleError('A valid external identity is required.');
   }
   let issuerUrl: URL;
