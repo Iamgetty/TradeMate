@@ -181,31 +181,30 @@ test('verifies the pinned manifest and every file in the full local core bundle'
   const root = await mkdtemp(join(tmpdir(), 'metadusk-ocr-assets-'));
   const corePath = join(root, 'core');
   const langPath = join(root, 'lang');
-  const workerPath = join(root, 'worker.min.js');
+  const nodeWorkerPath = join(root, 'node-worker.js');
   const manifestPath = join(root, 'runtime-assets.json');
   await Promise.all([mkdir(corePath), mkdir(langPath)]);
   const contents = new Map([
-    [workerPath, 'synthetic-worker'],
+    [nodeWorkerPath, 'synthetic-node-worker'],
     [join(langPath, 'eng.traineddata.gz'), 'synthetic-language-data'],
     ...coreFiles.map((name, index) => [join(corePath, name), `synthetic-core-${index}`]),
   ]);
   try {
     for (const [file, value] of contents) await writeFile(file, value);
     const files = {
-      'worker.min.js': digest(contents.get(workerPath)),
       'lang/eng.traineddata.gz': digest(contents.get(join(langPath, 'eng.traineddata.gz'))),
       ...Object.fromEntries(coreFiles.map(name => [
         `core/${name}`, digest(contents.get(join(corePath, name))),
       ])),
     };
-    const manifestBytes = Buffer.from(JSON.stringify({ version: 1, corePath, langPath, workerPath, files }));
+    const manifestBytes = Buffer.from(JSON.stringify({ version: 1, corePath, langPath, nodeWorkerPath, nodeWorkerSha256: digest(contents.get(nodeWorkerPath)), files }));
     await writeFile(manifestPath, manifestBytes);
     const assets = { manifestPath, manifestSha256: digest(manifestBytes) };
-    assert.deepEqual(await verifyLocalTesseractRuntimeAssets(assets), { corePath, langPath, workerPath });
+    assert.deepEqual(await verifyLocalTesseractRuntimeAssets(assets), { corePath, langPath });
 
     await writeFile(join(corePath, coreFiles[0]), 'tampered-core');
     await assert.rejects(() => verifyLocalTesseractRuntimeAssets(assets), /integrity verification/);
-    await writeFile(manifestPath, Buffer.from(JSON.stringify({ version: 1, corePath, langPath, workerPath, files })));
+    await writeFile(manifestPath, Buffer.from(JSON.stringify({ version: 1, corePath, langPath, nodeWorkerPath, nodeWorkerSha256: digest(contents.get(nodeWorkerPath)), files })));
     await assert.rejects(
       () => verifyLocalTesseractRuntimeAssets({ ...assets, manifestSha256: '0'.repeat(64) }),
       /integrity verification/,
