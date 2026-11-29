@@ -21,7 +21,7 @@ const validResult = {
   checkedAt: '2026-11-28T10:00:01.000Z',
   source: { provider: 'mock-ng-id' },
 };
-function mockAdapter(verify = async () => validResult) {
+function mockAdapter(verify = async () => structuredClone(validResult)) {
   return {
     key: 'mock-ng-id',
     capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
@@ -69,4 +69,38 @@ test('provider exceptions are replaced with a generic error without leaking deta
     executeProviderCheck(mockAdapter(async () => { throw new Error('secret=provider-password'); }), request, context),
     (error) => error instanceof ProviderExecutionError && !error.message.includes('provider-password'),
   );
+});
+
+
+test('best-effort scrubs adapter-owned raw response graphs and binary buffers', async () => {
+  const binaryEvidence = new Uint8Array([9, 8, 7, 6]);
+  const retainedResponse = {
+    ...validResult,
+    rawPayload: {
+      nationalIdentifier: 'sensitive-national-identifier',
+      nested: { providerToken: 'provider-secret-token' },
+      binaryEvidence,
+    },
+  };
+  const result = await executeProviderCheck(mockAdapter(async () => retainedResponse), request, context);
+
+  assert.equal(result.outcome, 'verified');
+  assert.equal(result.reasonCodes[0], 'DOCUMENT_VALID');
+  assert.equal(retainedResponse.rawPayload.nationalIdentifier, '');
+  assert.equal(retainedResponse.rawPayload.nested.providerToken, '');
+  assert.deepEqual([...binaryEvidence], [0, 0, 0, 0]);
+  assert.equal(retainedResponse.source.provider, '');
+});
+
+test('best-effort scrubs invalid provider output before returning a generic failure', async () => {
+  const retainedResponse = {
+    ...validResult,
+    outcome: 'unrecognized',
+    rawPayload: { accountNumber: 'sensitive-account-number' },
+  };
+  await assert.rejects(
+    executeProviderCheck(mockAdapter(async () => retainedResponse), request, context),
+    ProviderExecutionError,
+  );
+  assert.equal(retainedResponse.rawPayload.accountNumber, '');
 });
