@@ -18,9 +18,10 @@ async function loadCatalogue(): Promise<ProductCatalogue> {
   }
   return cachedCatalogue;
 }
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
-  response.end(JSON.stringify(body));
+function sendJson(response: ServerResponse, status: number, body: unknown, headOnly = false): void {
+  const payload = JSON.stringify(body);
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': Buffer.byteLength(payload) });
+  response.end(headOnly ? undefined : payload);
 }
 function requestId(): string { return crypto.randomUUID(); }
 
@@ -34,20 +35,20 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
     return;
   }
   if (url.pathname === '/health/live') {
-    sendJson(response, 200, { status: 'ok', service: 'verifire', requestId: id });
+    sendJson(response, 200, { status: 'ok', service: 'verifire', requestId: id }, method === 'HEAD');
     return;
   }
   if (url.pathname === '/health/ready') {
-    try { await loadCatalogue(); sendJson(response, 200, { status: 'ready', checks: { productCatalogue: 'ok' }, requestId: id }); }
-    catch { sendJson(response, 503, { status: 'not_ready', checks: { productCatalogue: 'unavailable' }, requestId: id }); }
+    try { await loadCatalogue(); sendJson(response, 200, { status: 'ready', checks: { productCatalogue: 'ok' }, requestId: id }, method === 'HEAD'); }
+    catch { sendJson(response, 503, { status: 'not_ready', checks: { productCatalogue: 'unavailable' }, requestId: id }, method === 'HEAD'); }
     return;
   }
   if (url.pathname === `/${API_VERSION}/products`) {
     try {
       const catalogue = await loadCatalogue();
-      sendJson(response, 200, { apiVersion: API_VERSION, products: catalogue.products.map(({ id: productId, name, description, versions }) => ({ id: productId, name, description, versions: versions.map(({ version, status }) => ({ version, status })) })), requestId: id });
+      sendJson(response, 200, { apiVersion: API_VERSION, products: catalogue.products.map(({ id: productId, name, description, versions }) => ({ id: productId, name, description, versions: versions.map(({ version, status }) => ({ version, status })) })), requestId: id }, method === 'HEAD');
     } catch {
-      sendJson(response, 503, { error: { code: 'catalogue_unavailable', message: 'Product catalogue is temporarily unavailable.', requestId: id } });
+      sendJson(response, 503, { error: { code: 'catalogue_unavailable', message: 'Product catalogue is temporarily unavailable.', requestId: id } }, method === 'HEAD');
     }
     return;
   }
@@ -56,19 +57,19 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
     try {
       const catalogue = await loadCatalogue();
       const product = catalogue.products.find((item) => item.id === versionMatch[1]);
-      if (!product) { sendJson(response, 404, { error: { code: 'product_not_found', message: 'The requested product does not exist.', requestId: id } }); return; }
-      sendJson(response, 200, { apiVersion: API_VERSION, product: product.id, versions: product.versions, requestId: id });
+      if (!product) { sendJson(response, 404, { error: { code: 'product_not_found', message: 'The requested product does not exist.', requestId: id } }, method === 'HEAD'); return; }
+      sendJson(response, 200, { apiVersion: API_VERSION, product: product.id, versions: product.versions, requestId: id }, method === 'HEAD');
     } catch {
       sendJson(response, 503, { error: { code: 'catalogue_unavailable', message: 'Product catalogue is temporarily unavailable.', requestId: id } });
     }
     return;
   }
-  sendJson(response, 404, { error: { code: 'not_found', message: 'The requested endpoint does not exist.', requestId: id } });
+  sendJson(response, 404, { error: { code: 'not_found', message: 'The requested endpoint does not exist.', requestId: id } }, method === 'HEAD');
 }
 export function createVerificationServer(): Server {
   return createNodeServer((request, response) => {
     void route(request, response).catch(() => {
-      if (!response.headersSent) sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } });
+      if (!response.headersSent) sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
       else response.destroy();
     });
   });
