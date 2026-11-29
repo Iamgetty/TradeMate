@@ -3,6 +3,7 @@ import type { CreateVerificationRequest, VerificationResult } from './contracts.
 import { resolveCountryCoverage, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { executeProviderCheck } from './provider-execution.js';
 import type { ProviderAdapter } from './provider-adapter.js';
+import { validateCreateVerificationRequest } from './request-validation.js';
 
 export interface StatelessVerificationOptions {
   /** Must come from a separately validated, trusted authorization context. */
@@ -25,7 +26,8 @@ export interface StatelessVerificationOptions {
 export async function executeStatelessVerification(
   options: StatelessVerificationOptions,
 ): Promise<VerificationResult> {
-  const { tenantId, request, registry, adapters } = options;
+  const { tenantId, registry, adapters } = options;
+  const request = validateCreateVerificationRequest(options.request, (options.now ?? (() => new Date()))());
   if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
       /[\u0000-\u001f\u007f]/.test(tenantId)) {
     throw new TypeError('A validated tenant context is required.');
