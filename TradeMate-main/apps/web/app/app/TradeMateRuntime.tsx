@@ -154,7 +154,7 @@ export default function TradeMateRuntime() {
     document.head.appendChild(scoutMapPreload);
 
     const app = document.createElement('script');
-    app.src = '/tm/app.js?v=175';
+    app.src = '/tm/app.js?v=176';
     app.async = false;
     app.dataset.trademateApp = 'true';
     app.onerror = () => fail('TradeMate could not load', 'The app script failed to load from /tm/app.js?v=175. Check the deployment and static asset response.');
@@ -202,7 +202,7 @@ export default function TradeMateRuntime() {
       // the original stylesheet-loader order.
       postAppModules.forEach((moduleName) => {
         const moduleScript = document.createElement('script');
-        moduleScript.src = `/tm/${moduleName}.js?v=1`;
+        moduleScript.src = `/tm/${moduleName}.js?v=${moduleName === 'identity-pass' ? '2' : '1'}`;
         moduleScript.async = false;
         document.body.appendChild(moduleScript);
       });
