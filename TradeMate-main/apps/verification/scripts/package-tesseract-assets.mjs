@@ -1,19 +1,12 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { cp, copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
-
-const coreNames = [
-  'tesseract-core.wasm.js',
-  'tesseract-core-simd.wasm.js',
-  'tesseract-core-lstm.wasm.js',
-  'tesseract-core-simd-lstm.wasm.js',
-];
+import { cp, copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 function requiredPath(name) {
   const value = process.env[name];
   if (!value || !isAbsolute(value)) throw new Error(`${name} must be an absolute local path.`);
-  return value;
+  return resolve(value);
 }
 
 function requiredDigest(name) {
@@ -28,11 +21,16 @@ async function sha256(path) {
   return hash.digest('hex');
 }
 
-async function verifyFile(path, expected) {
-  const info = await stat(path);
-  if (!info.isFile() || (await sha256(path)) !== expected) {
-    throw new Error('A Tesseract source asset failed integrity verification.');
+async function listFiles(directory, prefix = '') {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const path = prefix ? join(prefix, entry.name) : entry.name;
+    if (entry.isDirectory()) files.push(...await listFiles(join(directory, entry.name), path));
+    else if (entry.isFile()) files.push(path.split(/[\\/]/).join('/'));
+    else throw new Error('Unsupported entry in Tesseract package.');
   }
+  return files;
 }
 
 async function main() {
@@ -40,49 +38,61 @@ async function main() {
   const workerSource = requiredPath('METADUSK_TESSERACT_WORKER_SOURCE');
   const languageSource = requiredPath('METADUSK_TESSERACT_ENG_SOURCE');
   const output = requiredPath('METADUSK_TESSERACT_ASSET_OUTPUT');
+  const expectedLanguageDigest = requiredDigest('METADUSK_TESSERACT_ENG_SHA256');
 
-  const integrity = {
-    workerSha256: requiredDigest('METADUSK_TESSERACT_WORKER_SHA256'),
-    englishDataSha256: requiredDigest('METADUSK_TESSERACT_ENG_SHA256'),
-    coreSha256: {
-      'tesseract-core.wasm.js': requiredDigest('METADUSK_TESSERACT_CORE_WASM_JS_SHA256'),
-      'tesseract-core-simd.wasm.js': requiredDigest('METADUSK_TESSERACT_CORE_SIMD_WASM_JS_SHA256'),
-      'tesseract-core-lstm.wasm.js': requiredDigest('METADUSK_TESSERACT_CORE_LSTM_WASM_JS_SHA256'),
-      'tesseract-core-simd-lstm.wasm.js': requiredDigest('METADUSK_TESSERACT_CORE_SIMD_LSTM_WASM_JS_SHA256'),
-    },
-  };
-
-  const coreInfo = await stat(coreSource);
-  if (!coreInfo.isDirectory()) throw new Error('Tesseract core source must be a directory.');
-  await Promise.all([
-    verifyFile(workerSource, integrity.workerSha256),
-    verifyFile(languageSource, integrity.englishDataSha256),
-    ...coreNames.map(name => verifyFile(join(coreSource, name), integrity.coreSha256[name])),
+  const corePackage = JSON.parse(await readFile(join(coreSource, 'package.json'), 'utf8'));
+  const workerPackage = JSON.parse(await readFile(join(dirname(dirname(workerSource)), 'package.json'), 'utf8'));
+  if (corePackage.version !== '7.0.0' || workerPackage.version !== '7.0.0') {
+    throw new Error('Only the pinned Tesseract.js 7.0.0 worker and core packages are accepted.');
+  }
+  const [coreInfo, workerInfo, languageInfo] = await Promise.all([
+    stat(coreSource), stat(workerSource), stat(languageSource),
   ]);
+  if (!coreInfo.isDirectory() || !workerInfo.isFile() || !languageInfo.isFile() ||
+      (await sha256(languageSource)) !== expectedLanguageDigest) {
+    throw new Error('Tesseract source assets failed validation.');
+  }
 
   const corePath = join(output, 'core');
   const langPath = join(output, 'lang');
   const workerPath = join(output, 'worker.min.js');
+  const manifestPath = join(output, 'runtime-assets.json');
+  const sourcePaths = [coreSource, dirname(workerSource), dirname(languageSource)].map(resolve);
+  for (const source of sourcePaths) {
+    const relativeSource = relative(source, output);
+    if (relativeSource === '' || (!relativeSource.startsWith('..') && !relativeSource.startsWith('/'))) {
+      throw new Error('Output directory must not be inside a Tesseract source directory.');
+    }
+  }
+
   await mkdir(output, { recursive: true });
+  await Promise.all([
+    rm(corePath, { recursive: true, force: true }),
+    rm(langPath, { recursive: true, force: true }),
+    rm(workerPath, { force: true }),
+    rm(manifestPath, { force: true }),
+  ]);
   await Promise.all([mkdir(langPath, { recursive: true })]);
-  await cp(coreSource, corePath, { recursive: true, force: true });
+  await cp(coreSource, corePath, { recursive: true });
   await Promise.all([
     copyFile(workerSource, workerPath),
     copyFile(languageSource, join(langPath, 'eng.traineddata.gz')),
   ]);
 
-  const manifest = {
-    version: 1,
-    corePath,
-    langPath,
-    workerPath,
-    integrity,
+  const files = {
+    'worker.min.js': await sha256(workerPath),
+    'lang/eng.traineddata.gz': await sha256(join(langPath, 'eng.traineddata.gz')),
   };
-  await writeFile(join(output, 'runtime-assets.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
-  process.stdout.write('Verified and packaged local Tesseract runtime assets.\n');
+  for (const file of await listFiles(corePath)) files[`core/${file}`] = await sha256(join(corePath, file));
+
+  const manifest = { version: 1, corePath, langPath, workerPath, files };
+  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\\n`);
+  await writeFile(manifestPath, manifestBytes, { mode: 0o600 });
+  const manifestDigest = createHash('sha256').update(manifestBytes).digest('hex');
+  process.stdout.write(`METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=${manifestDigest}\\n`);
 }
 
 main().catch(() => {
-  process.stderr.write('Tesseract asset packaging failed: check local paths and the reviewed SHA-256 manifest.\n');
+  process.stderr.write('Tesseract asset packaging failed: check local Tesseract 7 sources and the reviewed English-data SHA-256.\\n');
   process.exitCode = 1;
 });
