@@ -40,7 +40,7 @@
     H + '>*{order:30}',
     H + '>.top{order:0}',
     H + '>.dk-head{order:-1!important}',
-    H + ' .tbn-tag,' + H + ' .tbn p,' + H + ' .tbn-list,' + H + ' .tbn-chip{display:none!important}',
+    H + ' .tbn:not(.home-promo-tbn) .tbn-tag,' + H + ' .tbn p,' + H + ' .tbn-list,' + H + ' .tbn-chip{display:none!important}',
     H + ' .tbn-s{display:flex!important;flex-direction:column!important;justify-content:space-between!important;gap:18px!important}',
     H + ' .tbn-copy{max-width:100%!important;width:100%!important}',
     H + ' .tbn-cta{align-self:flex-start!important;min-width:104px!important}',
@@ -76,7 +76,7 @@
     H + ' .tbn-track{border:1px solid var(--line)!important;border-radius:24px!important;background:var(--s1)!important;box-shadow:none!important}',
     H + ' .tbn-s{position:relative;display:block!important;grid-template-columns:none!important;padding:18px!important;min-height:168px!important;height:auto!important;background:none!important;overflow:hidden}',
     H + ' .tbn-s:after{content:none!important}',
-    H + ' .tbn-tag{font:500 9px "DM Mono",monospace!important;letter-spacing:.16em;padding:4px 8px!important;border-radius:6px!important;background:var(--bg)!important;border:0!important;color:var(--am)!important}',
+    H + ' .home-promo-tbn .tbn-tag{display:inline-flex!important;align-items:center;width:fit-content;max-width:100%;font:700 14px "DM Mono",monospace!important;letter-spacing:.16em;text-transform:uppercase;line-height:1.25;padding:8px 12px!important;border-radius:12px!important;background:color-mix(in srgb,var(--am) 16%,var(--bg))!important;border:1px solid color-mix(in srgb,var(--am) 48%,transparent)!important;color:var(--am)!important}',
     H + ' .tbn-copy{position:relative;z-index:2;max-width:calc(100% - 96px)!important}',
     H + ' .tbn h2{margin:12px 0 0!important;max-width:100%!important;font:800 22px/1.2 "Bricolage Grotesque","Hanken Grotesk",sans-serif!important;letter-spacing:-.015em;overflow-wrap:anywhere}',
     H + ' .tbn h2 em{color:var(--am)}',
@@ -148,7 +148,7 @@
     PG + '{inset:auto 0 0 0!important;margin:0 auto!important;width:min(100%,560px)!important;height:min(92vh,860px)!important;border-radius:34px 34px 0 0!important;border:0!important;background:var(--bg)!important;z-index:30!important}',
     PG + '::before{content:"";display:block;width:46px;height:5px;border-radius:3px;background:var(--line);margin:12px auto 0}',
     PG + ' .ph{justify-content:flex-end;padding:12px 20px 0}',
-    PG + ' .ph .bk2,' + PG + ' .rts .rt[data-pg="support"]{display:none!important}',
+    PG + ' .rts .rt[data-pg="support"]{display:none!important}',
     PG + ' .rts .rt{width:40px;height:40px;border-radius:50%;background:var(--s2)!important;display:grid;place-items:center}',
     PG + ' .idp-grid{padding:8px 20px 18px!important;gap:24px!important}',
     PG + ' .idp-id{flex-direction:column!important;align-items:center!important;gap:14px!important;margin-top:14px!important;text-align:center}',
@@ -459,12 +459,5 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('tm-deal') && !t.classList.contains('sk')) { e.preventDefault(); t.click(); }
-  });
-  document.addEventListener('click', function (e) {
-    if (document.documentElement.classList.contains('tm-desktop')) return;
-    if (e.target && e.target.id === 'pg' && document.querySelector('#pg .pgs[data-id="profile"]')) {
-      var b = document.querySelector('#pg .pgs[data-id="profile"] [data-back]');
-      if (b) b.click();
-    }
   });
 })();
