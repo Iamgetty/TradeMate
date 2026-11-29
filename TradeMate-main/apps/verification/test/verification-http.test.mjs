@@ -82,6 +82,7 @@ test('rejects invalid bearer tokens before reading or processing evidence', asyn
       body: JSON.stringify(evidenceRequest),
     });
     assert.equal(response.status, 401);
+    assert.equal(response.headers.get('www-authenticate'), 'Bearer realm="metadusk-identity"');
     assert.equal((await response.json()).error.code, 'unauthorized');
   });
 });
