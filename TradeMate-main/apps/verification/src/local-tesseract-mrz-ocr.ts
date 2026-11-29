@@ -1,5 +1,8 @@
 import { createWorker } from 'tesseract.js';
-import { isAbsolute } from 'node:path';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
 import type { CreateVerificationRequest } from './contracts.js';
 import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz-stage.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
@@ -11,6 +14,12 @@ const OCR_TIMEOUT_MS = 10_000;
 const MAX_IMAGE_DIMENSION = 4096;
 const MAX_IMAGE_PIXELS = 12_000_000;
 const MRZ_WHITELIST = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
+const CORE_ASSET_FILES = [
+  'tesseract-core.wasm.js',
+  'tesseract-core-simd.wasm.js',
+  'tesseract-core-lstm.wasm.js',
+  'tesseract-core-simd-lstm.wasm.js',
+] as const;
 
 /** Narrow worker contract permits deterministic tests without loading WASM or language data. */
 export interface LocalOcrWorker {
@@ -22,10 +31,18 @@ export interface LocalOcrWorker {
 export type LocalOcrWorkerFactory = () => Promise<LocalOcrWorker>;
 
 export interface LocalOcrRuntimeAssets {
-  /** Absolute filesystem paths to deployment-pinned Tesseract runtime assets. */
+  /** Directory containing all four Tesseract.js-core 7 build variants. */
   corePath: string;
+  /** Directory containing the pinned eng.traineddata.gz file. */
   langPath: string;
+  /** Absolute path to the Tesseract.js 7 worker.min.js file. */
   workerPath: string;
+  /** SHA-256 digests supplied by the deployment's reviewed, immutable manifest. */
+  integrity: {
+    workerSha256: string;
+    englishDataSha256: string;
+    coreSha256: Record<(typeof CORE_ASSET_FILES)[number], string>;
+  };
 }
 
 export interface LocalOcrOptions {
@@ -33,6 +50,57 @@ export interface LocalOcrOptions {
   timeoutMs?: number;
   /** Required when using the built-in Tesseract factory; never defaults to a remote CDN. */
   runtimeAssets?: LocalOcrRuntimeAssets;
+}
+
+function isSha256(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
+}
+
+async function sha256File(path: string): Promise<string> {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+/**
+ * Verifies local runtime asset types and SHA-256 digests before Tesseract starts.
+ * The checksum values must come from the deployment's reviewed, immutable manifest.
+ */
+export async function verifyLocalTesseractRuntimeAssets(assets: LocalOcrRuntimeAssets): Promise<void> {
+  const paths = [assets?.corePath, assets?.langPath, assets?.workerPath];
+  if (!paths.every(value => typeof value === 'string' && value.length > 0 && isAbsolute(value) &&
+      !/^[a-z][a-z0-9+.-]*:\/\//i.test(value))) {
+    throw new TypeError('Local absolute Tesseract runtime asset paths are required.');
+  }
+  if (!isSha256(assets.integrity?.workerSha256) ||
+      !isSha256(assets.integrity?.englishDataSha256) ||
+      !CORE_ASSET_FILES.every(name => isSha256(assets.integrity?.coreSha256?.[name]))) {
+    throw new TypeError('A complete SHA-256 manifest for Tesseract runtime assets is required.');
+  }
+  try {
+    const [coreInfo, langInfo, workerInfo] = await Promise.all([
+      stat(assets.corePath), stat(assets.langPath), stat(assets.workerPath),
+    ]);
+    if (!coreInfo.isDirectory() || !langInfo.isDirectory() || !workerInfo.isFile()) {
+      throw new Error('Invalid Tesseract runtime asset layout.');
+    }
+    const files = [
+      { path: assets.workerPath, expected: assets.integrity.workerSha256 },
+      { path: join(assets.langPath, 'eng.traineddata.gz'), expected: assets.integrity.englishDataSha256 },
+      ...CORE_ASSET_FILES.map(name => ({
+        path: join(assets.corePath, name),
+        expected: assets.integrity.coreSha256[name],
+      })),
+    ];
+    for (const file of files) {
+      const info = await stat(file.path);
+      if (!info.isFile() || (await sha256File(file.path)).toLowerCase() !== file.expected.toLowerCase()) {
+        throw new Error('Tesseract runtime asset integrity check failed.');
+      }
+    }
+  } catch {
+    throw new Error('Tesseract runtime assets are missing, malformed or failed integrity verification.');
+  }
 }
 
 function readImageDimensions(image: Buffer, mediaType: string): { width: number; height: number } | null {
@@ -84,19 +152,20 @@ export function createLocalTesseractMrzExtractor(
   const timeoutMs = options.timeoutMs ?? OCR_TIMEOUT_MS;
   const assets = options.runtimeAssets;
   if (!createWorkerForRequest) {
-    if (!assets || ![assets.corePath, assets.langPath, assets.workerPath].every(
-      value => typeof value === 'string' && value.length > 0 && isAbsolute(value) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(value),
-    )) {
-      throw new TypeError('Local absolute Tesseract corePath, langPath and workerPath assets are required.');
-    }
-    createWorkerForRequest = async () => createWorker('eng', 1, {
-      corePath: assets.corePath,
-      langPath: assets.langPath,
-      workerPath: assets.workerPath,
-      cacheMethod: 'none',
-      logger: () => undefined,
-      errorHandler: () => undefined,
-    }) as unknown as LocalOcrWorker;
+    if (!assets) throw new TypeError('Local Tesseract runtime assets and integrity manifest are required.');
+    let integrityCheck: Promise<void> | undefined;
+    createWorkerForRequest = async () => {
+      integrityCheck ??= verifyLocalTesseractRuntimeAssets(assets);
+      await integrityCheck;
+      return createWorker('eng', 1, {
+        corePath: assets.corePath,
+        langPath: assets.langPath,
+        workerPath: assets.workerPath,
+        cacheMethod: 'none',
+        logger: () => undefined,
+        errorHandler: () => undefined,
+      }) as unknown as LocalOcrWorker;
+    };
   }
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > OCR_TIMEOUT_MS) {
     throw new RangeError('OCR timeout must be between 1 and 10000 milliseconds.');
