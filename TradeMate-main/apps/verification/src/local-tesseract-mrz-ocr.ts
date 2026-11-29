@@ -5,15 +5,52 @@ import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_OCR_TEXT_LENGTH = 256;
 const OCR_TIMEOUT_MS = 10_000;
+const MAX_IMAGE_DIMENSION = 4096;
+const MAX_IMAGE_PIXELS = 12_000_000;
 const MRZ_WHITELIST = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
 
 /** Narrow worker contract permits deterministic tests without loading WASM or language data. */
 export interface LocalOcrWorker {
+  setParameters?(parameters: Record<string, string>): Promise<unknown>;
   recognize(image: Buffer, options?: Record<string, unknown>, output?: { text: boolean }): Promise<{ data: { text?: string } }>;
   terminate(): Promise<unknown>;
 }
 
 export type LocalOcrWorkerFactory = () => Promise<LocalOcrWorker>;
+
+function dimensionsWithinLimits(image: Buffer, mediaType: string): boolean {
+  let width = 0;
+  let height = 0;
+  if (mediaType === 'image/png') {
+    if (image.length < 24 || image.subarray(12, 16).toString('ascii') !== 'IHDR') return false;
+    width = image.readUInt32BE(16);
+    height = image.readUInt32BE(20);
+  } else {
+    if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8) return false;
+    let offset = 2;
+    while (offset + 4 <= image.length) {
+      if (image[offset] !== 0xff) return false;
+      while (offset < image.length && image[offset] === 0xff) offset++;
+      if (offset >= image.length) return false;
+      const marker = image[offset++]!;
+      if (marker === 0xd9 || marker === 0xda) break;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > image.length) return false;
+      const segmentLength = image.readUInt16BE(offset);
+      if (segmentLength < 2 || offset + segmentLength > image.length) return false;
+      const isStartOfFrame = [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker);
+      if (isStartOfFrame) {
+        if (segmentLength < 8) return false;
+        height = image.readUInt16BE(offset + 3);
+        width = image.readUInt16BE(offset + 5);
+        break;
+      }
+      offset += segmentLength;
+    }
+  }
+  return width > 0 && height > 0 && width <= MAX_IMAGE_DIMENSION &&
+    height <= MAX_IMAGE_DIMENSION && width * height <= MAX_IMAGE_PIXELS;
+}
 
 /**
  * Creates a per-request, local Tesseract.js MRZ extractor.
@@ -32,44 +69,61 @@ export function createLocalTesseractMrzExtractor(
     const evidence = request.evidence.find(item => item.type === 'government_id_front');
     if (!evidence || (evidence.mediaType !== 'image/jpeg' && evidence.mediaType !== 'image/png') ||
         typeof evidence.data !== 'string' || evidence.data.length === 0) return null;
-
     if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(evidence.data)) return null;
+
     const image = Buffer.from(evidence.data, 'base64');
     const validSignature = evidence.mediaType === 'image/jpeg'
       ? image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff
       : image.length >= 8 && image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-    if (!validSignature || image.length === 0 || image.length > MAX_IMAGE_BYTES) {
+    if (!validSignature || image.length === 0 || image.length > MAX_IMAGE_BYTES ||
+        !dimensionsWithinLimits(image, evidence.mediaType)) {
       image.fill(0);
       return null;
     }
 
     let worker: LocalOcrWorker | undefined;
+    let timedOut = false;
+    let terminated = false;
+    const terminateWorker = async (): Promise<void> => {
+      if (!worker || terminated) return;
+      terminated = true;
+      try { await worker.terminate(); } catch { /* best-effort worker shutdown */ }
+    };
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      worker = await createWorkerForRequest();
-      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const operation = (async () => {
+        worker = await createWorkerForRequest();
+        if (timedOut) {
+          await terminateWorker();
+          throw new Error('OCR timeout');
+        }
+        await worker.setParameters?.({ tessedit_char_whitelist: MRZ_WHITELIST });
+        return worker.recognize(image, {}, { text: true });
+      })();
       const result = await Promise.race([
-        worker.recognize(image, {}, { text: true }),
+        operation,
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error('OCR timeout')), OCR_TIMEOUT_MS);
+          timeout = setTimeout(() => {
+            timedOut = true;
+            void terminateWorker();
+            reject(new Error('OCR timeout'));
+          }, OCR_TIMEOUT_MS);
         }),
-      ]).finally(() => { if (timeout) clearTimeout(timeout); });
+      ]);
       const text = result?.data?.text;
       if (typeof text !== 'string' || text.length === 0 || text.length > MAX_OCR_TEXT_LENGTH) return null;
-      // Keep only the two MRZ-shaped lines; discard surrounding OCR text.
       const lines = text.replace(/\r/g, '').split('\n').map(line => line.replace(/\s/g, '').toUpperCase()).filter(Boolean);
       if (lines.length !== 2 || lines.some(line => line.length !== 44 || !/^[A-Z0-9<]+$/.test(line))) return null;
       return lines.join('\n');
     } catch {
       return null;
     } finally {
+      if (timeout) clearTimeout(timeout);
       image.fill(0);
-      if (worker) {
-        try { await worker.terminate(); } catch { /* best-effort worker shutdown */ }
-      }
+      await terminateWorker();
     }
   };
 }
-
 
 /** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */
 export function createLocalTesseractTd3PassportStage() {
