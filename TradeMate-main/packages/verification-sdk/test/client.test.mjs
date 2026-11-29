@@ -84,3 +84,17 @@ test('does not retry transport failures', async () => {
   await assert.rejects(() => client.listProducts(), (error) => error instanceof MetaduskIdentityError && error.code === 'transport_error');
   assert.equal(calls, 1);
 });
+
+
+test('sanitizes access-token provider exceptions', async () => {
+  const secret = 'issuer-secret-canary-8f21';
+  const client = new MetaduskIdentityClient({
+    baseUrl: 'https://identity.example.test',
+    getAccessToken: async () => { throw new Error(secret); },
+    fetcher: async () => { throw new Error('fetch must not be called'); },
+  });
+  await assert.rejects(() => client.listProducts(), (error) =>
+    error instanceof MetaduskIdentityError &&
+    error.code === 'token_provider_error' &&
+    !error.message.includes(secret));
+});
