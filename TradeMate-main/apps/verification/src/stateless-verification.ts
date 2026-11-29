@@ -23,12 +23,32 @@ export interface StatelessVerificationOptions {
  * retains no result history. Evidence references are cleared in this process
  * after execution. Provider adapters must not log or persist submitted data.
  */
+function clearRequestReferences(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  try {
+    if ('subject' in value && value.subject && typeof value.subject === 'object' &&
+        'reference' in value.subject && typeof value.subject.reference === 'string') {
+      (value.subject as { reference: string }).reference = '';
+    }
+  } catch { /* Best-effort clearing for caller-owned or frozen objects. */ }
+  if ('evidence' in value && Array.isArray(value.evidence)) {
+    for (const item of value.evidence) {
+      try {
+        if (item && typeof item === 'object' && 'data' in item && typeof item.data === 'string') {
+          (item as { data: string }).data = '';
+        }
+      } catch { /* Best-effort clearing for caller-owned or frozen objects. */ }
+    }
+  }
+}
+
 export async function executeStatelessVerification(
   options: StatelessVerificationOptions,
 ): Promise<VerificationResult> {
   const now = options.now ?? (() => new Date());
-  const request = validateCreateVerificationRequest(options.request, now(), options.productId);
+  let request: CreateVerificationRequest | undefined;
   try {
+    request = validateCreateVerificationRequest(options.request, now(), options.productId);
     const { tenantId, registry, adapters } = options;
     if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
         /[\u0000-\u001f\u007f]/.test(tenantId)) {
@@ -78,7 +98,7 @@ export async function executeStatelessVerification(
     // Clear the integrator's subject reference as well as submitted evidence.
     // Provider adapters may retain object references; those references must no
     // longer expose request identifiers or evidence after this call settles.
-    request.subject.reference = '';
-    for (const item of request.evidence) (item as { data: string }).data = '';
+    if (request) clearRequestReferences(request);
+    clearRequestReferences(options.request);
   }
 }
