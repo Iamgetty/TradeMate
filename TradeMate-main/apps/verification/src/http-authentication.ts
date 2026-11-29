@@ -47,7 +47,8 @@ export async function authenticatePlatformAdminRequest(
     if (error instanceof OidcTokenValidationError ||
         error instanceof PlatformAdminAuthorizationError ||
         error instanceof HttpAuthenticationError) throw new HttpAuthenticationError();
-    throw new HttpAuthenticationError();
+    // Unexpected runtime failures must not be disguised as invalid credentials.
+    throw error;
   }
 }
 
