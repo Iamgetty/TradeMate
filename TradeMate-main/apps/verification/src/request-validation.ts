@@ -1,0 +1,101 @@
+import type { CreateVerificationRequest, VerificationEvidence } from './contracts.js';
+
+export class VerificationRequestValidationError extends Error {
+  constructor() {
+    super('The verification request is invalid.');
+    this.name = 'VerificationRequestValidationError';
+  }
+}
+
+const MAX_EVIDENCE_ITEMS = 4;
+const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_EVIDENCE_BYTES = 10 * 1024 * 1024;
+const MAX_SUBJECT_REFERENCE = 128;
+const MAX_NOTICE_VERSION = 64;
+const MAX_FUTURE_CONSENT_SKEW_MS = 5 * 60 * 1000;
+const KINDS = new Set(['individual_identity', 'government_id', 'face_match', 'liveness', 'business_registry', 'business_ownership']);
+const EVIDENCE_TYPES = new Set(['government_id_front', 'government_id_back', 'selfie', 'business_registration']);
+const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+
+function plainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
+function decodedBase64Length(value: string): number | null {
+  if (!value || value.length % 4 !== 0 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return null;
+  const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+  return (value.length / 4) * 3 - padding;
+}
+
+function validEvidence(value: unknown): value is VerificationEvidence {
+  if (!plainRecord(value) || !hasOnlyKeys(value, ['type', 'mediaType', 'data']) ||
+      !EVIDENCE_TYPES.has(String(value.type)) || !MEDIA_TYPES.has(String(value.mediaType)) ||
+      typeof value.data !== 'string') return false;
+  if (value.type === 'selfie' && value.mediaType === 'application/pdf') return false;
+  return true;
+}
+
+/**
+ * Validate a bounded, minimal evidence envelope before any provider is invoked.
+ * Evidence stays as base64 text in the request lifecycle; this module never
+ * writes it to disk, logs it, or returns it as part of a verification result.
+ */
+export function validateCreateVerificationRequest(
+  value: unknown,
+  now: Date = new Date(),
+): CreateVerificationRequest {
+  if (!plainRecord(value) ||
+      !hasOnlyKeys(value, ['kind', 'countryCode', 'subject', 'consent', 'evidence']) ||
+      typeof value.kind !== 'string' || !KINDS.has(value.kind) ||
+      typeof value.countryCode !== 'string' || !/^[A-Z]{2}$/.test(value.countryCode) ||
+      !plainRecord(value.subject) ||
+      !hasOnlyKeys(value.subject, ['reference', 'type']) ||
+      typeof value.subject.reference !== 'string' ||
+      value.subject.reference.length < 1 || value.subject.reference.length > MAX_SUBJECT_REFERENCE ||
+      /[\u0000-\u001f\u007f]/.test(value.subject.reference) ||
+      (value.subject.type !== 'individual' && value.subject.type !== 'business') ||
+      !plainRecord(value.consent) ||
+      !hasOnlyKeys(value.consent, ['captured', 'capturedAt', 'noticeVersion']) ||
+      value.consent.captured !== true ||
+      typeof value.consent.capturedAt !== 'string' ||
+      !Number.isFinite(Date.parse(value.consent.capturedAt)) ||
+      Date.parse(value.consent.capturedAt) > now.getTime() + MAX_FUTURE_CONSENT_SKEW_MS ||
+      typeof value.consent.noticeVersion !== 'string' ||
+      value.consent.noticeVersion.length < 1 || value.consent.noticeVersion.length > MAX_NOTICE_VERSION ||
+      !Array.isArray(value.evidence) || value.evidence.length < 1 ||
+      value.evidence.length > MAX_EVIDENCE_ITEMS || !value.evidence.every(validEvidence)) {
+    throw new VerificationRequestValidationError();
+  }
+
+  const evidence = value.evidence as VerificationEvidence[];
+  const seen = new Set<string>();
+  let totalBytes = 0;
+  for (const item of evidence) {
+    if (seen.has(item.type)) throw new VerificationRequestValidationError();
+    seen.add(item.type);
+    const bytes = decodedBase64Length(item.data);
+    if (bytes === null || bytes < 1 || bytes > MAX_EVIDENCE_BYTES) throw new VerificationRequestValidationError();
+    totalBytes += bytes;
+    if (totalBytes > MAX_TOTAL_EVIDENCE_BYTES) throw new VerificationRequestValidationError();
+  }
+
+  const requiresFront = value.kind === 'individual_identity' || value.kind === 'government_id' || value.kind === 'face_match';
+  const requiresSelfie = value.kind === 'face_match' || value.kind === 'liveness';
+  const requiresBusinessDocument = value.kind === 'business_registry' || value.kind === 'business_ownership';
+  if ((requiresFront && !seen.has('government_id_front')) ||
+      (requiresSelfie && !seen.has('selfie')) ||
+      (requiresBusinessDocument && !seen.has('business_registration')) ||
+      (value.subject.type === 'business' && !requiresBusinessDocument) ||
+      (value.subject.type === 'individual' && requiresBusinessDocument)) {
+    throw new VerificationRequestValidationError();
+  }
+
+  return value as unknown as CreateVerificationRequest;
+}
