@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   if (window.__tmIdp) return;
-  if (typeof PG === "undefined" || typeof st === "undefined" || !PG.profile || !PG.uc || !PG.avatar) return;
+  if (typeof PG === "undefined" || typeof st === "undefined" || !PG.uc || !PG.avatar) return;
   window.__tmIdp = 1;
 
   var AV = [
