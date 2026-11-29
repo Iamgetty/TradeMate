@@ -40,7 +40,9 @@ The runtime must:
 
 ## Stateless authentication and integration security
 
-Authentication and authorization must not rely on a Metadusk Identity database or persistent key registry. Any proposed stateless credential format, signature, expiry, scope, tenant claim and revocation limitation must be explicitly documented and reviewed before implementation. Do not silently introduce storage to obtain revocation, tenant lifecycle or replay guarantees.
+Authentication and authorization must not rely on a Metadusk Identity database or persistent key registry. The current foundation validates RS256 JWTs against explicit HTTPS issuer, audience and JWKS allowlists, then derives tenant/product/scope access from signed `tenant_id`, `products` and `scopes` claims. The first supported operation scope is `verification:create`. The claim gate accepts only the validated identity object; caller-supplied tenant or entitlement values are not trusted.
+
+This is not yet a production authorization deployment: trusted issuer onboarding, claim-grant operations, signing-key custody/rotation runbooks, token lifetime policy and incident response still require approval, and the verification HTTP route is not enabled. There is no per-token immediate revocation, durable replay protection, idempotency registry or historical audit. Do not silently introduce storage to obtain those guarantees.
 
 Provider credentials and secret custody remain unresolved and must not be implemented until explicitly approved. No provider integration may be represented as live without contractual access, legal basis, permitted purpose, security review and country-specific approval.
 
