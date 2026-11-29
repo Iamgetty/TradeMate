@@ -15,6 +15,7 @@
   ];
   var BG = ["linear-gradient(135deg,#7aa2f7,#8a7bf6)", "linear-gradient(135deg,#f0829a,#d97bb8)", "linear-gradient(135deg,#f4b95a,#ec7a55)", "linear-gradient(135deg,#6fd1c2,#4aa3e3)"];
   var NM = ["Guy", "Lady", "Cat", "Elderly man"];
+  var XICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   var CSS = `
 .idp-cq{container-type:inline-size}
@@ -173,6 +174,31 @@ html[data-theme="purple"] .idp-cf:before,html[data-theme="purple"] .idp-cb:befor
 .idp-vprivacy small{font-size:10px}
 @media(max-width:560px){.idp-verify{padding:17px;border-radius:21px}.idp-vtop{flex-wrap:wrap}.idp-vstatus{margin:0;white-space:normal;justify-self:start}.idp-vsteps{gap:7px;margin:18px 0}.idp-vstep-icon{width:38px;height:38px;border-radius:12px}.idp-vconnector{flex-basis:4%;margin-top:18px}}
 @media(max-width:380px){.idp-verify{padding:15px;border-radius:19px}.idp-vtop{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start}.idp-vbadge{grid-column:1;grid-row:1;width:40px;height:40px;border-radius:12px}.idp-vheading{grid-column:2;grid-row:1;min-width:0}.idp-vheading h3{font-size:20px}.idp-vstatus{grid-column:2;grid-row:2;margin-top:2px;justify-self:start}.idp-vsteps{margin:17px 0}}
+/* Quick profile card: a small rounded bottom sheet opened from the top-left picture (phones only).
+ * It is its own element on document.body, so it never touches the #pg page stack or desktop.css. */
+#idps-root{position:fixed;inset:0;z-index:99990;display:flex;align-items:flex-end;justify-content:center;padding:0 8px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.idps-bd{position:absolute;inset:0;background:rgba(3,6,12,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;transition:opacity .22s;pointer-events:auto}
+.idps{position:relative;pointer-events:auto;width:min(560px,100%);max-height:calc(100dvh - 90px);overflow-y:auto;box-sizing:border-box;border-radius:40px;border:1px solid var(--line);background:var(--s1,var(--bg));color:var(--txt);box-shadow:0 -12px 60px rgba(0,0,0,.45);padding:18px 18px 20px;transform:translateY(40px);opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s;outline:0}
+#idps-root.in .idps-bd{opacity:1}
+#idps-root.in .idps{transform:none;opacity:1}
+.idps-hd{display:flex;justify-content:space-between;align-items:center}
+.idps-rb{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--s2);color:var(--txt);display:grid;place-items:center;cursor:pointer;padding:0}
+.idps-rb svg{width:22px;height:22px}
+.idps-who{display:grid;justify-items:center;gap:6px;margin:0 0 20px}
+.idps-av{width:108px;height:108px;border-radius:50%;overflow:hidden;outline:3px solid var(--am);outline-offset:3px;margin:2px 0 10px}
+.idps-av .big{position:relative;display:grid!important;place-items:center;margin:0!important;width:100%!important;height:100%!important;border-radius:0!important;box-shadow:none}
+.idps-nm{font:800 24px 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.02em;margin:0;color:var(--txt);text-align:center;word-break:break-word}
+.idps-uid{display:inline-flex;align-items:center;gap:8px;color:var(--mut);font:500 14px 'DM Mono',monospace;padding:6px 10px;cursor:pointer;background:none;border:0}
+.idps-act{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.idps-pill{height:60px;border-radius:999px;border:1px solid var(--line);background:var(--s2);color:var(--txt);font:700 16px 'Hanken Grotesk',sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.idps-pill svg{width:22px;height:22px}
+.idps-sep{height:1px;background:var(--line);margin:18px -18px}
+.idps-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--s2);color:var(--txt);font:700 15px 'Hanken Grotesk',sans-serif;cursor:pointer;text-align:left}
+.idps-ic{width:36px;height:36px;border-radius:12px;background:var(--s1);color:var(--am);display:grid;place-items:center;flex:none}
+.idps-ic svg{width:18px;height:18px}
+.idps-rt{flex:1}
+@media(min-width:900px){#idps-root{display:none!important}}
+@media(prefers-reduced-motion:reduce){.idps,.idps-bd{transition:none!important}}
 
 `;
 
@@ -278,6 +304,112 @@ var s = document.createElement("style");
     return hdr("Profile picture") + '<div class="idp-avp"><div style="display:grid;justify-items:center;gap:14px"><div class="idp-prev">' + avHTML(112, 56) + '</div><div style="display:flex;gap:10px"><label class="btn sm" style="position:relative;cursor:pointer;overflow:hidden">' + ic("upload", "width:16px;height:16px") + (ph ? "Change photo" : "Upload photo") + '<input id="photoin" type="file" accept="image/*" aria-label="Upload profile photo" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0"></label>' + (ph ? '<button class="btn sm o" data-act="rmphoto">Remove</button>' : "") + "</div></div>" +
       '<div class="sec">OR PICK AN AVATAR</div><div class="idp-ag">' + tiles + '</div><div style="padding:8px 0"><button class="btn wide idp-donebtn" data-back>Done</button></div><p class="fine">Your photo is cropped to a square and kept on this device in the preview.</p></div>';
   };
+
+  // Quick profile card (phones only): tapping the picture at the top left of Home opens a small
+  // rounded bottom sheet instead of the full profile page. Profile / settings / invite still go to
+  // the app's own pages by re-firing the same data-* hooks next to the tapped button, so the app's
+  // existing delegated handlers do the navigation.
+  var AVSEL = '#app .view .top button[data-pg="profile"], #mwbar .tm-av[data-pg="profile"]';
+  var sheetRoot = null, sheetAnchor = null, sheetBypass = false, sheetFocus = null;
+  function narrowScreen() { return window.innerWidth < 900; }
+  function anchorEl() {
+    if (sheetAnchor && sheetAnchor.isConnected) return sheetAnchor;
+    sheetAnchor = document.querySelector(AVSEL);
+    return sheetAnchor;
+  }
+  function fire(attrs) {
+    var a = anchorEl();
+    if (!a || !a.parentNode) return false;
+    var b = document.createElement("button");
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) b.setAttribute(k, attrs[k]);
+    b.style.display = "none";
+    a.parentNode.insertBefore(b, a.nextSibling);
+    sheetBypass = true;
+    try { b.click(); } finally { sheetBypass = false; if (b.parentNode) b.parentNode.removeChild(b); }
+    return true;
+  }
+  function sheetHTML() {
+    var m = st.me, alpha = "Seller" === st.mode;
+    return '<div class="idps-bd" data-idps-close></div><section class="idps" role="dialog" aria-modal="true" aria-label="Your profile" tabindex="-1">' +
+      '<div class="idps-hd"><button class="idps-rb" data-idps="uc" aria-label="User Center">' + ic("settings") + '</button><button class="idps-rb" data-idps-close aria-label="Close">' + XICON + '</button></div>' +
+      '<div class="idps-who"><div class="idps-av">' + avHTML(108, 54) + '</div><h2 class="idps-nm">' + esc(m.nick) + '</h2><button class="idps-uid" data-idps="copy" aria-label="Copy UID">UID ' + esc(m.uid) + ic("copy", "width:15px;height:15px") + '</button></div>' +
+      '<div class="idps-act"><button class="idps-pill" data-idps="profile">' + ic("person") + '<span>Profile</span></button><button class="idps-pill" data-idps="invite">' + ic("users") + '<span>Invite</span></button></div>' +
+      '<div class="idps-sep"></div>' +
+      '<button class="idps-row" data-idps="mode" role="switch" aria-checked="' + alpha + '"><span class="idps-ic">' + ic("swap") + '</span><span class="idps-rt">Alpha mode</span><i class="idp-sw' + (alpha ? " on" : "") + '"></i></button></section>';
+  }
+  function syncMode() {
+    if (!sheetRoot) return;
+    var row = sheetRoot.querySelector('[data-idps="mode"]'), alpha = "Seller" === st.mode;
+    if (!row) return;
+    row.setAttribute("aria-checked", alpha);
+    var sw = row.querySelector(".idp-sw");
+    if (sw) sw.classList.toggle("on", alpha);
+  }
+  function closeSheet(restoreFocus) {
+    var r = sheetRoot;
+    if (!r) return;
+    sheetRoot = null;
+    document.removeEventListener("keydown", sheetKey, true);
+    window.removeEventListener("resize", sheetResize);
+    r.classList.remove("in");
+    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 240);
+    if (restoreFocus && sheetFocus && sheetFocus.focus) { try { sheetFocus.focus(); } catch (x) {} }
+  }
+  function sheetKey(ev) { if (ev.key === "Escape") { ev.preventDefault(); closeSheet(true); } }
+  function sheetResize() { if (!narrowScreen()) closeSheet(false); }
+  function openSheet(from) {
+    if (sheetRoot) return;
+    sheetAnchor = from;
+    sheetFocus = document.activeElement;
+    var r = document.createElement("div");
+    r.id = "idps-root";
+    r.innerHTML = sheetHTML();
+    r.addEventListener("click", function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest("[data-idps],[data-idps-close]") : null;
+      if (!t) return;
+      if (t.hasAttribute("data-idps-close")) { closeSheet(true); return; }
+      var a = t.getAttribute("data-idps");
+      if (a === "copy") {
+        var uid = String(st.me.uid), old = t.innerHTML;
+        try { if (navigator.clipboard) navigator.clipboard.writeText(uid); } catch (x) {}
+        t.textContent = "Copied";
+        setTimeout(function () { t.innerHTML = old; }, 1200);
+      } else if (a === "mode") {
+        fire({ "data-act": "mode" });
+        syncMode();
+        setTimeout(syncMode, 250);
+      } else if (a === "profile") {
+        var an = anchorEl();
+        closeSheet(false);
+        if (an) { sheetBypass = true; try { an.click(); } finally { sheetBypass = false; } }
+      } else if (a === "uc") {
+        fire({ "data-act": "uc", "data-arg": "My info" });
+        closeSheet(false);
+      } else if (a === "invite") {
+        fire({ "data-f": "Referral" });
+        closeSheet(false);
+      }
+    });
+    document.body.appendChild(r);
+    sheetRoot = r;
+    document.addEventListener("keydown", sheetKey, true);
+    window.addEventListener("resize", sheetResize);
+    requestAnimationFrame(function () {
+      r.classList.add("in");
+      var d = r.querySelector(".idps");
+      if (d && d.focus) try { d.focus({ preventScroll: true }); } catch (x) {}
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    if (sheetBypass || !narrowScreen()) return;
+    var t = ev.target;
+    if (!t || !t.closest) return;
+    var b = t.closest(AVSEL);
+    if (!b) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    openSheet(b);
+  }, true);
 
   // Pass state lives here, not in the DOM, so a redraw cannot reset it.
   var flipped = false, openAcc = false, flipTimer = 0;
