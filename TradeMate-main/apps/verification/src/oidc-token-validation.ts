@@ -1,0 +1,117 @@
+import { createPublicKey, verify as verifySignature } from 'node:crypto';
+
+export interface OidcIssuerConfiguration { issuer: string; audience: string; jwksUri: string }
+export interface ValidatedOidcIdentity {
+  issuer: string; subject: string; audience: string; issuedAt: number; expiresAt: number;
+}
+interface JwtHeader { alg: string; kid: string; typ?: string }
+interface JwtClaims { iss: string; sub: string; aud: string | string[]; exp: number; iat: number; nbf?: number; azp?: string }
+interface JwkSet { keys: Array<JsonWebKey & { kid?: string; use?: string; alg?: string }> }
+export interface OidcTokenValidatorOptions {
+  issuers: readonly OidcIssuerConfiguration[]; fetcher?: typeof fetch; now?: () => number;
+  jwksCacheTtlMs?: number; clockSkewSeconds?: number;
+}
+export class OidcTokenValidationError extends Error {
+  constructor() { super('The supplied identity token is invalid or not authorized.'); this.name = 'OidcTokenValidationError'; }
+}
+const TOKEN_MAX_LENGTH = 16_384;
+function decode(segment: string): Buffer {
+  if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new OidcTokenValidationError();
+  return Buffer.from(segment, 'base64url');
+}
+function parse<T>(segment: string): T {
+  try { return JSON.parse(decode(segment).toString('utf8')) as T; }
+  catch { throw new OidcTokenValidationError(); }
+}
+function secureUrl(value: string): boolean {
+  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && !url.hash; }
+  catch { return false; }
+}
+function hasAudience(value: string | string[], expected: string): boolean {
+  return typeof value === 'string' ? value === expected :
+    Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === 'string') && value.includes(expected);
+}
+
+/** Explicit OIDC issuer/audience/JWKS allowlist; no discovery or implicit trust. */
+export class OidcTokenValidator {
+  private readonly configurations = new Map<string, OidcIssuerConfiguration>();
+  private readonly fetcher: typeof fetch;
+  private readonly now: () => number;
+  private readonly cacheTtlMs: number;
+  private readonly skew: number;
+  private readonly cache = new Map<string, { expiresAt: number; keys: JwkSet['keys'] }>();
+
+  constructor(options: OidcTokenValidatorOptions) {
+    if (!Array.isArray(options.issuers) || options.issuers.length === 0)
+      throw new Error('At least one explicit OIDC issuer configuration is required.');
+    for (const item of options.issuers) {
+      if (!item.issuer || !item.audience || !secureUrl(item.issuer) || !secureUrl(item.jwksUri) || this.configurations.has(item.issuer))
+        throw new Error('OIDC issuer configuration is invalid.');
+      this.configurations.set(item.issuer, { ...item });
+    }
+    this.fetcher = options.fetcher ?? fetch;
+    this.now = options.now ?? Date.now;
+    this.cacheTtlMs = options.jwksCacheTtlMs ?? 300_000;
+    this.skew = options.clockSkewSeconds ?? 60;
+    if (!Number.isInteger(this.cacheTtlMs) || this.cacheTtlMs < 1_000 ||
+        !Number.isInteger(this.skew) || this.skew < 0 || this.skew > 300)
+      throw new Error('OIDC validator cache or clock-skew configuration is invalid.');
+  }
+
+  async validate(token: string): Promise<ValidatedOidcIdentity> {
+    try { return await this.validateToken(token); }
+    catch { throw new OidcTokenValidationError(); }
+  }
+
+  private async validateToken(token: string): Promise<ValidatedOidcIdentity> {
+    if (typeof token !== 'string' || token.length < 32 || token.length > TOKEN_MAX_LENGTH) throw new OidcTokenValidationError();
+    const parts = token.split('.');
+    if (parts.length !== 3) throw new OidcTokenValidationError();
+    const header = parse<JwtHeader>(parts[0]!);
+    const claims = parse<JwtClaims>(parts[1]!);
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid ||
+        (header.typ !== undefined && header.typ !== 'JWT') || typeof claims.iss !== 'string') throw new OidcTokenValidationError();
+    const config = this.configurations.get(claims.iss);
+    if (!config || !hasAudience(claims.aud, config.audience) ||
+        (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== config.audience) ||
+        typeof claims.sub !== 'string' || claims.sub.length < 1 || claims.sub.length > 255 ||
+        /[\u0000-\u001f\u007f]/.test(claims.sub) || !Number.isFinite(claims.exp) ||
+        !Number.isFinite(claims.iat) || (claims.nbf !== undefined && !Number.isFinite(claims.nbf))) throw new OidcTokenValidationError();
+    const now = Math.floor(this.now() / 1000);
+    if (claims.exp <= now - this.skew || claims.iat > now + this.skew ||
+        (claims.nbf !== undefined && claims.nbf > now + this.skew) || claims.exp <= claims.iat) throw new OidcTokenValidationError();
+    const jwk = await this.signingKey(config, header.kid);
+    if (jwk.kty !== 'RSA' || (jwk.use !== undefined && jwk.use !== 'sig') || (jwk.alg !== undefined && jwk.alg !== 'RS256'))
+      throw new OidcTokenValidationError();
+    const key = createPublicKey({ key: jwk, format: 'jwk' });
+    if (!verifySignature('RSA-SHA256', Buffer.from(parts.slice(0, 2).join('.'), 'ascii'), key, decode(parts[2]!)))
+      throw new OidcTokenValidationError();
+    return { issuer: claims.iss, subject: claims.sub, audience: config.audience, issuedAt: claims.iat, expiresAt: claims.exp };
+  }
+
+  private async signingKey(config: OidcIssuerConfiguration, kid: string): Promise<JwkSet['keys'][number]> {
+    let cached = this.cache.get(config.issuer);
+    if (!cached || cached.expiresAt <= this.now()) cached = await this.refresh(config);
+    let key = cached.keys.find((entry) => entry.kid === kid);
+    if (!key) { cached = await this.refresh(config); key = cached.keys.find((entry) => entry.kid === kid); }
+    if (!key) throw new OidcTokenValidationError();
+    return key;
+  }
+
+  private async refresh(config: OidcIssuerConfiguration): Promise<{ expiresAt: number; keys: JwkSet['keys'] }> {
+    const response = await this.fetcher(config.jwksUri, {
+      method: 'GET', headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new OidcTokenValidationError();
+    const document = await response.json() as JwkSet;
+    if (!document || !Array.isArray(document.keys) || document.keys.length < 1 || document.keys.length > 100)
+      throw new OidcTokenValidationError();
+    const keys = document.keys.filter((key) => key && key.kty === 'RSA' && typeof key.kid === 'string' && key.kid.length > 0 &&
+      (key.use === undefined || key.use === 'sig') && (key.alg === undefined || key.alg === 'RS256') &&
+      typeof key.n === 'string' && typeof key.e === 'string');
+    if (keys.length === 0) throw new OidcTokenValidationError();
+    const result = { expiresAt: this.now() + this.cacheTtlMs, keys };
+    this.cache.set(config.issuer, result);
+    return result;
+  }
+}
