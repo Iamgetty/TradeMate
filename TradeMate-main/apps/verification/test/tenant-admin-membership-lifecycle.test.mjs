@@ -5,6 +5,7 @@ import {
   suspendTenantAdmin,
   TenantAdminMembershipLifecycleError,
 } from '../dist/tenant-admin-membership-lifecycle.js';
+import { TenantAdminAuthorizationError } from '../dist/tenant-admin-authorization.js';
 
 const owner = { tenantId: 'tenant-1', actorId: 'owner-1', membershipId: 'owner-1', role: 'owner', requestId: 'request-1' };
 const admin = { ...owner, actorId: 'admin-1', membershipId: 'admin-1', role: 'admin' };
@@ -53,8 +54,8 @@ test('owner can add an admin with an audit event in the same transaction', async
 
 test('non-owner cannot add or suspend admins', async () => {
   const db = fakePersistence();
-  await assert.rejects(() => addTenantAdmin(db, admin, { issuer: 'https://id.example/', subject: 'new-subject' }), TenantAdminMembershipLifecycleError);
-  await assert.rejects(() => suspendTenantAdmin(db, admin, 'admin-2'), TenantAdminMembershipLifecycleError);
+  await assert.rejects(() => addTenantAdmin(db, admin, { issuer: 'https://id.example/', subject: 'new-subject' }), TenantAdminAuthorizationError);
+  await assert.rejects(() => suspendTenantAdmin(db, admin, 'admin-2'), TenantAdminAuthorizationError);
   assert.equal(db.transactions, 0);
 });
 
