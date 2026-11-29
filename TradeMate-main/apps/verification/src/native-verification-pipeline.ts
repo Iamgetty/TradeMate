@@ -24,7 +24,7 @@ const ALLOWED_OUTCOMES = new Set<VerificationOutcome>([
   'verified', 'not_verified', 'inconclusive', 'manual_review', 'not_supported',
 ]);
 const ALLOWED_REASON_CODES = new Set([
-  'DOCUMENT_VALID', 'DOCUMENT_INVALID', 'DOCUMENT_EXPIRED', 'DOCUMENT_UNREADABLE',
+  'DOCUMENT_VALID', 'DOCUMENT_AUTHENTICITY_CONFIRMED', 'DOCUMENT_AUTHENTICITY_FAILED', 'DOCUMENT_INVALID', 'DOCUMENT_EXPIRED', 'DOCUMENT_UNREADABLE', 'DOCUMENT_AUTHENTICITY_FAILED',
   'IDENTITY_MATCH', 'IDENTITY_MISMATCH', 'FACE_MATCH', 'FACE_MISMATCH',
   'LIVENESS_CONFIRMED', 'LIVENESS_FAILED', 'RECORD_FOUND', 'RECORD_NOT_FOUND',
   'OWNERSHIP_CONFIRMED', 'OWNERSHIP_MISMATCH', 'INSUFFICIENT_EVIDENCE',
@@ -57,7 +57,7 @@ const FAILURE_REASON_CODES = new Set([
   'IDENTITY_MISMATCH', 'FACE_MISMATCH', 'LIVENESS_FAILED',
   'RECORD_NOT_FOUND', 'OWNERSHIP_MISMATCH', 'DATA_MISMATCH',
 ]);
-function normalizeStageResult(result: NativeVerificationStageResult): NativeVerificationStageResult {
+function normalizeStageResult(key: NativeVerificationStageKey, result: NativeVerificationStageResult): NativeVerificationStageResult {
   if (!result || !ALLOWED_OUTCOMES.has(result.outcome) || !Array.isArray(result.reasonCodes) ||
       result.reasonCodes.length > 12 || result.reasonCodes.some(code =>
         typeof code !== 'string' || !ALLOWED_REASON_CODES.has(code))) {
@@ -65,8 +65,17 @@ function normalizeStageResult(result: NativeVerificationStageResult): NativeVeri
   }
   const reasonCodes = [...new Set(result.reasonCodes)];
   // An engine cannot claim success while simultaneously reporting a negative signal.
-  if (result.outcome === 'verified' && reasonCodes.some(code => FAILURE_REASON_CODES.has(code))) {
-    throw new NativeStageExecutionError();
+  if (result.outcome === 'verified') {
+    const requiredPositiveSignal: Record<NativeVerificationStageKey, string> = {
+      document_detection: 'DOCUMENT_VALID',
+      document_authenticity: 'DOCUMENT_AUTHENTICITY_CONFIRMED',
+      face_match: 'FACE_MATCH',
+      liveness: 'LIVENESS_CONFIRMED',
+    };
+    if (reasonCodes.some(code => FAILURE_REASON_CODES.has(code)) ||
+        !reasonCodes.includes(requiredPositiveSignal[key])) {
+      throw new NativeStageExecutionError();
+    }
   }
   return { outcome: result.outcome, reasonCodes };
 }
@@ -106,7 +115,7 @@ export async function executeNativeVerificationPipeline(
       const stage = stages.find(item => item.key === key)!;
       let raw: NativeVerificationStageResult;
       try { raw = await stage.run(request); } catch { throw new NativeStageExecutionError(); }
-      const normalized = normalizeStageResult(raw);
+      const normalized = normalizeStageResult(key, raw);
       const checkedAt = now();
       if (!(checkedAt instanceof Date) || !Number.isFinite(checkedAt.getTime())) throw new NativeStageExecutionError();
       checks.push({
