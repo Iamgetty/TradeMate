@@ -34,7 +34,7 @@ Metadusk Identity is a headless, API-first verification engine. Installing a Met
 The watermark's required brand content is:
 - **Verified by Metadusk Identity**
 - **Powered by Metadusk Inc.**
-- Metadusk Identity's own **Metadusk Identity mark** symbol: a distinctive brand mark. Do not reuse or imitate the example badge's blue-and-green logo; that image is a layout/reference example only.
+- Metadusk Identity brand mark (final artwork pending). Do not reuse or imitate the example badge's blue-and-green logo; that image is a layout/reference example only.
 
 The watermark is product attribution, not a verification result by itself and not a certification or guarantee. It must only be displayed in a context where the corresponding verification has actually succeeded, and its presentation must not imply a stronger assurance level than the API result supports. The integrating business owns the surrounding interface and decides where the badge appears.
 
