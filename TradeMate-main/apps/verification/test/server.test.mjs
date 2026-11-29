@@ -70,3 +70,16 @@ test('HEAD requests return GET-equivalent headers without a response body', asyn
     assert.equal(await head.text(), '');
   });
 });
+
+test('HEAD requests are bodyless across all public routes and error responses', async () => {
+  await withServer(async (base) => {
+    for (const route of ['/health/live', '/health/ready', '/v1/products', '/v1/products/kyc/versions', '/v1/products/not-a-product/versions', '/not-found']) {
+      const get = await fetch(`${base}${route}`);
+      const head = await fetch(`${base}${route}`, { method: 'HEAD' });
+      assert.equal(head.status, get.status, `status mismatch for ${route}`);
+      assert.equal(head.headers.get('content-type'), get.headers.get('content-type'), `content-type mismatch for ${route}`);
+      assert.equal(head.headers.get('content-length'), get.headers.get('content-length'), `content-length mismatch for ${route}`);
+      assert.equal(await head.text(), '', `HEAD response included a body for ${route}`);
+    }
+  });
+});
