@@ -95,3 +95,12 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
     evidence: [{ type: 'selfie', mediaType: 'application/pdf', data: '/9j/' }],
   }, now, 'biometric'), VerificationRequestValidationError);
 });
+
+test('rejects evidence whose file signature does not match its declared media type', () => {
+  assert.throws(() => validateCreateVerificationRequest({
+    ...valid, evidence: [{ ...valid.evidence[0], data: 'iVBORw0KGgo=' }],
+  }, now), VerificationRequestValidationError);
+  assert.throws(() => validateCreateVerificationRequest({
+    ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/png', data: '/9j/' }],
+  }, now), VerificationRequestValidationError);
+});
