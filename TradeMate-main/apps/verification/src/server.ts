@@ -5,9 +5,9 @@ import type { CreateVerificationRequest } from './contracts.js';
 import { authorizeProductRequest, AuthorizationError, type AuthorizationRepositories } from './authorization.js';
 import { readBearerToken, authenticatePlatformAdminRequest, authenticateTenantAdminRequest } from './http-authentication.js';
 import type { PlatformAdminIdentityGrant } from './platform-admin-authorization.js';
-import type { OidcTokenValidator } from './oidc-token-validation.js';
+import { OidcTokenValidationError, type OidcTokenValidator } from './oidc-token-validation.js';
 import { provisionTenant, TenantProvisioningError } from './tenant-provisioning.js';
-import { createIntegrationApiKey, revokeIntegrationApiKey } from './key-lifecycle.js';
+import { createIntegrationApiKey, revokeIntegrationApiKey, ApiKeyLifecycleError } from './key-lifecycle.js';
 import type { CreateIntegrationKeyInput } from './key-lifecycle.js';
 import type { TenantAdminAuthorizationRepositories } from './tenant-admin-authorization.js';
 import { acceptVerificationRequest, VerificationAcceptanceError } from './verification-acceptance.js';
@@ -148,7 +148,8 @@ async function provisionTenantRoute(request: IncomingMessage, response: ServerRe
     sendJson(response, result.replayed ? 200 : 201, { tenantId: result.tenantId, ownerMembershipId: result.ownerMembershipId, productIds: result.productIds, replayed: result.replayed, requestId: id });
   } catch (error) {
     if (error instanceof TenantProvisioningError) sendJson(response, 409, { error: { code: 'provisioning_conflict', message: error.message, requestId: id } });
-    else sendJson(response, 401, { error: { code: 'owner_identity_invalid', message: 'The owner identity token is invalid or not authorized.', requestId: id } });
+    else if (error instanceof OidcTokenValidationError) sendJson(response, 401, { error: { code: 'owner_identity_invalid', message: 'The owner identity token is invalid or not authorized.', requestId: id } });
+    else sendJson(response, 500, { error: { code: 'internal_error', message: 'Tenant provisioning could not be completed.', requestId: id } });
   }
 }
 async function createTenantKeyRoute(request: IncomingMessage, response: ServerResponse, id: string, tenantId: string, runtime?: VerificationHttpRuntime): Promise<void> {
@@ -165,8 +166,9 @@ async function createTenantKeyRoute(request: IncomingMessage, response: ServerRe
     const created = await createIntegrationApiKey(runtime.persistence, admin, input);
     // Plaintext is returned exactly once; persistence retains only its verifier.
     sendJson(response, 201, { id: created.id, key: created.plaintext, prefix: created.prefix, expiresAt: created.expiresAt, requestId: id });
-  } catch {
-    sendJson(response, 400, { error: { code: 'invalid_api_key_request', message: 'The API-key request could not be completed.', requestId: id } });
+  } catch (error) {
+    if (error instanceof ApiKeyLifecycleError) sendJson(response, 400, { error: { code: 'invalid_api_key_request', message: error.message, requestId: id } });
+    else sendJson(response, 500, { error: { code: 'internal_error', message: 'The API key could not be created.', requestId: id } });
   }
 }
 async function revokeTenantKeyRoute(request: IncomingMessage, response: ServerResponse, id: string, tenantId: string, keyId: string, runtime?: VerificationHttpRuntime): Promise<void> {
