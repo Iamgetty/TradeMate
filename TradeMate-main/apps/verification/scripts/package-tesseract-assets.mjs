@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 function requiredPath(name) {
   const value = process.env[name];
@@ -61,7 +61,7 @@ async function main() {
   for (const source of sourcePaths) {
     const relativeSource = relative(source, output);
     if (relativeSource === '' ||
-        (relativeSource !== '..' && !relativeSource.startsWith('..' + '/') && !relativeSource.startsWith('..' + '\\\\'))) {
+        (relativeSource !== '..' && !relativeSource.startsWith('..' + sep))) {
       throw new Error('Output directory must not be inside a Tesseract source directory.');
     }
   }
@@ -89,13 +89,13 @@ async function main() {
     nodeWorkerSha256: await sha256(nodeWorkerPath),
     files,
   };
-  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\\n`);
+  const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(manifestPath, manifestBytes, { mode: 0o600 });
   const manifestDigest = createHash('sha256').update(manifestBytes).digest('hex');
-  process.stdout.write(`METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=${manifestDigest}\\n`);
+  process.stdout.write(`METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=${manifestDigest}\n`);
 }
 
 main().catch(() => {
-  process.stderr.write('Tesseract asset packaging failed: check local Tesseract 7 sources and the reviewed English-data SHA-256.\\n');
+  process.stderr.write('Tesseract asset packaging failed: check local Tesseract 7 sources and the reviewed English-data SHA-256.\n');
   process.exitCode = 1;
 });
