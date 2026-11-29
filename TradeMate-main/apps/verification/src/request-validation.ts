@@ -85,7 +85,9 @@ function validEvidence(value: unknown): value is VerificationEvidence {
 }
 
 /**
- * Validate a bounded, minimal evidence envelope before any provider is invoked.
+ * Validate a bounded evidence envelope and declared media-type signature before
+ * any provider is invoked. Signature sniffing is not a full file parser: each
+ * approved provider adapter must still perform strict format/content validation.
  * Evidence stays as base64 text in the request lifecycle; this module never
  * writes it to disk, logs it, or returns it as part of a verification result.
  */
