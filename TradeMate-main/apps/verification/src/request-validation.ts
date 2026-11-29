@@ -33,10 +33,28 @@ function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[])
   return Object.keys(value).every((key) => allowed.includes(key));
 }
 
+function isBase64Character(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122) ||
+    (code >= 48 && code <= 57) || code === 43 || code === 47;
+}
+
+function base64Value(code: number): number {
+  if (code >= 65 && code <= 90) return code - 65;
+  if (code >= 97 && code <= 122) return code - 97 + 26;
+  if (code >= 48 && code <= 57) return code - 48 + 52;
+  return code === 43 ? 62 : 63;
+}
+
 function decodedBase64Length(value: string): number | null {
-  if (!value || value.length > MAX_EVIDENCE_BASE64_LENGTH || value.length % 4 !== 0 ||
-      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return null;
+  if (!value || value.length > MAX_EVIDENCE_BASE64_LENGTH || value.length % 4 !== 0) return null;
   const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+  const dataEnd = value.length - padding;
+  if (dataEnd < 2) return null;
+  for (let index = 0; index < dataEnd; index += 1) {
+    if (!isBase64Character(value.charCodeAt(index))) return null;
+  }
+  if (padding === 2 && (base64Value(value.charCodeAt(dataEnd - 1)) & 15) !== 0) return null;
+  if (padding === 1 && (base64Value(value.charCodeAt(dataEnd - 1)) & 3) !== 0) return null;
   return (value.length / 4) * 3 - padding;
 }
 
