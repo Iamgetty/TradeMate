@@ -3,9 +3,10 @@ import { createPublicKey, verify as verifySignature } from 'node:crypto';
 export interface OidcIssuerConfiguration { issuer: string; audience: string; jwksUri: string }
 export interface ValidatedOidcIdentity {
   issuer: string; subject: string; audience: string; issuedAt: number; expiresAt: number;
+  tenantId?: string; productIds?: readonly string[]; scopes?: readonly string[];
 }
 interface JwtHeader { alg: string; kid: string; typ?: string; crit?: unknown; b64?: unknown }
-interface JwtClaims { iss: string; sub: string; aud: string | string[]; exp: number; iat: number; nbf?: number; azp?: string }
+interface JwtClaims { iss: string; sub: string; aud: string | string[]; exp: number; iat: number; nbf?: number; azp?: string; tenant_id?: string; products?: string[]; scopes?: string[] }
 interface JwkSet { keys: Array<JsonWebKey & { kid?: string; use?: string; alg?: string }> }
 export interface OidcTokenValidatorOptions {
   issuers: readonly OidcIssuerConfiguration[]; fetcher?: typeof fetch; now?: () => number;
@@ -101,7 +102,23 @@ export class OidcTokenValidator {
       throw new OidcTokenValidationError();
     if (!verifySignature('RSA-SHA256', Buffer.from(parts.slice(0, 2).join('.'), 'ascii'), key, decode(parts[2]!)))
       throw new OidcTokenValidationError();
-    return { issuer: claims.iss, subject: claims.sub, audience: config.audience, issuedAt: claims.iat, expiresAt: claims.exp };
+    const tenantId = claims.tenant_id;
+    const productIds = claims.products;
+    const scopes = claims.scopes;
+    if ((tenantId !== undefined && (typeof tenantId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(tenantId))) ||
+        (productIds !== undefined && (!Array.isArray(productIds) || productIds.length > 64 ||
+          !productIds.every((value) => typeof value === 'string' && /^[a-z][a-z0-9-]{1,63}$/.test(value)) ||
+          new Set(productIds).size !== productIds.length)) ||
+        (scopes !== undefined && (!Array.isArray(scopes) || scopes.length > 64 ||
+          !scopes.every((value) => typeof value === 'string' && /^[a-z][a-z0-9:_-]{1,63}$/.test(value)) ||
+          new Set(scopes).size !== scopes.length))) throw new OidcTokenValidationError();
+    return {
+      issuer: claims.iss, subject: claims.sub, audience: config.audience,
+      issuedAt: claims.iat, expiresAt: claims.exp,
+      ...(tenantId === undefined ? {} : { tenantId }),
+      ...(productIds === undefined ? {} : { productIds: [...productIds] }),
+      ...(scopes === undefined ? {} : { scopes: [...scopes] }),
+    };
   }
 
   private async signingKey(config: OidcIssuerConfiguration, kid: string): Promise<JwkSet['keys'][number]> {
