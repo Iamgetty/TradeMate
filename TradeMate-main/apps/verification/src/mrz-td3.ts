@@ -9,6 +9,8 @@ export interface Td3PassportMrz {
   birthDateYYMMDD: string;
   sex: 'M' | 'F' | 'X' | '<';
   expiryDateYYMMDD: string;
+  expiryDateCalendarValid: boolean;
+  expired: boolean;
   checks: { documentNumber: boolean; birthDate: boolean; expiryDate: boolean; composite: boolean };
   valid: boolean;
 }
@@ -39,7 +41,31 @@ function parseNames(raw: string): { surname: string; givenNames: string } {
   return { surname: surname.replace(/</g, ' ').trim(), givenNames: givenNames.replace(/</g, ' ').trim() };
 }
 
-export function parseTd3PassportMrz(input: string): Td3PassportMrz | null {
+/** Resolve a YYMMDD expiry date to the closest valid century near the reference year. */
+function resolveExpiryDate(raw: string, referenceDate: Date): Date | null {
+  if (!/^\\d{6}$/.test(raw)) return null;
+  const yy = Number(raw.slice(0, 2));
+  const month = Number(raw.slice(2, 4));
+  const day = Number(raw.slice(4, 6));
+  const currentYear = referenceDate.getUTCFullYear();
+  const century = Math.floor(currentYear / 100) * 100;
+  const candidateYears = [century - 100 + yy, century + yy, century + 100 + yy];
+  let selected: Date | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const year of candidateYears) {
+    const candidate = new Date(Date.UTC(year, month - 1, day));
+    if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) continue;
+    const distance = Math.abs(year - currentYear);
+    if (distance < bestDistance) {
+      selected = candidate;
+      bestDistance = distance;
+    }
+  }
+  return selected;
+}
+
+export function parseTd3PassportMrz(input: string, referenceDate: Date = new Date()): Td3PassportMrz | null {
+  if (typeof input !== 'string' || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return null;
   if (typeof input !== 'string') return null;
   const lines = input.replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean);
   if (lines.length !== 2 || lines.some(line => line.length !== 44 || !/^[A-Z0-9<]+$/.test(line))) return null;
@@ -62,6 +88,10 @@ export function parseTd3PassportMrz(input: string): Td3PassportMrz | null {
     expiryDate: check(expiry, expiryCheck),
     composite: check(line2.slice(0, 10) + line2.slice(13, 20) + line2.slice(21, 43), compositeCheck),
   };
+  const expiryResolved = resolveExpiryDate(expiry, referenceDate);
+  const expiryDateCalendarValid = expiryResolved !== null;
+  const referenceDay = Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate());
+  const expired = expiryResolved !== null && referenceDay > expiryResolved.getTime();
   const { surname, givenNames } = parseNames(line1.slice(5, 44));
   const sex = sexRaw === 'M' || sexRaw === 'F' || sexRaw === 'X' || sexRaw === '<' ? sexRaw : null;
   if (!sex || !/^[A-Z]{3}$/.test(nationality) || !surname || !birth || !expiry) return null;
@@ -75,7 +105,9 @@ export function parseTd3PassportMrz(input: string): Td3PassportMrz | null {
     birthDateYYMMDD: birth,
     sex,
     expiryDateYYMMDD: expiry,
+    expiryDateCalendarValid,
+    expired,
     checks,
-    valid: Object.values(checks).every(Boolean),
+    valid: expiryDateCalendarValid && !expired && Object.values(checks).every(Boolean),
   };
 }
