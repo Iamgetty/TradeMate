@@ -35,14 +35,12 @@ interface LocalTesseractAssetManifest {
   version: 1;
   corePath: string;
   langPath: string;
-  workerPath: string;
   files: Record<string, string>;
 }
 
 interface VerifiedLocalTesseractRuntimePaths {
   corePath: string;
   langPath: string;
-  workerPath: string;
 }
 
 export interface LocalOcrOptions {
@@ -96,22 +94,20 @@ export async function verifyLocalTesseractRuntimeAssets(
     const expectedPaths = {
       corePath: join(root, 'core'),
       langPath: join(root, 'lang'),
-      workerPath: join(root, 'worker.min.js'),
     };
     if (manifest.version !== 1 || manifest.corePath !== expectedPaths.corePath ||
-        manifest.langPath !== expectedPaths.langPath || manifest.workerPath !== expectedPaths.workerPath ||
+        manifest.langPath !== expectedPaths.langPath ||
         !manifest.files || typeof manifest.files !== 'object' || Array.isArray(manifest.files)) {
       throw new Error('Invalid Tesseract manifest structure.');
     }
-    const [coreInfo, langInfo, workerInfo] = await Promise.all([
-      stat(manifest.corePath), stat(manifest.langPath), stat(manifest.workerPath),
+    const [coreInfo, langInfo] = await Promise.all([
+      stat(manifest.corePath), stat(manifest.langPath),
     ]);
-    if (!coreInfo.isDirectory() || !langInfo.isDirectory() || !workerInfo.isFile()) {
+    if (!coreInfo.isDirectory() || !langInfo.isDirectory()) {
       throw new Error('Invalid Tesseract runtime asset layout.');
     }
     const coreFiles = await listRegularFiles(manifest.corePath);
     const expectedFiles = [
-      'worker.min.js',
       'lang/eng.traineddata.gz',
       ...coreFiles.map(file => `core/${file}`),
     ].sort();
@@ -200,7 +196,6 @@ export function createLocalTesseractMrzExtractor(
       return createWorker('eng', 1, {
         corePath: paths.corePath,
         langPath: paths.langPath,
-        workerPath: paths.workerPath,
         cacheMethod: 'none',
         logger: () => undefined,
         errorHandler: () => undefined,
