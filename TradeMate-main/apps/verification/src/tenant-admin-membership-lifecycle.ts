@@ -87,7 +87,7 @@ export async function suspendTenantAdmin(
     if (!target || target.tenantId !== actor.tenantId || target.role !== 'admin' || target.status !== 'active') {
       throw new TenantAdminMembershipLifecycleError();
     }
-    const changed = await tx.tenantAdmins.updateStatus(actor.tenantId, membershipId, 'suspended', updatedAt);
+    const changed = await tx.tenantAdmins.transitionStatus(actor.tenantId, membershipId, 'active', 'suspended', updatedAt);
     if (!changed) throw new TenantAdminMembershipLifecycleError();
     await tx.audit.append({
       id: randomUUID(),
@@ -119,7 +119,7 @@ export async function reactivateTenantAdmin(
     if (!target || target.tenantId !== actor.tenantId || target.role !== 'admin' || target.status !== 'suspended') {
       throw new TenantAdminMembershipLifecycleError();
     }
-    const changed = await tx.tenantAdmins.updateStatus(actor.tenantId, membershipId, 'active', updatedAt);
+    const changed = await tx.tenantAdmins.transitionStatus(actor.tenantId, membershipId, 'suspended', 'active', updatedAt);
     if (!changed) throw new TenantAdminMembershipLifecycleError();
     await tx.audit.append({
       id: randomUUID(),
