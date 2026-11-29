@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { aggregateNativeOutcome, executeNativeVerificationPipeline, NativePipelineConfigurationError, NativeStageExecutionError } from '../dist/native-verification-pipeline.js';
+
+const stageKeys = ['document_detection', 'document_authenticity', 'face_match', 'liveness'];
+function makeRequest() {
+  return {
+    kind: 'face_match', countryCode: 'NG',
+    subject: { reference: 'synthetic-subject', type: 'individual' },
+    consent: { captured: true, capturedAt: '2026-11-29T00:00:00.000Z', noticeVersion: 'test-v1' },
+    evidence: [
+      { type: 'government_id_front', mediaType: 'image/jpeg', data: 'synthetic-id-data' },
+      { type: 'selfie', mediaType: 'image/jpeg', data: 'synthetic-selfie-data' },
+    ],
+  };
+}
+function makeStages(outcomes = {}) {
+  return stageKeys.map(key => ({
+    key,
+    run: async () => ({ outcome: outcomes[key] ?? 'verified', reasonCodes: [] }),
+  }));
+}
+
+test('requires all four native stages and returns normalized independent check results', async () => {
+  const request = makeRequest();
+  const results = await executeNativeVerificationPipeline(request, makeStages(), () => new Date('2026-11-29T12:00:00.000Z'));
+  assert.deepEqual(results.map(r => r.check), ['government_id', 'individual_identity', 'face_match', 'liveness']);
+  assert.ok(results.every(r => r.outcome === 'verified' && r.source.provider === 'metadusk-native'));
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(e => e.data === ''));
+});
+
+test('aggregates conservatively: negative and review/inconclusive outcomes cannot become a pass', () => {
+  assert.equal(aggregateNativeOutcome(['verified', 'verified', 'verified', 'verified']), 'verified');
+  assert.equal(aggregateNativeOutcome(['verified', 'not_verified', 'manual_review']), 'not_verified');
+  assert.equal(aggregateNativeOutcome(['verified', 'manual_review']), 'manual_review');
+  assert.equal(aggregateNativeOutcome(['verified', 'not_supported']), 'not_supported');
+  assert.equal(aggregateNativeOutcome(['verified', 'inconclusive']), 'inconclusive');
+  assert.equal(aggregateNativeOutcome([]), 'inconclusive');
+});
+
+test('fails closed for missing/duplicate stages and clears request evidence', async () => {
+  const request = makeRequest();
+  await assert.rejects(() => executeNativeVerificationPipeline(request, makeStages().slice(0, 3)), NativePipelineConfigurationError);
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(e => e.data === ''));
+});
+
+test('does not expose engine exceptions and clears evidence after stage failure', async () => {
+  const request = makeRequest();
+  const stages = makeStages();
+  stages[2] = { key: 'face_match', run: async () => { throw new Error('sensitive engine detail'); } };
+  await assert.rejects(() => executeNativeVerificationPipeline(request, stages), NativeStageExecutionError);
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(e => e.data === ''));
+});
+
+test('rejects unrecognized provider reason codes', async () => {
+  const stages = makeStages();
+  stages[0] = { key: 'document_detection', run: async () => ({ outcome: 'verified', reasonCodes: ['raw-name-123'] }) };
+  await assert.rejects(() => executeNativeVerificationPipeline(makeRequest(), stages), NativeStageExecutionError);
+});
