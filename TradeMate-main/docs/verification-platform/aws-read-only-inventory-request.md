@@ -1,6 +1,6 @@
-# AWS read-only inventory request for VeriFire
+# AWS read-only inventory request for Metadusk Identity
 
-**Purpose:** establish an authoritative inventory before selecting a VeriFire runtime or persistence service.
+**Purpose:** establish an authoritative inventory before selecting a Metadusk Identity runtime or persistence service.
 
 **Account under review:** the currently connected session identifies AWS account `661406600284`.
 
@@ -48,4 +48,4 @@ If an SCP exception is considered, it should be narrowly scoped to the inventory
 
 ## Decision use
 
-The inventory is evidence for the VeriFire persistence architecture gate. It does not by itself approve a region or provider. Country launch scope, controller/processor roles, residency and transfer requirements, recovery objectives, security ownership and operational responsibility must also be approved before an engine is selected.
+The inventory is evidence for the Metadusk Identity persistence architecture gate. It does not by itself approve a region or provider. Country launch scope, controller/processor roles, residency and transfer requirements, recovery objectives, security ownership and operational responsibility must also be approved before an engine is selected.
