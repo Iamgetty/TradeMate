@@ -50,12 +50,13 @@ test('does not call an adapter that lacks country or check capability', async ()
   assert.equal(called, false);
 });
 
-test('rejects mismatched checks, provider identity, invalid outcomes and unsafe reason codes', async () => {
+test('rejects mismatched checks, provider identity, invalid outcomes and non-canonical reason codes', async () => {
   for (const result of [
     { ...validResult, check: 'face_match' },
     { ...validResult, source: { provider: 'unexpected-provider' } },
     { ...validResult, outcome: 'maybe' },
     { ...validResult, reasonCodes: ['national-id:123456'] },
+    { ...validResult, reasonCodes: ['NIN_12345678901'] },
     { ...validResult, checkedAt: 'not-a-date' },
     { ...validResult, reasonCodes: Array(33).fill('DOCUMENT_VALID') },
   ]) {
