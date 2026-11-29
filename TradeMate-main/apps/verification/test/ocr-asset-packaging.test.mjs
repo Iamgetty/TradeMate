@@ -59,7 +59,7 @@ test('packages only local Tesseract assets matching the reviewed SHA-256 manifes
     await writeFile(worker, 'tampered-worker');
     const rejected = spawnSync(process.execPath, [script], { env, encoding: 'utf8' });
     assert.notEqual(rejected.status, 0);
-    assert.match(rejected.stderr, /integrity manifest/);
+    assert.match(rejected.stderr, /SHA-256 manifest/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
