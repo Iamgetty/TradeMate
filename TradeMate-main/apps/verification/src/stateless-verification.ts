@@ -8,6 +8,7 @@ export interface StatelessVerificationOptions {
   /** Must come from a separately validated, trusted authorization context. */
   tenantId: string;
   request: CreateVerificationRequest;
+  productId: string;
   registry: CountryCoverageRegistry;
   adapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
   now?: () => Date;
@@ -43,14 +44,17 @@ export async function executeStatelessVerification(
 
   const route = resolveCountryCoverage(registry, adapters, {
     countryCode: request.countryCode,
-    productId: request.kind === 'business_registry' || request.kind === 'business_ownership' ? 'kyb' : 'kyc',
+    productId: options.productId,
     subjectType: request.subject.type === 'individual' ? 'person' : 'business',
     assuranceLevel: 'standard',
     now: createdAt,
   });
 
+  const adapter = adapters.find((candidate) => candidate.adapterKey === route.adapter.adapterKey);
+  if (!adapter) throw new Error('The approved provider adapter is unavailable.');
+
   const verificationId = randomUUID();
-  const check = await executeProviderCheck(route.adapter, request, {
+  const check = await executeProviderCheck(adapter, request, {
     tenantId,
     verificationId,
     policyVersion: route.coverage.policyVersion,
