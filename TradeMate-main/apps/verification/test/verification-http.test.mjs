@@ -59,6 +59,14 @@ function runtime(overrides = {}) {
   };
 }
 
+test('verification endpoint accepts POST only', async () => {
+  await withServer(undefined, async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`);
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('allow'), 'POST');
+  });
+});
+
 test('verification endpoint is unavailable unless a stateless runtime is explicitly configured', async () => {
   await withServer(undefined, async (base) => {
     const response = await fetch(`${base}/v1/products/kyc/verifications`, { method: 'POST' });
