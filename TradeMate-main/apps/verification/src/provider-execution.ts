@@ -90,6 +90,7 @@ export async function executeProviderCheck(
 
   let providerResult: unknown;
   try {
+    await adapter.validateEvidence(request);
     providerResult = await adapter.verify(request, context);
     const result = providerResult as VerificationCheckResult;
 
