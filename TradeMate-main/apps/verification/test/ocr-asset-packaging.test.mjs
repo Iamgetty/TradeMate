@@ -14,10 +14,10 @@ test('packages the complete local Tesseract 7 bundle and pins its manifest diges
   const root = await mkdtemp(join(tmpdir(), 'metadusk-ocr-package-'));
   const core = join(root, 'node_modules', 'tesseract.js-core');
   const workerPackage = join(root, 'node_modules', 'tesseract.js');
-  const workerDist = join(workerPackage, 'dist');
+  const workerNode = join(workerPackage, 'src', 'worker-script', 'node');
   const languageDir = join(root, 'input');
   const output = join(root, 'runtime');
-  const worker = join(workerDist, 'worker.min.js');
+  const worker = join(workerNode, 'index.js');
   const language = join(languageDir, 'eng.traineddata.gz');
   const coreAssets = {
     'tesseract-core.wasm.js': 'core-js',
@@ -33,19 +33,18 @@ test('packages the complete local Tesseract 7 bundle and pins its manifest diges
   };
   const languageContents = 'synthetic-language-data';
   try {
-    await Promise.all([mkdir(core, { recursive: true }), mkdir(workerDist, { recursive: true }), mkdir(languageDir)]);
+    await Promise.all([mkdir(core, { recursive: true }), mkdir(workerNode, { recursive: true }), mkdir(languageDir)]);
     await Promise.all([
       writeFile(join(core, 'package.json'), JSON.stringify({ name: 'tesseract.js-core', version: '7.0.0' })),
       writeFile(join(workerPackage, 'package.json'), JSON.stringify({ name: 'tesseract.js', version: '7.0.0' })),
-      writeFile(worker, 'synthetic-worker'),
+      writeFile(worker, 'synthetic-node-worker'),
       writeFile(language, languageContents),
       ...Object.entries(coreAssets).map(([name, value]) => writeFile(join(core, name), value)),
     ]);
     const env = {
       ...process.env,
       METADUSK_TESSERACT_CORE_SOURCE: core,
-      METADUSK_TESSERACT_WORKER_SOURCE: worker,
-      METADUSK_TESSERACT_ENG_SOURCE: language,
+            METADUSK_TESSERACT_ENG_SOURCE: language,
       METADUSK_TESSERACT_ASSET_OUTPUT: output,
       METADUSK_TESSERACT_ENG_SHA256: digest(languageContents),
     };
@@ -56,6 +55,9 @@ test('packages the complete local Tesseract 7 bundle and pins its manifest diges
     const manifest = JSON.parse(manifestBytes.toString('utf8'));
     assert.equal(manifest.version, 1);
     assert.match(result.stdout, new RegExp(digest(manifestBytes)));
+    assert.equal(manifest.nodeWorkerPath, worker);
+    assert.equal(manifest.nodeWorkerSha256, digest('synthetic-node-worker'));
+    assert.equal(manifest.files['worker.min.js'], undefined);
     assert.equal(await readFile(join(manifest.langPath, 'eng.traineddata.gz'), 'utf8'), languageContents);
     for (const [name, value] of Object.entries(coreAssets)) {
       assert.equal(await readFile(join(manifest.corePath, name), 'utf8'), value);
