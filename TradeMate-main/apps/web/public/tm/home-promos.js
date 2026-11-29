@@ -31,7 +31,7 @@
     { tag: 'PROMOTION \u00b7 FINANCE & INSTITUTION', lead: 'Zero contract ', em: 'fees',
       sub: 'Publish your first offer free this month.',
       cats: [{ key: 'Finance & Investment', label: 'Finance', div: 'finance_investment' }, { key: 'Institution & Infrastructure', label: 'Institution', div: 'institution_infrastructure' }] },
-    { tag: 'ACTIVITY \\u00b7 SPORTS & ENTERTAINMENT', lead: '', em: '',
+    { tag: 'ACTIVITY \u00b7 SPORTS & ENTERTAINMENT', lead: '', em: '',
       sub: '',
       cats: [{ key: 'Sports', label: 'Sports Transfer', div: 'sports' }, { key: 'Entertainment', label: 'Art', div: 'entertainment' }] }
   ];
