@@ -106,5 +106,15 @@ export function validateCreateVerificationRequest(
     throw new VerificationRequestValidationError();
   }
 
-  return value as unknown as CreateVerificationRequest;
+  return {
+    kind: value.kind as CreateVerificationRequest['kind'],
+    countryCode: value.countryCode,
+    subject: { reference: value.subject.reference, type: value.subject.type as 'individual' | 'business' },
+    consent: {
+      captured: true,
+      capturedAt: value.consent.capturedAt,
+      noticeVersion: value.consent.noticeVersion,
+    },
+    evidence: evidence.map((item) => ({ type: item.type, mediaType: item.mediaType, data: item.data })),
+  };
 }
