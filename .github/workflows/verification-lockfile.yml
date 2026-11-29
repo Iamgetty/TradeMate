@@ -32,15 +32,15 @@ jobs:
       - name: Generate lockfile from pinned service manifest
         working-directory: TradeMate-main/apps/verification
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install deterministic synthetic fixture renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
       - name: Verify clean reproducible installation
         working-directory: TradeMate-main/apps/verification
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
-      - name: Install deterministic synthetic fixture renderer
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
       - name: Qualify offline Tesseract engine against synthetic fixture
         working-directory: TradeMate-main/apps/verification
         env:
