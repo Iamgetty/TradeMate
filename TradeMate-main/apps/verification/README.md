@@ -59,3 +59,16 @@ Persistence-oriented tenant provisioning, API-key lifecycle, verification accept
 The active runtime now includes an authenticated POST verification route, a signed-claim tenant/product/scope gate, bounded evidence request validation, and an in-memory verification executor. The route returns 503 unless an explicit OIDC validator, approved coverage registry and provider adapter runtime is supplied. No live provider, approved production country route or production issuer configuration is currently established.
 
 Verification requests accept bounded base64 evidence in memory only: maximum four evidence items, 5 MiB each and 10 MiB total; the HTTP body is capped at 14 MiB. The initial request contract covers KYC (government ID, face match and liveness), KYB (business registration/ownership) and biometric checks. Other catalogue products remain proposals without request/provider implementations. Responses use `Cache-Control: no-store`; request-body buffers are cleared where practical and evidence references are discarded after execution. Request bodies, authorization headers, identity values and raw provider responses must never be logged. Managed runtimes do not guarantee physical memory erasure.
+
+
+## Native verification pipeline (initial integration)
+
+An opt-in native multi-stage orchestration path is now available for KYC `face_match` requests when four local stage engines are injected into the runtime:
+
+1. document detection / OCR stage
+2. document authenticity stage
+3. face matching stage
+4. liveness stage
+
+The pipeline runs sequentially, returns each stage as an independent normalized check, aggregates conservatively (all stages must pass for an overall pass), rejects incomplete/duplicate stage configuration and clears mutable evidence/subject references on success and failure. It is currently an orchestration contract with synthetic tests only: **no actual OCR, passport/NID parsing, image authenticity model, face-comparison model or liveness model is bundled yet**. Production use is not enabled. Engine implementation and safe image decoding/isolated processing remain required before real evidence is accepted.
+
