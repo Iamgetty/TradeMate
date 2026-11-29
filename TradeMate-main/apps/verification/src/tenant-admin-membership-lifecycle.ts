@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { VeriFirePersistence, TenantAdminMembershipRecord } from './repository-contracts.js';
+import type { Metadusk IdentityPersistence, TenantAdminMembershipRecord } from './repository-contracts.js';
 import type { AuthorizedTenantAdminContext } from './tenant-admin-authorization.js';
 import { requireTenantAdminRole } from './tenant-admin-authorization.js';
 
@@ -18,7 +18,7 @@ export interface AddTenantAdminInput {
 /** Owner-controlled lifecycle. New invitations are limited to the admin role;
  * owner creation/transfer requires a separate, explicitly designed workflow. */
 export async function addTenantAdmin(
-  persistence: VeriFirePersistence,
+  persistence: Metadusk IdentityPersistence,
   actor: AuthorizedTenantAdminContext,
   input: AddTenantAdminInput,
   now: Date = new Date(),
@@ -70,7 +70,7 @@ export async function addTenantAdmin(
 }
 
 export async function suspendTenantAdmin(
-  persistence: VeriFirePersistence,
+  persistence: Metadusk IdentityPersistence,
   actor: AuthorizedTenantAdminContext,
   membershipId: string,
   now: Date = new Date(),
@@ -104,7 +104,7 @@ export async function suspendTenantAdmin(
   });
 }
 export async function reactivateTenantAdmin(
-  persistence: VeriFirePersistence,
+  persistence: Metadusk IdentityPersistence,
   actor: AuthorizedTenantAdminContext,
   membershipId: string,
   now: Date = new Date(),
