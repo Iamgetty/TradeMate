@@ -122,3 +122,51 @@ test('returns a safe validation error for malformed verification evidence', asyn
     assert.equal((await response.json()).error.code, 'invalid_verification_request');
   });
 });
+
+
+test('clears provider-retained identity references after a successful HTTP verification', async () => {
+  let retained;
+  const capturingAdapter = {
+    ...adapter,
+    async verify(request) {
+      retained = request;
+      return {
+        check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+        checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
+      };
+    },
+  };
+  await withServer(runtime({ providerAdapters: [capturingAdapter] }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(retained.subject.reference, '');
+    assert.equal(retained.evidence[0].data, '');
+  });
+});
+
+test('clears provider-retained identity references after a failed HTTP verification', async () => {
+  let retained;
+  const capturingAdapter = {
+    ...adapter,
+    async verify(request) {
+      retained = request;
+      throw new Error('provider failure containing sensitive details');
+    },
+  };
+  await withServer(runtime({ providerAdapters: [capturingAdapter] }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 502);
+    assert.equal(retained.subject.reference, '');
+    assert.equal(retained.evidence[0].data, '');
+    const payload = await response.text();
+    assert.equal(payload.includes('sensitive details'), false);
+  });
+});
