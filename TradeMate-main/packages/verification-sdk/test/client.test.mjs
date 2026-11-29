@@ -98,3 +98,21 @@ test('sanitizes access-token provider exceptions', async () => {
     error.code === 'token_provider_error' &&
     !error.message.includes(secret));
 });
+
+
+test('rejects service URL paths and oversized API responses', async () => {
+  assert.throws(() => new MetaduskIdentityClient({
+    baseUrl: 'https://identity.example.test/api',
+    getAccessToken: () => token,
+  }), TypeError);
+
+  const oversized = new MetaduskIdentityClient({
+    baseUrl: 'https://identity.example.test',
+    getAccessToken: () => token,
+    fetcher: async () => new Response(new Uint8Array(1024 * 1024 + 1), { status: 200 }),
+  });
+  await assert.rejects(() => oversized.listProducts(), (error) =>
+    error instanceof MetaduskIdentityError &&
+    error.status === 200 &&
+    error.code === 'invalid_response');
+});
