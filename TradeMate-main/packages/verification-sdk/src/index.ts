@@ -64,6 +64,8 @@ export class MetaduskIdentityError extends Error {
   }
 }
 
+const JWT_BEARER_PATTERN = /^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/;
+
 export class MetaduskIdentityClient {
   private readonly baseUrl: string;
   private readonly getAccessToken: ClientOptions['getAccessToken'];
