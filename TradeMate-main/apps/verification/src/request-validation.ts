@@ -16,6 +16,11 @@ const MAX_FUTURE_CONSENT_SKEW_MS = 5 * 60 * 1000;
 const KINDS = new Set(['individual_identity', 'government_id', 'face_match', 'liveness', 'business_registry', 'business_ownership']);
 const EVIDENCE_TYPES = new Set(['government_id_front', 'government_id_back', 'selfie', 'business_registration']);
 const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+const PRODUCT_KINDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  kyc: ['individual_identity', 'government_id', 'face_match', 'liveness'],
+  kyb: ['business_registry', 'business_ownership'],
+  biometric: ['face_match', 'liveness'],
+});
 
 function plainRecord(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -51,10 +56,12 @@ function validEvidence(value: unknown): value is VerificationEvidence {
 export function validateCreateVerificationRequest(
   value: unknown,
   now: Date = new Date(),
+  productId?: string,
 ): CreateVerificationRequest {
   if (!plainRecord(value) ||
       !hasOnlyKeys(value, ['kind', 'countryCode', 'subject', 'consent', 'evidence']) ||
       typeof value.kind !== 'string' || !KINDS.has(value.kind) ||
+      (productId !== undefined && (!PRODUCT_KINDS[productId] || !PRODUCT_KINDS[productId]!.includes(value.kind))) ||
       typeof value.countryCode !== 'string' || !/^[A-Z]{2}$/.test(value.countryCode) ||
       !plainRecord(value.subject) ||
       !hasOnlyKeys(value.subject, ['reference', 'type']) ||
