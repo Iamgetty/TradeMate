@@ -51,11 +51,7 @@ function clearProviderOutput(value: unknown): void {
 
     try {
       if (ArrayBuffer.isView(current)) {
-        if (current instanceof DataView) {
-          new Uint8Array(current.buffer, current.byteOffset, current.byteLength).fill(0);
-        } else {
-          (current as Uint8Array).fill(0);
-        }
+        new Uint8Array(current.buffer, current.byteOffset, current.byteLength).fill(0);
         return;
       }
       if (current instanceof ArrayBuffer) {
