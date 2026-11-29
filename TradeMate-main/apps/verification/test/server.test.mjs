@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVerificationServer } from '../dist/server.js';
+import { OidcTokenValidationError } from '../dist/oidc-token-validation.js';
 
 async function withServer(fn) {
   const server = createVerificationServer();
@@ -157,7 +158,7 @@ test('platform and tenant administration reject unauthenticated identities befor
     persistence: { withTransaction: async () => { persistenceCalls += 1; throw new Error('unexpected persistence access'); } },
     coverageRegistry: { version: 'test', entries: [] },
     providerAdapters: [],
-    oidcValidator: { validate: async () => { throw new Error('invalid token'); } },
+    oidcValidator: { validate: async () => { throw new OidcTokenValidationError(); } },
     platformAdminGrants: []
   };
   const server = createVerificationServer(runtime);
