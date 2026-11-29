@@ -9,6 +9,7 @@ on:
       - 'TradeMate-main/packages/verification-sdk/**'
       - 'TradeMate-main/docs/verification-platform/**'
       - '.github/workflows/verification-platform.yml'
+      - '.github/workflows/verification-lockfile.yml'
   push:
     branches: [feat/standalone-verification-platform]
     paths:
@@ -38,7 +39,13 @@ jobs:
           node-version: 24.22.1
       - name: Install service dependencies
         working-directory: TradeMate-main/apps/verification
-        run: npm install --no-audit --no-fund
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            npm ci --no-audit --no-fund
+          fi
       - name: Typecheck and run service tests
         working-directory: TradeMate-main/apps/verification
         run: npm test
