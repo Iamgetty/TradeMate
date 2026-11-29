@@ -295,6 +295,7 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
   const rateLimiter = new StatelessTenantRateLimiter();
   const server = createNodeServer((request, response) => {
     void route(request, response, runtime, rateLimiter).catch(() => {
+      discardRequestBody(request);
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
       } else {
