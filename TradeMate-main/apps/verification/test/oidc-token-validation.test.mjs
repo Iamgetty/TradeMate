@@ -64,6 +64,37 @@ test('rejects unknown signing keys and malformed tokens', async () => {
   await assert.rejects(() => validator().validate('not-a-jwt'), OidcTokenValidationError);
 });
 
+
+test('rejects unsupported critical JOSE extensions and unencoded payload mode', async () => {
+  const instance = validator();
+  await assert.rejects(() => instance.validate(token({}, { crit: ['example'] })), OidcTokenValidationError);
+  await assert.rejects(() => instance.validate(token({}, { b64: false })), OidcTokenValidationError);
+});
+
+test('rejects ambiguous duplicate key identifiers in a JWKS', async () => {
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(JSON.stringify({ keys: [publicJwk, publicJwk] }), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(token()), OidcTokenValidationError);
+});
+
+test('rejects RSA signing keys below the 2048-bit minimum', async () => {
+  const weak = generateKeyPairSync('rsa', { modulusLength: 1024 });
+  const weakJwk = { ...weak.publicKey.export({ format: 'jwk' }), kid: 'key-1', use: 'sig', alg: 'RS256' };
+  const input = encode({ alg: 'RS256', typ: 'JWT', kid: 'key-1' }) + '.' +
+    encode({ iss: issuer, sub: 'opaque-user-subject', aud: audience,
+      iat: Math.floor(now / 1000) - 5, exp: Math.floor(now / 1000) + 300 });
+  const weakToken = input + '.' + sign('RSA-SHA256', Buffer.from(input), weak.privateKey).toString('base64url');
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(JSON.stringify({ keys: [weakJwk] }), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(weakToken), OidcTokenValidationError);
+});
+
 test('requires explicit HTTPS issuer and JWKS configuration', () => {
   assert.throws(() => new OidcTokenValidator({
     issuers: [{ issuer: 'http://login.example.test/', audience, jwksUri: 'https://login.example.test/jwks' }],
