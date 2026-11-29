@@ -70,6 +70,8 @@ test('rejects unsafe service URLs, invalid product IDs and malformed access toke
   const client = new MetaduskIdentityClient({ baseUrl: 'https://identity.example.test', getAccessToken: () => 'short' });
   await assert.rejects(() => client.getProductVersions('../kyc'), TypeError);
   await assert.rejects(() => client.listProducts(), TypeError);
+  const malformed = new MetaduskIdentityClient({ baseUrl: 'https://identity.example.test', getAccessToken: () => 'x'.repeat(64) });
+  await assert.rejects(() => malformed.listProducts(), TypeError);
 });
 
 test('does not retry transport failures', async () => {
