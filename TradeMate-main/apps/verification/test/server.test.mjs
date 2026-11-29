@@ -57,44 +57,45 @@ test('unsupported methods are rejected', async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/v1/products`, { method: 'PATCH' });
     assert.equal(response.status, 405);
-    assert.equal(response.headers.get('allow'), 'GET, HEAD, POST, DELETE');
+    assert.equal(response.headers.get('allow'), 'GET, HEAD');
   });
 });
 
-test('verification submission remains disabled until explicit runtime dependencies are supplied', async () => {
+test('all mutating verification and administration endpoints are disabled regardless of injected arguments', async () => {
   await withServer(async (base) => {
-    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': 'client-key-1234567890' },
-      body: JSON.stringify({
-        kind: 'government_id',
-        countryCode: 'NG',
-        subject: { reference: 'customer-ref-1', type: 'individual' },
-        consent: { captured: true, capturedAt: '2026-11-28T11:59:00.000Z', noticeVersion: '2026-01' }
-      })
-    });
-    assert.equal(response.status, 503);
-    assert.equal((await response.json()).error.code, 'verification_unavailable');
+    const requests = [
+      ['/v1/products/kyc/verifications', 'POST'],
+      ['/v1/platform/tenants', 'POST'],
+      ['/v1/tenants/tenant_123/api-keys', 'POST'],
+      ['/v1/tenants/tenant_123/api-keys/key_123', 'DELETE'],
+    ];
+    for (const [path, method] of requests) {
+      const response = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: method === 'DELETE' ? undefined : '{}' });
+      assert.equal(response.status, 405, `${method} ${path} must remain disabled`);
+      assert.equal(response.headers.get('allow'), 'GET, HEAD');
+    }
   });
 });
 
-test('verification submission rejects missing bearer credentials before reading request data', async () => {
-  const server = createVerificationServer({
-    persistence: { withTransaction: async () => { throw new Error('must not access persistence'); } },
+test('server factory accepts no persistence runtime and exposes only read-only routes', async () => {
+  const unexpectedRuntime = {
+    persistence: { withTransaction: async () => { throw new Error('persistence must never be called'); } },
     coverageRegistry: { version: 'test', entries: [] },
-    providerAdapters: []
-  });
+    providerAdapters: [],
+    oidcValidator: { validate: async () => { throw new Error('authentication runtime must not be called'); } },
+    platformAdminGrants: []
+  };
+  const server = createVerificationServer(unexpectedRuntime);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
   try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': 'client-key-1234567890' },
-      body: '{}'
+    const base = `http://127.0.0.1:${address.port}`;
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
     });
-    assert.equal(response.status, 401);
-    assert.equal((await response.json()).error.code, 'unauthorized');
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get('allow'), 'GET, HEAD');
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
