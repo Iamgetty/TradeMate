@@ -12,7 +12,7 @@ const owner = { tenantId: 'tenant-1', actorId: 'owner-1', membershipId: 'owner-1
 const admin = { ...owner, actorId: 'admin-1', membershipId: 'admin-1', role: 'admin' };
 const ownerRecord = { id: 'owner-1', tenantId: 'tenant-1', identityIssuer: 'https://id.example/', identitySubject: 'owner-sub', role: 'owner', status: 'active', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
 
-function fakePersistence() {
+function fakePersistence({ beforeTransition } = {}) {
   const memberships = new Map([[ownerRecord.id, ownerRecord]]);
   const audits = [];
   let transactions = 0;
@@ -26,10 +26,11 @@ function fakePersistence() {
         return record?.tenantId === tenantId ? record : null;
       },
       async create(record) { memberships.set(record.id, record); return record; },
-      async updateStatus(tenantId, id, status, updatedAt) {
+      async transitionStatus(tenantId, id, expectedStatus, nextStatus, updatedAt) {
+        beforeTransition?.({ memberships, tenantId, id, expectedStatus, nextStatus });
         const record = memberships.get(id);
-        if (!record || record.tenantId !== tenantId) return false;
-        memberships.set(id, { ...record, status, updatedAt });
+        if (!record || record.tenantId !== tenantId || record.status !== expectedStatus) return false;
+        memberships.set(id, { ...record, status: nextStatus, updatedAt });
         return true;
       },
     },
@@ -108,5 +109,19 @@ test('reactivation rejects owners, active admins and cross-tenant targets', asyn
   await assert.rejects(() => reactivateTenantAdmin(db, owner, 'owner-1'), TenantAdminMembershipLifecycleError);
   await assert.rejects(() => reactivateTenantAdmin(db, owner, 'admin-active'), TenantAdminMembershipLifecycleError);
   await assert.rejects(() => reactivateTenantAdmin(db, owner, 'other-tenant-admin'), TenantAdminMembershipLifecycleError);
+  assert.equal(db.audits.length, 0);
+});
+
+
+test('concurrent membership state change fails compare-and-set without writing a misleading audit event', async () => {
+  const db = fakePersistence({
+    beforeTransition({ memberships, id }) {
+      const record = memberships.get(id);
+      memberships.set(id, { ...record, status: 'suspended' });
+    },
+  });
+  db.memberships.set('admin-2', { ...ownerRecord, id: 'admin-2', role: 'admin', identitySubject: 'admin-sub' });
+  await assert.rejects(() => suspendTenantAdmin(db, owner, 'admin-2', new Date('2026-11-29T00:00:00.000Z')), TenantAdminMembershipLifecycleError);
+  assert.equal(db.memberships.get('admin-2').status, 'suspended');
   assert.equal(db.audits.length, 0);
 });
