@@ -35,3 +35,7 @@ test('rejects malformed product requests and tenant claims', () => {
   assert.throws(() => authorizeStatelessVerification(identity, '../kyc'), StatelessAuthorizationError);
   assert.throws(() => authorizeStatelessVerification({ ...identity, tenantId: 'tenant\nattacker' }, 'kyc'), StatelessAuthorizationError);
 });
+
+test('rejects a token that expires before the authorization decision', () => {
+  assert.throws(() => authorizeStatelessVerification(identity, 'kyc', 'verification:create', identity.expiresAt), StatelessAuthorizationError);
+});
