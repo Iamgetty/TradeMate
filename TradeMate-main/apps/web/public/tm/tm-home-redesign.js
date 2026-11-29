@@ -148,7 +148,7 @@
     PG + '{inset:auto 0 0 0!important;margin:0 auto!important;width:min(100%,560px)!important;height:min(92vh,860px)!important;border-radius:34px 34px 0 0!important;border:0!important;background:var(--bg)!important;z-index:30!important}',
     PG + '::before{content:"";display:block;width:46px;height:5px;border-radius:3px;background:var(--line);margin:12px auto 0}',
     PG + ' .ph{justify-content:flex-end;padding:12px 20px 0}',
-    PG + ' .ph .bk2,' + PG + ' .rts .rt[data-pg="support"]{display:none!important}',
+    PG + ' .rts .rt[data-pg="support"]{display:none!important}',
     PG + ' .rts .rt{width:40px;height:40px;border-radius:50%;background:var(--s2)!important;display:grid;place-items:center}',
     PG + ' .idp-grid{padding:8px 20px 18px!important;gap:24px!important}',
     PG + ' .idp-id{flex-direction:column!important;align-items:center!important;gap:14px!important;margin-top:14px!important;text-align:center}',
@@ -459,12 +459,5 @@
   document.addEventListener('keydown', function (e) {
     var t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('tm-deal') && !t.classList.contains('sk')) { e.preventDefault(); t.click(); }
-  });
-  document.addEventListener('click', function (e) {
-    if (document.documentElement.classList.contains('tm-desktop')) return;
-    if (e.target && e.target.id === 'pg' && document.querySelector('#pg .pgs[data-id="profile"]')) {
-      var b = document.querySelector('#pg .pgs[data-id="profile"] [data-back]');
-      if (b) b.click();
-    }
   });
 })();
