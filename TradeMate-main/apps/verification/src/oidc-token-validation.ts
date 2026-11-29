@@ -4,7 +4,7 @@ export interface OidcIssuerConfiguration { issuer: string; audience: string; jwk
 export interface ValidatedOidcIdentity {
   issuer: string; subject: string; audience: string; issuedAt: number; expiresAt: number;
 }
-interface JwtHeader { alg: string; kid: string; typ?: string }
+interface JwtHeader { alg: string; kid: string; typ?: string; crit?: unknown; b64?: unknown }
 interface JwtClaims { iss: string; sub: string; aud: string | string[]; exp: number; iat: number; nbf?: number; azp?: string }
 interface JwkSet { keys: Array<JsonWebKey & { kid?: string; use?: string; alg?: string }> }
 export interface OidcTokenValidatorOptions {
@@ -15,6 +15,7 @@ export class OidcTokenValidationError extends Error {
   constructor() { super('The supplied identity token is invalid or not authorized.'); this.name = 'OidcTokenValidationError'; }
 }
 const TOKEN_MAX_LENGTH = 16_384;
+const MIN_RSA_MODULUS_BITS = 2_048;
 function decode(segment: string): Buffer {
   if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new OidcTokenValidationError();
   return Buffer.from(segment, 'base64url');
@@ -69,13 +70,17 @@ export class OidcTokenValidator {
     if (parts.length !== 3) throw new OidcTokenValidationError();
     const header = parse<JwtHeader>(parts[0]!);
     const claims = parse<JwtClaims>(parts[1]!);
+    // Critical JOSE extensions and detached/unencoded payloads are unsupported;
+    // rejecting them avoids accepting a token under semantics we do not implement.
     if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid ||
-        (header.typ !== undefined && header.typ !== 'JWT') || typeof claims.iss !== 'string') throw new OidcTokenValidationError();
+        (header.typ !== undefined && header.typ !== 'JWT') ||
+        Object.hasOwn(header, 'crit') || Object.hasOwn(header, 'b64') ||
+        typeof claims.iss !== 'string') throw new OidcTokenValidationError();
     const config = this.configurations.get(claims.iss);
     if (!config || !hasAudience(claims.aud, config.audience) ||
         (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== config.audience) ||
         typeof claims.sub !== 'string' || claims.sub.length < 1 || claims.sub.length > 255 ||
-        /[\u0000-\u001f\u007f]/.test(claims.sub) || !Number.isFinite(claims.exp) ||
+        /[\\u0000-\\u001f\\u007f]/.test(claims.sub) || !Number.isFinite(claims.exp) ||
         !Number.isFinite(claims.iat) || (claims.nbf !== undefined && !Number.isFinite(claims.nbf))) throw new OidcTokenValidationError();
     const now = Math.floor(this.now() / 1000);
     if (claims.exp <= now - this.skew || claims.iat > now + this.skew ||
@@ -84,6 +89,8 @@ export class OidcTokenValidator {
     if (jwk.kty !== 'RSA' || (jwk.use !== undefined && jwk.use !== 'sig') || (jwk.alg !== undefined && jwk.alg !== 'RS256'))
       throw new OidcTokenValidationError();
     const key = createPublicKey({ key: jwk as unknown as import('node:crypto').JsonWebKey, format: 'jwk' });
+    if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < MIN_RSA_MODULUS_BITS)
+      throw new OidcTokenValidationError();
     if (!verifySignature('RSA-SHA256', Buffer.from(parts.slice(0, 2).join('.'), 'ascii'), key, decode(parts[2]!)))
       throw new OidcTokenValidationError();
     return { issuer: claims.iss, subject: claims.sub, audience: config.audience, issuedAt: claims.iat, expiresAt: claims.exp };
@@ -92,10 +99,11 @@ export class OidcTokenValidator {
   private async signingKey(config: OidcIssuerConfiguration, kid: string): Promise<JwkSet['keys'][number]> {
     let cached = this.cache.get(config.issuer);
     if (!cached || cached.expiresAt <= this.now()) cached = await this.refresh(config);
-    let key = cached.keys.find((entry) => entry.kid === kid);
-    if (!key) { cached = await this.refresh(config); key = cached.keys.find((entry) => entry.kid === kid); }
-    if (!key) throw new OidcTokenValidationError();
-    return key;
+    let matches = cached.keys.filter((entry) => entry.kid === kid);
+    if (matches.length === 0) { cached = await this.refresh(config); matches = cached.keys.filter((entry) => entry.kid === kid); }
+    // A duplicated kid makes key selection ambiguous and must fail closed.
+    if (matches.length !== 1) throw new OidcTokenValidationError();
+    return matches[0]!;
   }
 
   private async refresh(config: OidcIssuerConfiguration): Promise<{ expiresAt: number; keys: JwkSet['keys'] }> {
