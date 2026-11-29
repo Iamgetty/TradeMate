@@ -52,13 +52,23 @@ function clearRequest(request: CreateVerificationRequest): void {
   }
 }
 
+const FAILURE_REASON_CODES = new Set([
+  'DOCUMENT_INVALID', 'DOCUMENT_EXPIRED', 'DOCUMENT_UNREADABLE',
+  'IDENTITY_MISMATCH', 'FACE_MISMATCH', 'LIVENESS_FAILED',
+  'RECORD_NOT_FOUND', 'OWNERSHIP_MISMATCH', 'DATA_MISMATCH',
+]);
 function normalizeStageResult(result: NativeVerificationStageResult): NativeVerificationStageResult {
   if (!result || !ALLOWED_OUTCOMES.has(result.outcome) || !Array.isArray(result.reasonCodes) ||
       result.reasonCodes.length > 12 || result.reasonCodes.some(code =>
         typeof code !== 'string' || !ALLOWED_REASON_CODES.has(code))) {
     throw new NativeStageExecutionError();
   }
-  return { outcome: result.outcome, reasonCodes: [...new Set(result.reasonCodes)] };
+  const reasonCodes = [...new Set(result.reasonCodes)];
+  // An engine cannot claim success while simultaneously reporting a negative signal.
+  if (result.outcome === 'verified' && reasonCodes.some(code => FAILURE_REASON_CODES.has(code))) {
+    throw new NativeStageExecutionError();
+  }
+  return { outcome: result.outcome, reasonCodes };
 }
 
 /** Verified requires every stage to pass. A negative result dominates, then review, unsupported, inconclusive. */
