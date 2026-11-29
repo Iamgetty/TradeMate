@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeStatelessVerification } from '../dist/stateless-verification.js';
 import { CoverageUnavailableError } from '../dist/country-coverage.js';
+import { VerificationRequestValidationError } from '../dist/request-validation.js';
 
 const fixed = new Date('2026-11-29T10:00:00.000Z');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
@@ -55,6 +56,7 @@ test('executes one approved verification in memory and returns a normalized resu
   assert.equal(result.checks[0].source.provider, 'approved-ng-kyc');
   assert.equal(JSON.stringify(result).includes('integrator-customer-reference'), false);
   assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
+  assert.equal(JSON.stringify(result).includes(request.evidence[0].data), false);
 });
 
 test('fails closed when country/product coverage is not live', async () => {
@@ -85,6 +87,6 @@ test('requires a validated tenant context and captured consent', async () => {
     tenantId: 'tenant-1', productId: 'kyc',
     request: { ...request, consent: { ...request.consent, captured: false } },
     registry: coverage, adapters: [adapter], now: () => new Date(fixed),
-  }), TypeError);
+  }), VerificationRequestValidationError);
   assert.equal(calls(), 0);
 });
