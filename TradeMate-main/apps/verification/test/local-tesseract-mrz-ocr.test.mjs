@@ -85,3 +85,34 @@ test('composes the local MRZ stage only with all three distinct remaining engine
     stage('document_authenticity'), stage('face_match'), stage('face_match'),
   ]), /Three distinct/);
 });
+
+
+test('deadline covers worker startup and terminates a worker that arrives late', async () => {
+  let terminated = false;
+  const extractor = createLocalTesseractMrzExtractor(async () => {
+    await new Promise(resolve => setTimeout(resolve, 25));
+    return {
+      recognize: async () => ({ data: { text: mrz } }),
+      terminate: async () => { terminated = true; },
+    };
+  }, { timeoutMs: 5 });
+  assert.equal(await extractor(request()), null);
+  await new Promise(resolve => setTimeout(resolve, 35));
+  assert.equal(terminated, true);
+});
+
+test('deadline terminates a worker while recognition is still running', async () => {
+  let terminated = false;
+  const extractor = createLocalTesseractMrzExtractor(async () => ({
+    recognize: async () => new Promise(() => {}),
+    terminate: async () => { terminated = true; },
+  }), { timeoutMs: 5 });
+  assert.equal(await extractor(request()), null);
+  assert.equal(terminated, true);
+});
+
+test('rejects timeout settings that exceed the production ceiling', () => {
+  assert.throws(() => createLocalTesseractMrzExtractor(async () => {
+    throw new Error('not called');
+  }, { timeoutMs: 10_001 }), /between 1 and 10000/);
+});
