@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,7 +84,6 @@ test('init rejects service URLs containing credentials, paths, queries or fragme
       const result = run(cwd, 'init', '--url', url);
       assert.notEqual(result.status, 0, url);
     }
-    assert.equal(await import('node:fs/promises').then(({ access }) =>
-      access(join(cwd, '.metadusk-identityrc.json')).then(() => true).catch(() => false)), false);
+    await assert.rejects(access(join(cwd, '.metadusk-identityrc.json')));
   });
 });
