@@ -44,8 +44,7 @@ test('real local Tesseract engine exactly recognizes the non-personal synthetic 
   }
   const normalizedDirectText = directText.replace(/\r/g, '').split('\n')
     .map(line => line.replace(/\s/g, '').toUpperCase()).filter(Boolean).join('\n');
-  assert.equal(normalizedDirectText, expectedLines.join('\n'),
-    `direct Tesseract output was ${JSON.stringify(directText)}`);
+  assert.equal(normalizedDirectText, expectedLines.join('\n'), 'direct Tesseract OCR did not match the synthetic fixture');
 
   const extractor = createLocalTesseractMrzExtractor(undefined, { runtimeAssets });
   const recognized = await extractor({
