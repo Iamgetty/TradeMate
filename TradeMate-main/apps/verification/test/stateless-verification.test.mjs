@@ -19,6 +19,7 @@ const request = {
   kind: 'government_id', countryCode: 'NG',
   subject: { reference: 'integrator-customer-reference', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
+  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: 'aGVsbG8=' }],
 };
 function setup(verify = async () => ({
   check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
