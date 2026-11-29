@@ -65,6 +65,7 @@ export async function authenticateTenantAdminRequest(
     if (error instanceof OidcTokenValidationError ||
         error instanceof TenantAdminAuthorizationError ||
         error instanceof HttpAuthenticationError) throw new HttpAuthenticationError();
-    throw new HttpAuthenticationError();
+    // Preserve repository/runtime failures so callers return 5xx, not false 401s.
+    throw error;
   }
 }
