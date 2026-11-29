@@ -6,11 +6,18 @@ const lines = [
 ];
 
 /**
- * Renders a non-personal MRZ fixture with a standard DejaVu monospaced font.
- * ImageMagick and DejaVu fonts are installed explicitly by the qualification
- * workflows; using a real font avoids qualifying OCR against hand-drawn glyphs.
+ * Deterministic, non-personal MRZ fixtures. Variants model limited resolution,
+ * reduced contrast and mild optical blur; they are not a representative real-ID
+ * corpus and must not be used to claim field accuracy or demographic parity.
  */
-export function createSyntheticMrzPng() {
+export function createSyntheticMrzPng(variant = 'baseline') {
+  const transforms = {
+    baseline: [],
+    reduced_resolution: ['-resize', '900x240!'],
+    reduced_contrast: ['-brightness-contrast', '0x-15'],
+    mild_blur: ['-blur', '0x0.25'],
+  };
+  if (!Object.hasOwn(transforms, variant)) throw new TypeError('Unsupported synthetic MRZ fixture variant.');
   const result = spawnSync('convert', [
     '-size', '1200x320', 'xc:white',
     '-font', 'DejaVu-Sans-Mono-Bold',
@@ -20,6 +27,7 @@ export function createSyntheticMrzPng() {
     '-annotate', '+50+272', lines[1],
     '-depth', '8',
     '-type', 'Grayscale',
+    ...transforms[variant],
     'png:-',
   ], { encoding: null, maxBuffer: 2 * 1024 * 1024 });
 
