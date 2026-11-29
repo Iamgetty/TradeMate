@@ -1,4 +1,5 @@
 import { createWorker } from 'tesseract.js';
+import { isAbsolute } from 'node:path';
 import type { CreateVerificationRequest } from './contracts.js';
 import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz-stage.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
@@ -20,9 +21,18 @@ export interface LocalOcrWorker {
 
 export type LocalOcrWorkerFactory = () => Promise<LocalOcrWorker>;
 
+export interface LocalOcrRuntimeAssets {
+  /** Absolute filesystem paths to deployment-pinned Tesseract runtime assets. */
+  corePath: string;
+  langPath: string;
+  workerPath: string;
+}
+
 export interface LocalOcrOptions {
   /** May shorten the production deadline for tests; cannot extend the 10-second ceiling. */
   timeoutMs?: number;
+  /** Required when using the built-in Tesseract factory; never defaults to a remote CDN. */
+  runtimeAssets?: LocalOcrRuntimeAssets;
 }
 
 function readImageDimensions(image: Buffer, mediaType: string): { width: number; height: number } | null {
@@ -63,18 +73,31 @@ function readImageDimensions(image: Buffer, mediaType: string): { width: number;
 /**
  * Creates a per-request, local Tesseract.js MRZ extractor.
  * Evidence is passed as an in-memory Buffer; no evidence path or logger is configured.
- * Tesseract's language/core assets are runtime dependencies and must be pinned/controlled
- * by the deployment supply chain. cacheMethod=none disables traineddata disk caching.
+ * The built-in factory requires explicit absolute local paths for worker, core and language
+ * assets. Remote URLs are rejected, preventing Tesseract's implicit CDN asset downloads.
+ * cacheMethod=none disables traineddata disk caching.
  */
 export function createLocalTesseractMrzExtractor(
-  createWorkerForRequest: LocalOcrWorkerFactory = async () => createWorker('eng', 1, {
-    cacheMethod: 'none',
-    logger: () => undefined,
-    errorHandler: () => undefined,
-  }) as unknown as LocalOcrWorker,
+  createWorkerForRequest?: LocalOcrWorkerFactory,
   options: LocalOcrOptions = {},
 ): MrzTextExtractor {
   const timeoutMs = options.timeoutMs ?? OCR_TIMEOUT_MS;
+  const assets = options.runtimeAssets;
+  if (!createWorkerForRequest) {
+    if (!assets || ![assets.corePath, assets.langPath, assets.workerPath].every(
+      value => typeof value === 'string' && value.length > 0 && isAbsolute(value) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(value),
+    )) {
+      throw new TypeError('Local absolute Tesseract corePath, langPath and workerPath assets are required.');
+    }
+    createWorkerForRequest = async () => createWorker('eng', 1, {
+      corePath: assets.corePath,
+      langPath: assets.langPath,
+      workerPath: assets.workerPath,
+      cacheMethod: 'none',
+      logger: () => undefined,
+      errorHandler: () => undefined,
+    }) as unknown as LocalOcrWorker;
+  }
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > OCR_TIMEOUT_MS) {
     throw new RangeError('OCR timeout must be between 1 and 10000 milliseconds.');
   }
@@ -152,8 +175,8 @@ export function createLocalTesseractMrzExtractor(
 }
 
 /** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */
-export function createLocalTesseractTd3PassportStage() {
-  return createTd3MrzValidationStage(createLocalTesseractMrzExtractor());
+export function createLocalTesseractTd3PassportStage(runtimeAssets: LocalOcrRuntimeAssets) {
+  return createTd3MrzValidationStage(createLocalTesseractMrzExtractor(undefined, { runtimeAssets }));
 }
 
 
@@ -164,6 +187,7 @@ export function createLocalTesseractTd3PassportStage() {
  */
 export function createLocalTesseractTd3PassportStages(
   additionalStages: readonly NativeVerificationStage[],
+  runtimeAssets: LocalOcrRuntimeAssets,
 ): readonly NativeVerificationStage[] {
   const expected = ['document_authenticity', 'face_match', 'liveness'] as const;
   if (additionalStages.length !== expected.length ||
@@ -171,5 +195,5 @@ export function createLocalTesseractTd3PassportStages(
       expected.some(key => !additionalStages.some(stage => stage.key === key))) {
     throw new TypeError('Three distinct document-authenticity, face-match and liveness stages are required.');
   }
-  return [createLocalTesseractTd3PassportStage(), ...additionalStages];
+  return [createLocalTesseractTd3PassportStage(runtimeAssets), ...additionalStages];
 }
