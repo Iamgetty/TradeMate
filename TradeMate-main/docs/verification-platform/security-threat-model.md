@@ -37,7 +37,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Strict request fields, ISO consent timestamp, evidence-type/product matching, base64 validation and initial JPEG/PNG/PDF signature sniffing against declared media type.
 - Country/product coverage must be explicitly `live` with all approval flags and an enabled approved adapter.
 - Provider output is rebuilt from an allowlist; provider references, raw payloads and exception details are excluded from public results. Reason codes must match the fixed platform vocabulary.
-- All HTTP responses use `Cache-Control: no-store`; request buffers and evidence references are cleared where practical.
+- All HTTP responses use `Cache-Control: no-store`; request buffers and evidence references are cleared where practical.\n- Authenticated verification requests are subject to a bounded process-local tenant fixed-window limiter (60 requests per 60 seconds by default); limiter state is memory-only, capped at 10,000 tenant entries and contains no identity evidence.
 - Persistence-based tenant, API-key, verification acceptance, repository and outbox modules have been removed from the active service package.
 - The executable service has no verification runtime by default and returns 503 until explicit configuration is supplied.
 
@@ -55,14 +55,14 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 | PII leakage through logs/errors | No request logging; generic errors; response excludes evidence, subject and provider references | Add automated log/trace/analytics canary tests and review all deployment middleware |
 | Persistence by provider | Provider contract requires stateless/no-log behavior | Obtain contractual no-retention commitments and verify each provider's subprocessors, region and retention settings |
 | Memory remnants | Buffers and references cleared where practical | Managed runtimes cannot guarantee physical erasure; minimize copies/lifetime and document host/snapshot risks |
-| Denial of service | Bounded body and token sizes; JWKS timeout | Add per-tenant/IP rate limiting, concurrency limits, backpressure and operational alerts |
+| Denial of service | Bounded body and token sizes; JWKS timeout; bounded process-local tenant rate limiter | Add edge/gateway limits, concurrency limits, backpressure and operational alerts; process-local quotas are not shared across replicas and can reset on restart |
 | Provider or jurisdiction misconfiguration | Fail-closed live coverage and approval gates | No live provider/country is currently approved; require legal, privacy, security and operational sign-off |
 
 ## Release blockers
 
 - Approved production issuer and audience configuration.
 - Token lifetime, signing-key custody, rotation and compromise procedures.
-- Rate limiting and abuse controls that do not persist identity evidence.
+- Edge/gateway rate limiting, concurrency limits and abuse controls that do not persist identity evidence. The in-process tenant limiter is only a single-instance defense and must not be treated as a distributed quota.
 - Provider contracts and adapter-specific no-storage/no-logging review.
 - Full evidence file-format/content validation, safe decoder/parser isolation and malformed/polyglot-file defenses (the generic API layer currently performs prefix signature sniffing only).
 - Country/product legal basis, data-transfer, provider, security and operational approvals.
