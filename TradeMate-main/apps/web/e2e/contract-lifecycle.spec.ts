@@ -791,3 +791,46 @@ test('desktop Profile content scrolls fully while its header and mode switcher s
     await context.close().catch(() => undefined);
   }
 });
+
+
+test('profile navigation renders on desktop and mobile when the redesigned profile module fails', async ({ browser }) => {
+  test.setTimeout(75_000);
+  let authenticated = false;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  page.on('pageerror', error => console.log('[profile-e2e] pageerror:', error.stack || error.message));
+  await page.route('**/tm/identity-pass.js*', route => route.abort());
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, '');
+    if (path === '/auth/me' && request.method() === 'GET') {
+      await route.fulfill(authenticated
+        ? { status: 200, json: { user: { id: 'profile-fallback-001', email: 'profile@example.test', display_name: 'Profile Test', country_code: 'NG' } } }
+        : { status: 401, json: { message: 'No active session' } });
+      return;
+    }
+    if (path === '/auth/login' && request.method() === 'POST') {
+      authenticated = true;
+      await route.fulfill({ status: 200, json: { user: { id: 'profile-fallback-001', email: 'profile@example.test', display_name: 'Profile Test', country_code: 'NG' } } });
+      return;
+    }
+    await route.fulfill({ status: 200, json: {} });
+  });
+
+  try {
+    await login(page, 'profile@example.test');
+    await expect(page.locator('#sbar .dk-me[data-pg="profile"]')).toBeVisible();
+    await page.locator('#sbar .dk-me[data-pg="profile"]').click();
+    await expect(page.locator('#pg .pgs[data-id="profile"]')).toBeVisible();
+    await expect(page.locator('#pg .pgs[data-id="profile"]')).toContainText('Profile');
+    await expect(page.locator('#pg .pgs[data-id="profile"] .lr').first()).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#nav [data-pg="profile"]').click();
+    await expect(page.locator('#pg .pgs[data-id="profile"]')).toBeVisible();
+    await expect(page.locator('#pg .pgs[data-id="profile"] .lr').first()).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
