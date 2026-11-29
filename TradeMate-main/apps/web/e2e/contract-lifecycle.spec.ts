@@ -794,42 +794,52 @@ test('desktop Profile content scrolls fully while its header and mode switcher s
 
 
 test('profile navigation renders on desktop and mobile when the redesigned profile module fails', async ({ browser }) => {
-  test.setTimeout(75_000);
-  let authenticated = false;
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
-  page.on('pageerror', error => console.log('[profile-e2e] pageerror:', error.stack || error.message));
-  await page.route('**/tm/identity-pass.js*', route => route.abort());
-  await page.route('**/api/**', async route => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const path = url.pathname.replace(/^\/api/, '');
-    if (path === '/auth/me' && request.method() === 'GET') {
-      await route.fulfill(authenticated
-        ? { status: 200, json: { user: { id: 'profile-fallback-001', email: 'profile@example.test', display_name: 'Profile Test', country_code: 'NG' } } }
-        : { status: 401, json: { message: 'No active session' } });
-      return;
-    }
-    if (path === '/auth/login' && request.method() === 'POST') {
-      authenticated = true;
-      await route.fulfill({ status: 200, json: { user: { id: 'profile-fallback-001', email: 'profile@example.test', display_name: 'Profile Test', country_code: 'NG' } } });
-      return;
-    }
-    await route.fulfill({ status: 200, json: {} });
-  });
+  test.setTimeout(90_000);
 
-  try {
+  async function verifyProfile(context: import('@playwright/test').BrowserContext, mobile: boolean) {
+    let authenticated = false;
+    const page = await context.newPage();
+    page.on('pageerror', error => console.log('[profile-e2e] pageerror:', error.stack || error.message));
+    await page.route('**/tm/identity-pass.js*', route => route.abort());
+    await page.route('**/api/**', async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const path = url.pathname.startsWith('/api') ? url.pathname.slice(4) : url.pathname;
+      if (path === '/auth/me' && request.method() === 'GET') {
+        await route.fulfill(authenticated
+          ? { status: 200, json: { user: { id: 'profile-fallback-001', email: 'profile@example.test', display_name: 'Profile Test', country_code: 'NG' } } }
+          : { status: 401, json: { message: 'No active session' } });
+        return;
+      }
+      if (path === '/auth/login' && request.method() === 'POST') {
+        authenticated = true;
+        await route.fulfill({ status: 200, json: { user: { id: 'profile-fallback-001', email: 'profile@example.test', display_name: 'Profile Test', country_code: 'NG' } } });
+        return;
+      }
+      await route.fulfill({ status: 200, json: {} });
+    });
+
     await login(page, 'profile@example.test');
-    await expect(page.locator('#sbar .dk-me[data-pg="profile"]')).toBeVisible();
-    await page.locator('#sbar .dk-me[data-pg="profile"]').click();
-    await expect(page.locator('#pg .pgs[data-id="profile"]')).toBeVisible();
-    await expect(page.locator('#pg .pgs[data-id="profile"] .lr').first()).toBeVisible();
+    if (mobile) {
+      await expect(page.locator('#mwbar .tm-av[data-pg="profile"]')).toBeVisible();
+      await page.locator('#mwbar .tm-av[data-pg="profile"]').click();
+    } else {
+      await expect(page.locator('#sbar .dk-me[data-pg="profile"]')).toBeVisible();
+      await page.locator('#sbar .dk-me[data-pg="profile"]').click();
+    }
+    const profile = page.locator('#pg .pgs[data-id="profile"]');
+    await expect(profile).toBeVisible();
+    await expect(profile.locator('.lr').first()).toBeVisible();
+    await expect(profile).not.toBeEmpty();
+    return page;
+  }
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('#nav [data-pg="profile"]').click();
-    await expect(page.locator('#pg .pgs[data-id="profile"]')).toBeVisible();
-    await expect(page.locator('#pg .pgs[data-id="profile"] .lr').first()).toBeVisible();
+  const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await verifyProfile(desktop, false);
+    await verifyProfile(mobile, true);
   } finally {
-    await context.close();
+    await Promise.allSettled([desktop.close(), mobile.close()]);
   }
 });
