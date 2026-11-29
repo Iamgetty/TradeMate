@@ -65,8 +65,7 @@ function resolveExpiryDate(raw: string, referenceDate: Date): Date | null {
 }
 
 export function parseTd3PassportMrz(input: string, referenceDate: Date = new Date()): Td3PassportMrz | null {
-  if (typeof input !== 'string' || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return null;
-  if (typeof input !== 'string') return null;
+  if (typeof input !== 'string' || input.length > 256 || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return null;
   const lines = input.replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean);
   if (lines.length !== 2 || lines.some(line => line.length !== 44 || !/^[A-Z0-9<]+$/.test(line))) return null;
   const [line1, line2] = lines as [string, string];
