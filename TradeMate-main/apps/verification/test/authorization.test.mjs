@@ -6,7 +6,7 @@ import { authorizeProductRequest, requireScope, AuthorizationError } from '../di
 const NOW = new Date('2026-11-28T12:00:00.000Z');
 
 function repositoriesFor(issued, overrides = {}) {
-  const key = { id: 'key_1', tenantId: 'tenant_1', prefix: issued.prefix, verifier: issued.verifier, status: 'active', scopes: ['verification:read', 'kyc:submit'], expiresAt: null };
+  const key = { id: 'key_1', tenantId: 'tenant_1', prefix: issued.prefix, verifier: issued.verifier, status: 'active', scopes: ['verification:create'], expiresAt: null };
   const tenant = { id: 'tenant_1', status: 'active' };
   const entitlement = { tenantId: 'tenant_1', productId: 'kyc', status: 'active', startsAt: '2026-01-01T00:00:00.000Z', expiresAt: null };
   return {
@@ -23,7 +23,7 @@ test('active key, tenant and in-window product entitlement authorize a tenant co
   const context = await authorizeProductRequest(issued.plaintext, 'kyc', repositoriesFor(issued), NOW);
   assert.equal(context.tenantId, 'tenant_1');
   assert.equal(context.productId, 'kyc');
-  assert.deepEqual(context.scopes, ['verification:read', 'kyc:submit']);
+  assert.deepEqual(context.scopes, ['verification:create']);
 });
 
 test('invalid keys and missing products fail with the same generic authorization error', async () => {
@@ -58,8 +58,8 @@ test('malformed validity timestamps fail closed', async () => {
 });
 
 test('scope checks require an exact granted scope and fail closed', () => {
-  const context = { tenantId: 'tenant_1', apiKeyId: 'key_1', productId: 'kyc', scopes: ['kyc:submit', 'verification:read'] };
-  assert.doesNotThrow(() => requireScope(context, 'kyc:submit'));
-  assert.throws(() => requireScope(context, 'kyb:submit'), AuthorizationError);
+  const context = { tenantId: 'tenant_1', apiKeyId: 'key_1', productId: 'kyc', scopes: ['verification:create'] };
+  assert.doesNotThrow(() => requireScope(context, 'verification:create'));
+  assert.throws(() => requireScope(context, 'kyc:submit'), AuthorizationError);
   assert.throws(() => requireScope(context, 'not a scope'), AuthorizationError);
 });
