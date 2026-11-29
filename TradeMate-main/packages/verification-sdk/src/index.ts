@@ -66,6 +66,37 @@ export class MetaduskIdentityError extends Error {
 
 const JWT_BEARER_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+async function readBoundedJson(response: Response): Promise<unknown> {
+  if (!response.body) throw new Error('Missing response body.');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let bytes: Uint8Array | undefined;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw new Error('Response exceeds the permitted size.');
+      }
+      chunks.push(value);
+    }
+    bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return JSON.parse(text) as unknown;
+  } finally {
+    for (const chunk of chunks) chunk.fill(0);
+    bytes?.fill(0);
+    reader.releaseLock();
+  }
+}
+
 export class MetaduskIdentityClient {
   private readonly baseUrl: string;
   private readonly getAccessToken: ClientOptions['getAccessToken'];
@@ -76,7 +107,7 @@ export class MetaduskIdentityClient {
     let url: URL;
     try { url = new URL(options.baseUrl); } catch { throw new TypeError('A valid Metadusk Identity base URL is required.'); }
     if ((url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) ||
-        url.username || url.password || url.search || url.hash) {
+        url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
       throw new TypeError('The service URL must use HTTPS and must not contain credentials, query parameters or fragments.');
     }
     if (typeof options.getAccessToken !== 'function') throw new TypeError('A server-side access-token provider is required.');
@@ -117,8 +148,8 @@ export class MetaduskIdentityClient {
       throw new MetaduskIdentityError(0, 'transport_error', 'The Metadusk Identity service could not be reached.');
     }
     let body: unknown;
-    try { body = await response.json(); }
-    catch { throw new MetaduskIdentityError(response.status, 'invalid_response', 'The service returned an invalid response.'); }
+    try { body = await readBoundedJson(response); }
+    catch { throw new MetaduskIdentityError(response.status, 'invalid_response', 'The service returned an invalid or oversized response.'); }
     if (!response.ok) {
       const error = body as MetaduskIdentityErrorBody;
       throw new MetaduskIdentityError(
