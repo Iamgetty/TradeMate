@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVerificationServer } from '../dist/server.js';
 import { OidcTokenValidationError } from '../dist/oidc-token-validation.js';
+import { ProviderEvidenceValidationError } from '../dist/provider-adapter.js';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
@@ -169,5 +170,25 @@ test('clears provider-retained identity references after a failed HTTP verificat
     assert.equal(retained.evidence[0].data, '');
     const payload = await response.text();
     assert.equal(payload.includes('sensitive details'), false);
+  });
+});
+
+
+test('maps adapter evidence rejection to a safe 400 without calling provider verification', async () => {
+  let verifyCalled = false;
+  const rejectingAdapter = {
+    ...adapter,
+    async validateEvidence() { throw new ProviderEvidenceValidationError(); },
+    async verify() { verifyCalled = true; throw new Error('must not execute'); },
+  };
+  await withServer(runtime({ providerAdapters: [rejectingAdapter] }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'invalid_evidence');
+    assert.equal(verifyCalled, false);
   });
 });
