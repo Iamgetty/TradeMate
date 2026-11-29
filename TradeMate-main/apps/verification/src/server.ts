@@ -11,6 +11,7 @@ import { CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCov
 import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
+import type { NativeVerificationStage } from './native-verification-pipeline.js';
 
 const API_VERSION = 'v1';
 const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -24,6 +25,8 @@ export interface VerificationServerRuntime {
   oidcValidator: OidcTokenValidator;
   coverageRegistry: CountryCoverageRegistry;
   providerAdapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
+  /** Optional native local engines; implementations must be vetted and no-retention. */
+  nativeVerificationStages?: readonly NativeVerificationStage[];
 }
 
 let cachedCatalogue: ProductCatalogue | undefined;
@@ -188,6 +191,7 @@ async function createVerification(
       request: body as CreateVerificationRequest,
       registry: runtime.coverageRegistry,
       adapters: runtime.providerAdapters,
+      nativeVerificationStages: runtime.nativeVerificationStages,
     });
     sendJson(response, 200, { apiVersion: API_VERSION, verification: result, requestId: id });
   } catch (error) {
