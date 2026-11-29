@@ -32,6 +32,7 @@ const adapter = {
   assuranceLevels: ['standard'], status: 'enabled',
   key: 'approved-ng-kyc',
   capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
+  async validateEvidence() {},
   async verify(request) {
     assert.equal(request.evidence[0].data, '/9j/');
     return {
