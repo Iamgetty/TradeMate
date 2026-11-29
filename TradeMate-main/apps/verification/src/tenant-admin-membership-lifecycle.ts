@@ -103,3 +103,35 @@ export async function suspendTenantAdmin(
     });
   });
 }
+export async function reactivateTenantAdmin(
+  persistence: VeriFirePersistence,
+  actor: AuthorizedTenantAdminContext,
+  membershipId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  requireTenantAdminRole(actor, 'owner');
+  if (!membershipId || membershipId === actor.membershipId || !Number.isFinite(now.getTime())) {
+    throw new TenantAdminMembershipLifecycleError();
+  }
+  const updatedAt = now.toISOString();
+  await persistence.withTransaction(async (tx) => {
+    const target = await tx.tenantAdmins.findById(actor.tenantId, membershipId);
+    if (!target || target.tenantId !== actor.tenantId || target.role !== 'admin' || target.status !== 'suspended') {
+      throw new TenantAdminMembershipLifecycleError();
+    }
+    const changed = await tx.tenantAdmins.updateStatus(actor.tenantId, membershipId, 'active', updatedAt);
+    if (!changed) throw new TenantAdminMembershipLifecycleError();
+    await tx.audit.append({
+      id: randomUUID(),
+      tenantId: actor.tenantId,
+      actorType: 'tenant_admin',
+      actorId: actor.membershipId,
+      action: 'tenant_admin.reactivated',
+      targetType: 'tenant_admin_membership',
+      targetId: membershipId,
+      occurredAt: updatedAt,
+      requestId: actor.requestId,
+      metadata: { previousStatus: 'suspended' },
+    });
+  });
+}
