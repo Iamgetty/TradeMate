@@ -16,6 +16,14 @@ export interface ProviderVerificationContext {
   requestedAt: string;
 }
 
+/** Safe signal that submitted evidence is malformed or unsupported. */
+export class ProviderEvidenceValidationError extends Error {
+  constructor() {
+    super('The submitted evidence is invalid or unsupported.');
+    this.name = 'ProviderEvidenceValidationError';
+  }
+}
+
 export interface ProviderAdapter {
   readonly key: string;
   readonly capabilities: ProviderCapabilities;
