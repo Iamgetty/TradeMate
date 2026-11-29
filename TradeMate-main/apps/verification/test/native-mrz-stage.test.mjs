@@ -8,7 +8,7 @@ const validMrz = [
 ].join('\n');
 
 test('MRZ stage returns normalized pass without leaking parsed identity fields', async () => {
-  const stage = createTd3MrzValidationStage(async () => validMrz);
+  const stage = createTd3MrzValidationStage(async () => validMrz, () => new Date('2012-01-01T00:00:00Z'));
   const result = await stage.run({ evidence: [] });
   assert.deepEqual(result, { outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'] });
   assert.equal(JSON.stringify(result).includes('ERIKSSON'), false);
@@ -28,4 +28,9 @@ test('MRZ stage flags checksum failure as negative without returning sensitive f
   const invalid = validMrz.replace('7408122', '7408123');
   const stage = createTd3MrzValidationStage(async () => invalid);
   assert.deepEqual(await stage.run({ evidence: [] }), { outcome: 'not_verified', reasonCodes: ['DOCUMENT_INVALID'] });
+});
+
+test('MRZ stage marks a checksum-valid but expired document as not verified', async () => {
+  const stage = createTd3MrzValidationStage(async () => validMrz, () => new Date('2026-11-29T00:00:00Z'));
+  assert.deepEqual(await stage.run({ evidence: [] }), { outcome: 'not_verified', reasonCodes: ['DOCUMENT_EXPIRED'] });
 });
