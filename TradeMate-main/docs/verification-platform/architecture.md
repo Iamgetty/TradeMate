@@ -1,32 +1,32 @@
-# Metadusk VeriFire — Authoritative Architecture
+# Metadusk Metadusk Identity — Authoritative Architecture
 
 **Status:** Product architecture decision. This document supersedes earlier persistence-oriented architecture proposals.
 
 ## Product definition
 
-VeriFire is an independent, headless, API-first verification platform and developer toolchain. It is not a consumer application or hosted KYC website. TradeMate may be an integration client; it is not VeriFire's product identity or tenant boundary.
+Metadusk Identity is an independent, headless, API-first verification platform and developer toolchain. It is not a consumer application or hosted KYC website. TradeMate may be an integration client; it is not Metadusk Identity's product identity or tenant boundary.
 
-The integrating business owns and operates its complete customer experience. It must prepare its own interface before installing or integrating VeriFire. Its frontend calls its own backend; that backend communicates with VeriFire server-to-server. VeriFire credentials must never be exposed in browser or mobile code.
+The integrating business owns and operates its complete customer experience. It must prepare its own interface before installing or integrating Metadusk Identity. Its frontend calls its own backend; that backend communicates with Metadusk Identity server-to-server. Metadusk Identity credentials must never be exposed in browser or mobile code.
 
-VeriFire does not provide a dashboard, login portal, onboarding screens, end-user forms, consent screens, document/biometric capture UI, embedded verification widgets or a mandatory customer journey.
+Metadusk Identity does not provide a dashboard, login portal, onboarding screens, end-user forms, consent screens, document/biometric capture UI, embedded verification widgets or a mandatory customer journey.
 
 ## Only bundled visual asset: verification watermark
 
-The only customer-facing visual asset bundled with an installed VeriFire product is a compact verification watermark/badge. It uses VeriFire's own **Fire-V** mark: a distinctive V-shaped flame symbol. Do not reuse or imitate a reference badge's unrelated logo.
+The only customer-facing visual asset bundled with an installed Metadusk Identity product is a compact verification watermark/badge. It uses Metadusk Identity's own **Metadusk Identity mark** mark: a distinctive brand mark. Do not reuse or imitate a reference badge's unrelated logo.
 
 Required attribution:
-- **Verified by VeriFire**
+- **Verified by Metadusk Identity**
 - **Powered by Metadusk Inc.**
 
 The badge is attribution only. It is not a verification result, certification, guarantee or assurance claim. The integrating business controls its placement and must display it only alongside the corresponding successful verification outcome. Its design must not overstate the API's actual result or assurance level.
 
-The final Fire-V artwork and production-ready watermark asset are design deliverables still to be completed. No dashboard or broader visual platform is required.
+The final Metadusk Identity mark artwork and production-ready watermark asset are design deliverables still to be completed. No dashboard or broader visual platform is required.
 
 ## Stateless verification and absolute no-storage rule
 
-VeriFire must receive identity information, read and process it **temporarily in memory** to perform the requested verification, return a normalized result, and discard the submitted information.
+Metadusk Identity must receive identity information, read and process it **temporarily in memory** to perform the requested verification, return a normalized result, and discard the submitted information.
 
-Temporary in-memory processing is necessary and permitted. Persistent storage or retention is forbidden. VeriFire must not save identity details, identity documents, biometrics, government identifiers, end-user credentials, raw provider responses, or other submitted identity evidence.
+Temporary in-memory processing is necessary and permitted. Persistent storage or retention is forbidden. Metadusk Identity must not save identity details, identity documents, biometrics, government identifiers, end-user credentials, raw provider responses, or other submitted identity evidence.
 
 This prohibition applies to databases, files, object storage, caches, logs, traces, analytics, durable queues, backups, error reports and any other persistent or durable operational store. Do not introduce a persistence adapter, database schema, migration or storage service.
 
@@ -40,14 +40,14 @@ The runtime must:
 
 ## Stateless authentication and integration security
 
-Authentication and authorization must not rely on a VeriFire database or persistent key registry. Any proposed stateless credential format, signature, expiry, scope, tenant claim and revocation limitation must be explicitly documented and reviewed before implementation. Do not silently introduce storage to obtain revocation, tenant lifecycle or replay guarantees.
+Authentication and authorization must not rely on a Metadusk Identity database or persistent key registry. Any proposed stateless credential format, signature, expiry, scope, tenant claim and revocation limitation must be explicitly documented and reviewed before implementation. Do not silently introduce storage to obtain revocation, tenant lifecycle or replay guarantees.
 
 Provider credentials and secret custody remain unresolved and must not be implemented until explicitly approved. No provider integration may be represented as live without contractual access, legal basis, permitted purpose, security review and country-specific approval.
 
 ## Verification lifecycle
 
 1. Integrator's backend submits the minimum required evidence and purpose/consent attestation over TLS.
-2. VeriFire validates the request and its stateless authorization context.
+2. Metadusk Identity validates the request and its stateless authorization context.
 3. The service selects only an explicitly approved country/product/provider capability.
 4. It reads and processes submitted evidence transiently in memory and calls an approved provider where configured.
 5. It normalizes the provider response into documented outcomes such as `verified`, `not_verified`, `inconclusive`, `manual_review` or `not_supported`.
@@ -69,7 +69,7 @@ The existing African market research and qualification documents are diligence a
 
 ## Current implementation boundary
 
-The current PR contains exploratory persistence-oriented domain code and HTTP handlers that depend on a `VeriFirePersistence` adapter. Those pieces conflict with this accepted product architecture and must not be treated as production-ready or enabled. They must be removed or isolated and replaced only after a stateless authentication and request/response design is approved.
+The current PR contains exploratory persistence-oriented domain code and HTTP handlers that depend on a `Metadusk IdentityPersistence` adapter. Those pieces conflict with this accepted product architecture and must not be treated as production-ready or enabled. They must be removed or isolated and replaced only after a stateless authentication and request/response design is approved.
 
 The existing health/catalogue service, CLI catalogue, product selection workflow, country capability metadata, provider adapter contracts and research documents are foundations to review against this architecture. Do not claim that a live verification path or production provider exists.
 
