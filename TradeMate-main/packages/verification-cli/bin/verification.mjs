@@ -36,8 +36,9 @@ must be provisioned separately by the platform.
 
 function normalizeServiceUrl(value) {
   const parsed = new URL(value);
-  if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) {
-    throw new Error('The service URL must use HTTPS (HTTP is allowed only for localhost).');
+  if ((parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) ||
+      parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) {
+    throw new Error('The service URL must be an HTTPS origin (HTTP is allowed only for localhost) without credentials, path, query or fragment.');
   }
   return parsed.origin;
 }
@@ -134,6 +135,8 @@ async function doctor() {
   const config = await readConfig();
   const response = await fetch(new URL('/health/live', config.serviceUrl), {
     headers: { accept: 'application/json' },
+    cache: 'no-store',
+    redirect: 'error',
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(`Service health check failed with HTTP ${response.status}.`);
