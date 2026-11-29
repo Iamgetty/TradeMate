@@ -69,18 +69,17 @@ export async function runSyntheticStageBenchmark(
       throw new TypeError('A supported stage and a bounded synthetic fixture set are required.');
     }
     for (const fixture of fixtures) {
-    if (!fixture || fixture.synthetic !== true || !(fixture.bytes instanceof Uint8Array) ||
-        fixture.bytes.byteLength === 0 || fixture.bytes.byteLength > 5 * 1024 * 1024 ||
-        (fixture.label !== 'positive' && fixture.label !== 'negative')) {
+      if (!fixture || fixture.synthetic !== true || !(fixture.bytes instanceof Uint8Array) ||
+          fixture.bytes.byteLength === 0 || fixture.bytes.byteLength > 5 * 1024 * 1024 ||
+          (fixture.label !== 'positive' && fixture.label !== 'negative')) {
         throw new TypeError('The benchmark accepts only bounded, explicitly synthetic fixtures.');
       }
     }
 
-  let positiveCount = 0, negativeCount = 0;
-  let trueAccepts = 0, falseRejects = 0, falseAccepts = 0, trueRejects = 0;
-  let inconclusivePositive = 0, inconclusiveNegative = 0;
+    let positiveCount = 0, negativeCount = 0;
+    let trueAccepts = 0, falseRejects = 0, falseAccepts = 0, trueRejects = 0;
+    let inconclusivePositive = 0, inconclusiveNegative = 0;
 
-  try {
     for (const fixture of fixtures) {
       if (fixture.label === 'positive') positiveCount++;
       else negativeCount++;
@@ -116,26 +115,28 @@ export async function runSyntheticStageBenchmark(
         trueRejects++;
       }
     }
+
+    const total = positiveCount + negativeCount;
+    return {
+      stage: adapter.key,
+      fixtureCount: total,
+      positiveCount,
+      negativeCount,
+      trueAccepts,
+      falseRejects,
+      falseAccepts,
+      trueRejects,
+      inconclusivePositive,
+      inconclusiveNegative,
+      falseAcceptRate: negativeCount ? falseAccepts / negativeCount : null,
+      falseRejectRate: positiveCount ? falseRejects / positiveCount : null,
+      inconclusiveRate: total ? (inconclusivePositive + inconclusiveNegative) / total : null,
+    };
   } finally {
     for (const fixture of fixtures) {
-      try { if (fixture?.bytes instanceof Uint8Array) fixture.bytes.fill(0); } catch { /* best-effort clearing */ }
+      try {
+        if (fixture?.bytes instanceof Uint8Array) fixture.bytes.fill(0);
+      } catch { /* best-effort clearing */ }
     }
   }
-
-  const total = positiveCount + negativeCount;
-  return {
-    stage: adapter.key,
-    fixtureCount: total,
-    positiveCount,
-    negativeCount,
-    trueAccepts,
-    falseRejects,
-    falseAccepts,
-    trueRejects,
-    inconclusivePositive,
-    inconclusiveNegative,
-    falseAcceptRate: negativeCount ? falseAccepts / negativeCount : null,
-    falseRejectRate: positiveCount ? falseRejects / positiveCount : null,
-    inconclusiveRate: total ? (inconclusivePositive + inconclusiveNegative) / total : null,
-  };
 }
