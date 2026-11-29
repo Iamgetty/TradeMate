@@ -76,7 +76,7 @@ The pipeline runs sequentially, returns each stage as an independent normalized 
 
 ### Passport MRZ processing
 
-The service now includes an ICAO TD3 passport MRZ parser and a document-detection stage adapter. The parser validates the four MRZ check digits and extracts TD3 fields transiently; the adapter emits only allowlisted reason codes/outcomes and never returns parsed personal fields. The local Tesseract.js adapter supplies the OCR text extractor. MRZ parsing does not prove document authenticity, validate physical security features, or establish government-record identity.
+The service now includes an ICAO TD3 passport MRZ parser and a document-detection stage adapter. The parser validates the four MRZ check digits, validates birth-date and expiry-date calendar fields, and extracts TD3 fields transiently; the adapter emits only allowlisted reason codes/outcomes and never returns parsed personal fields. The local Tesseract.js adapter supplies the OCR text extractor. MRZ parsing does not prove document authenticity, validate physical security features, or establish government-record identity.
 
 
 ### Local OCR engine (initial implementation)
