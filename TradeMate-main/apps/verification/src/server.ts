@@ -123,6 +123,7 @@ async function createVerification(
       return;
     }
     if (error instanceof OidcTokenValidationError || error instanceof BearerTokenError) {
+      response.setHeader('www-authenticate', 'Bearer realm="metadusk-identity"');
       sendError(response, 401, 'unauthorized', 'A valid bearer token is required.', id);
       return;
     }
