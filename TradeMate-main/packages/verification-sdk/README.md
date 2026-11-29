@@ -59,7 +59,7 @@ KYC, KYB and biometric have initial request contracts. Other catalogue products 
 
 ## Errors
 
-Non-2xx API responses throw `MetaduskIdentityError` with `status`, `code` and optional `requestId`. Transport failures are reported as `transport_error`. The SDK never includes bearer tokens or request evidence in error messages.
+Non-2xx API responses throw `MetaduskIdentityError` with `status`, `code` and optional `requestId`. Transport failures are reported as `transport_error`. The SDK never includes bearer tokens or request evidence in error messages. Exceptions from the token provider are replaced with a generic token_provider_error so issuer secrets in underlying exception text are not propagated.
 
 ## Development
 
