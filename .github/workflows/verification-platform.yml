@@ -39,13 +39,7 @@ jobs:
           node-version: 24.22.1
       - name: Install service dependencies
         working-directory: TradeMate-main/apps/verification
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            npm ci --no-audit --no-fund
-          fi
+        run: npm ci --no-audit --no-fund
       - name: Typecheck and run service tests
         working-directory: TradeMate-main/apps/verification
         run: npm test
