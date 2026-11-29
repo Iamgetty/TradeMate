@@ -16,7 +16,10 @@ export function createTd3MrzValidationStage(extractMrz: MrzTextExtractor, refere
       let text: string | null;
       try { text = await extractMrz(request); } catch { return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] }; }
       if (!text) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
+      // TD3 is exactly two 44-character lines; reject oversized OCR output before parsing.
+      if (text.length > 256) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
       const parsed = parseTd3PassportMrz(text, referenceDate());
+      text = null;
       if (!parsed) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
       const expired = parsed.expired;
       const valid = parsed.valid;
