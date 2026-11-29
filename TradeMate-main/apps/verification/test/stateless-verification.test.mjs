@@ -62,8 +62,8 @@ test('executes one approved verification in memory and returns a normalized resu
 test('fails closed when country/product coverage is not live', async () => {
   const { adapter, calls } = setup();
   await assert.rejects(() => executeStatelessVerification({
-    tenantId: 'tenant-1', productId: 'kyb', request,
-    registry: coverage, adapters: [adapter], now: () => new Date(fixed),
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry: { version: 'empty-v1', entries: [] }, adapters: [adapter], now: () => new Date(fixed),
   }), CoverageUnavailableError);
   assert.equal(calls(), 0);
 });
