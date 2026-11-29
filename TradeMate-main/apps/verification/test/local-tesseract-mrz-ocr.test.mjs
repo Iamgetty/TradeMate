@@ -10,7 +10,7 @@ const request = (mediaType = 'image/jpeg') => ({
   kind: 'government_id', countryCode: 'NG',
   subject: { reference: 'synthetic', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T00:00:00Z', noticeVersion: 'test' },
-  evidence: [{ type: 'government_id_front', mediaType, data: Buffer.from('synthetic-image').toString('base64') }],
+  evidence: [{ type: 'government_id_front', mediaType, data: Buffer.from([0xff, 0xd8, 0xff, 0x00]).toString('base64') }],
 });
 
 test('local OCR returns only bounded two-line TD3-shaped text and always terminates its worker', async () => {
