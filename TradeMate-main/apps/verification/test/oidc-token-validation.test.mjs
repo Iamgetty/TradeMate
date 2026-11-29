@@ -155,3 +155,25 @@ test('classifies unusable JWKS signing-key data as provider infrastructure failu
   });
   await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
 });
+
+test('rejects JWKS documents larger than the bounded response limit', async () => {
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(' '.repeat(256 * 1024 + 1), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
+});
+
+test('rejects signing keys with oversized key identifiers or RSA parameters', async () => {
+  const oversizedKid = { ...publicJwk, kid: 'k'.repeat(129) };
+  const oversizedModulus = { ...publicJwk, n: 'A'.repeat(2_049) };
+  for (const key of [oversizedKid, oversizedModulus]) {
+    const instance = new OidcTokenValidator({
+      issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+      now: () => now,
+      fetcher: async () => new Response(JSON.stringify({ keys: [key] }), { status: 200 }),
+    });
+    await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
+  }
+});
