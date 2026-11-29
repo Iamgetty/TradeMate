@@ -21,6 +21,10 @@ export class OidcTokenInfrastructureError extends Error {
   constructor() { super('The identity provider could not be reached or returned unavailable key data.'); this.name = 'OidcTokenInfrastructureError'; }
 }
 const TOKEN_MAX_LENGTH = 16_384;
+const JWKS_MAX_BYTES = 256 * 1024;
+const JWKS_MAX_KID_LENGTH = 128;
+const JWKS_MAX_MODULUS_LENGTH = 2_048;
+const JWKS_MAX_EXPONENT_LENGTH = 16;
 const MIN_RSA_MODULUS_BITS = 2_048;
 function decode(segment: string): Buffer {
   if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new OidcTokenValidationError();
@@ -144,14 +148,44 @@ export class OidcTokenValidator {
       throw new OidcTokenInfrastructureError();
     }
     if (!response.ok) throw new OidcTokenInfrastructureError();
+    const declaredLength = response.headers.get('content-length');
+    if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > JWKS_MAX_BYTES)) {
+      await response.body?.cancel();
+      throw new OidcTokenInfrastructureError();
+    }
+
     let document: JwkSet;
-    try { document = await response.json() as JwkSet; }
-    catch { throw new OidcTokenInfrastructureError(); }
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    try {
+      if (!response.body) throw new Error('JWKS response body is missing.');
+      const reader = response.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > JWKS_MAX_BYTES) {
+          await reader.cancel();
+          throw new Error('JWKS response exceeds the permitted size.');
+        }
+        chunks.push(Buffer.from(value));
+      }
+      const payload = Buffer.concat(chunks, totalBytes);
+      try { document = JSON.parse(payload.toString('utf8')) as JwkSet; }
+      finally { payload.fill(0); }
+    } catch {
+      throw new OidcTokenInfrastructureError();
+    } finally {
+      for (const chunk of chunks) chunk.fill(0);
+    }
+
     if (!document || !Array.isArray(document.keys) || document.keys.length < 1 || document.keys.length > 100)
       throw new OidcTokenInfrastructureError();
-    const keys = document.keys.filter((key) => key && key.kty === 'RSA' && typeof key.kid === 'string' && key.kid.length > 0 &&
+    const keys = document.keys.filter((key) => key && key.kty === 'RSA' &&
+      typeof key.kid === 'string' && key.kid.length > 0 && key.kid.length <= JWKS_MAX_KID_LENGTH &&
       (key.use === undefined || key.use === 'sig') && (key.alg === undefined || key.alg === 'RS256') &&
-      typeof key.n === 'string' && typeof key.e === 'string');
+      typeof key.n === 'string' && key.n.length > 0 && key.n.length <= JWKS_MAX_MODULUS_LENGTH &&
+      typeof key.e === 'string' && key.e.length > 0 && key.e.length <= JWKS_MAX_EXPONENT_LENGTH);
     if (keys.length === 0) throw new OidcTokenInfrastructureError();
     const result = { expiresAt: this.now() + this.cacheTtlMs, keys };
     this.cache.set(config.issuer, result);
