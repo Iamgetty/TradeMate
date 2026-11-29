@@ -19,7 +19,7 @@ const validResult = {
   outcome: 'verified',
   reasonCodes: ['DOCUMENT_VALID'],
   checkedAt: '2026-11-28T10:00:01.000Z',
-  source: { provider: 'mock-ng-id', reference: 'provider-ref-1' },
+  source: { provider: 'mock-ng-id' },
 };
 function mockAdapter(verify = async () => validResult) {
   return {
