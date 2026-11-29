@@ -27,6 +27,19 @@ Currently the CLI validates the exact product/version against the local catalogu
 
 The future control plane must separately enforce tenant entitlements and provider/country capabilities on every API request. A local config file is never authorization evidence. Product releases, API versions, provider adapters and country availability have independent compatibility lifecycles.
 
+## Headless product and verification watermark
+
+VeriFire is a headless, API-first verification engine. Installing a VeriFire product does **not** add a customer-facing application or user interface. The only bundled visual brand asset is a compact verification watermark/badge for the integrating business to display alongside an appropriate verification result.
+
+The watermark's required brand content is:
+- **Verified by VeriFire**
+- **Powered by Metadusk Inc.**
+- VeriFire's own **Fire-V** symbol: a distinctive V-shaped flame mark. Do not reuse or imitate the example badge's blue-and-green logo; that image is a layout/reference example only.
+
+The watermark is product attribution, not a verification result by itself and not a certification or guarantee. It must only be displayed in a context where the corresponding verification has actually succeeded, and its presentation must not imply a stronger assurance level than the API result supports. The integrating business owns the surrounding interface and decides where the badge appears.
+
+VeriFire does not ship a dashboard, login/onboarding portal, end-user verification form, consent screen, hosted widget, or mandatory customer journey. The integrating business builds and operates all customer-facing UX, including identity capture, consent, progress/error states and result presentation. VeriFire supplies the verification API/engine, developer tooling and documentation; it does not impose a visual platform.
+
 ## Release rules
 
 - Require an explicit version; do not silently select a latest release.
