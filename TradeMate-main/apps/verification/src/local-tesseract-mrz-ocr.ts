@@ -128,7 +128,9 @@ export async function verifyLocalTesseractRuntimeAssets(
         throw new Error('Tesseract manifest contains an unsafe path.');
       }
       const info = await stat(target);
-      if (!info.isFile() || (await sha256File(target)).toLowerCase() !== manifest.files[file].toLowerCase()) {
+      const expectedDigest = manifest.files[file];
+      if (!isSha256(expectedDigest) || !info.isFile() ||
+          (await sha256File(target)).toLowerCase() !== expectedDigest.toLowerCase()) {
         throw new Error('Tesseract runtime asset integrity check failed.');
       }
     }
