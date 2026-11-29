@@ -9,6 +9,7 @@ export interface Td3PassportMrz {
   birthDateYYMMDD: string;
   sex: 'M' | 'F' | 'X' | '<';
   expiryDateYYMMDD: string;
+  birthDateCalendarValid: boolean;
   expiryDateCalendarValid: boolean;
   expired: boolean;
   checks: { documentNumber: boolean; birthDate: boolean; expiryDate: boolean; composite: boolean };
@@ -39,6 +40,18 @@ function parseNames(raw: string): { surname: string; givenNames: string } {
   const normalized = raw.replace(/<+$/, '');
   const [surname = '', givenNames = ''] = normalized.split('<<', 2);
   return { surname: surname.replace(/</g, ' ').trim(), givenNames: givenNames.replace(/</g, ' ').trim() };
+}
+
+function isCalendarDateValid(raw: string, referenceDate: Date): boolean {
+  if (!/^\\d{6}$/.test(raw)) return false;
+  const yy = Number(raw.slice(0, 2));
+  const month = Number(raw.slice(2, 4));
+  const day = Number(raw.slice(4, 6));
+  const century = Math.floor(referenceDate.getUTCFullYear() / 100) * 100;
+  return [century - 100 + yy, century + yy, century + 100 + yy].some(year => {
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  });
 }
 
 /** Resolve a YYMMDD expiry date to the closest valid century near the reference year. */
@@ -87,26 +100,30 @@ export function parseTd3PassportMrz(input: string, referenceDate: Date = new Dat
     expiryDate: check(expiry, expiryCheck),
     composite: check(line2.slice(0, 10) + line2.slice(13, 20) + line2.slice(21, 43), compositeCheck),
   };
+  const birthDateCalendarValid = isCalendarDateValid(birth, referenceDate);
   const expiryResolved = resolveExpiryDate(expiry, referenceDate);
   const expiryDateCalendarValid = expiryResolved !== null;
   const referenceDay = Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate());
   const expired = expiryResolved !== null && referenceDay > expiryResolved.getTime();
   const { surname, givenNames } = parseNames(line1.slice(5, 44));
   const sex = sexRaw === 'M' || sexRaw === 'F' || sexRaw === 'X' || sexRaw === '<' ? sexRaw : null;
-  if (!sex || !/^[A-Z]{3}$/.test(nationality) || !surname || !birth || !expiry) return null;
+  const normalizedDocumentNumber = docNumber.replace(/<+$/, '');
+  if (!sex || !/^[A-Z]{3}$/.test(nationality) || !surname || !normalizedDocumentNumber ||
+      !/^\\d{6}$/.test(birth) || !/^\\d{6}$/.test(expiry)) return null;
   return {
     documentCode: line1.slice(0, 2),
     issuingState: line1.slice(2, 5),
     surname,
     givenNames,
-    documentNumber: docNumber.replace(/<+$/, ''),
+    documentNumber: normalizedDocumentNumber,
     nationality,
     birthDateYYMMDD: birth,
     sex,
     expiryDateYYMMDD: expiry,
+    birthDateCalendarValid,
     expiryDateCalendarValid,
     expired,
     checks,
-    valid: expiryDateCalendarValid && !expired && Object.values(checks).every(Boolean),
+    valid: birthDateCalendarValid && expiryDateCalendarValid && !expired && Object.values(checks).every(Boolean),
   };
 }
