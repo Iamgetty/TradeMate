@@ -142,7 +142,7 @@ test('tenant API-key administration is disabled without runtime configuration', 
     const create = await fetch(`${base}/v1/tenants/tenant_123/api-keys`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ scopes: ['kyc:submit'], expiresAt: null })
+      body: JSON.stringify({ scopes: ['verification:create'], expiresAt: null })
     });
     assert.equal(create.status, 503);
     assert.equal((await create.json()).error.code, 'admin_api_unavailable');
