@@ -192,3 +192,44 @@ test('maps adapter evidence rejection to a safe 400 without calling provider ver
     assert.equal(verifyCalled, false);
   });
 });
+
+
+test('binds provider context only to the authenticated tenant claim and rejects caller tenant overrides', async () => {
+  const tokenA = 'a'.repeat(40);
+  const tokenB = 'b'.repeat(40);
+  const observedTenants = [];
+  const capturingAdapter = {
+    ...adapter,
+    async verify(_request, context) {
+      observedTenants.push(context.tenantId);
+      return {
+        check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+        checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
+      };
+    },
+  };
+  const tenantA = { ...identity, tenantId: 'tenant-alpha' };
+  const tenantB = { ...identity, tenantId: 'tenant-beta' };
+  await withServer(runtime({
+    providerAdapters: [capturingAdapter],
+    oidcValidator: { validate: async (token) => token === tokenA ? tenantA : tenantB },
+  }), async (base) => {
+    const forged = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenA}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ ...evidenceRequest, tenantId: 'tenant-beta' }),
+    });
+    assert.equal(forged.status, 400);
+    assert.equal(observedTenants.length, 0);
+
+    for (const token of [tokenA, tokenB]) {
+      const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(evidenceRequest),
+      });
+      assert.equal(response.status, 200);
+    }
+    assert.deepEqual(observedTenants, ['tenant-alpha', 'tenant-beta']);
+  });
+});
