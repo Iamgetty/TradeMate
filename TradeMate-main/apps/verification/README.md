@@ -70,7 +70,7 @@ An opt-in native multi-stage orchestration path is now available for KYC `face_m
 3. face matching stage
 4. liveness stage
 
-The pipeline runs sequentially, returns each stage as an independent normalized check, aggregates conservatively (all stages must pass for an overall pass), rejects incomplete/duplicate stage configuration and clears mutable evidence/subject references on success and failure. It is an orchestration contract, not a complete identity decision: a local passport MRZ OCR/parser stage is now available, but no document-authenticity model, face-comparison model or liveness model is bundled. Production use is not enabled. Safe decoding/isolated processing and independently qualified authenticity, face and liveness engines remain required.
+The pipeline runs sequentially, returns each stage as an independent normalized check, aggregates conservatively (all stages must pass for an overall pass), rejects incomplete/duplicate stage configuration and clears mutable evidence/subject references on success and failure. A stage cannot report `verified` with an empty or unrelated reason list: document detection must return `DOCUMENT_VALID`, document authenticity `DOCUMENT_AUTHENTICITY_CONFIRMED`, face matching `FACE_MATCH`, and liveness `LIVENESS_CONFIRMED`; contradictory negative signals invalidate a claimed pass. It is an orchestration contract, not a complete identity decision: a local passport MRZ OCR/parser stage is now available, but no document-authenticity model, face-comparison model or liveness model is bundled. Production use is not enabled. Safe decoding/isolated processing and independently qualified authenticity, face and liveness engines remain required.
 
 
 
