@@ -6,6 +6,8 @@ import { OperationAbortedError } from './operation-timeout.js';
 const MAX_PARSER_INPUT_BYTES = 14 * 1024 * 1024;
 const MAX_PARSER_OUTPUT_BYTES = 8;
 const PARSER_TIMEOUT_MS = 3_000;
+const MAX_ACTIVE_PARSER_PROCESSES = 2;
+let activeParserProcesses = 0;
 
 export class EvidenceParserUnavailableError extends Error {
   constructor() {
@@ -29,12 +31,16 @@ export function validateEvidenceInIsolatedProcess(
     return Promise.reject(new RangeError('Evidence parser timeout must be between 1 and 3000 milliseconds.'));
   }
   if (signal?.aborted) return Promise.reject(new OperationAbortedError());
+  if (activeParserProcesses >= MAX_ACTIVE_PARSER_PROCESSES) {
+    return Promise.reject(new EvidenceParserUnavailableError());
+  }
   const payload = Buffer.from(JSON.stringify(evidence.map(({ mediaType, data }) => ({ mediaType, data }))), 'utf8');
   if (payload.length > MAX_PARSER_INPUT_BYTES) {
     payload.fill(0);
     return Promise.resolve(false);
   }
 
+  activeParserProcesses += 1;
   const childPath = fileURLToPath(new URL('./evidence-validation-child.js', import.meta.url));
   return new Promise<boolean>((resolve, reject) => {
     let settled = false;
@@ -48,6 +54,7 @@ export function validateEvidenceInIsolatedProcess(
       });
     } catch {
       payload.fill(0);
+      activeParserProcesses -= 1;
       reject(new EvidenceParserUnavailableError());
       return;
     }
@@ -59,6 +66,7 @@ export function validateEvidenceInIsolatedProcess(
       signal?.removeEventListener('abort', onAbort);
       payload.fill(0);
       output.fill(0);
+      activeParserProcesses -= 1;
       if (error) reject(error);
       else resolve(valid === true);
     };
