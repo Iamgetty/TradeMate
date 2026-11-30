@@ -224,3 +224,23 @@ test('Durable Object alarm removes expired replay records and reconciles the non
   assert.equal(storage.values.has('nonce:44444444-4444-4444-8444-444444444444'), false);
   assert.equal(storage.values.has('counter:nonces'), false);
 });
+
+
+test('Cloudflare client caps response-body bytes and rejects malformed UTF-8', async () => {
+  const oversized = new CloudflareDistributedAbuseControl({
+    endpoint: 'https://abuse.example.test', hmacSecret: secret,
+    fetcher: async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1025));
+        controller.close();
+      },
+    })),
+  });
+  await assert.rejects(() => oversized.consumeRequest('tenant-a', 'kyc'), /exceeded its limit/);
+
+  const malformed = new CloudflareDistributedAbuseControl({
+    endpoint: 'https://abuse.example.test', hmacSecret: secret,
+    fetcher: async () => new Response(Uint8Array.of(0xff)),
+  });
+  await assert.rejects(() => malformed.consumeRequest('tenant-a', 'kyc'), /invalid/);
+});
