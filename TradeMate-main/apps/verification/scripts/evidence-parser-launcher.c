@@ -33,24 +33,14 @@ static int apply_network_seccomp(void) {
     BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, METADUSK_AUDIT_ARCH, 1, 0),
     BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
     BPF_STMT(BPF_LD | BPF_W | BPF_ABS, (unsigned int)offsetof(struct seccomp_data, nr)),
+    /* No network socket can be created, connected, bound, or accepted. */
     DENY_SYSCALL(SYS_socket),
-    /* socketpair is retained for local runtime IPC; it cannot reach a network. */
+    /* socketpair and its send/receive operations remain available for local IPC. */
     DENY_SYSCALL(SYS_connect),
     DENY_SYSCALL(SYS_bind),
     DENY_SYSCALL(SYS_listen),
     DENY_SYSCALL(SYS_accept),
     DENY_SYSCALL(SYS_accept4),
-    DENY_SYSCALL(SYS_sendto),
-    DENY_SYSCALL(SYS_recvfrom),
-    DENY_SYSCALL(SYS_sendmsg),
-    DENY_SYSCALL(SYS_recvmsg),
-    DENY_SYSCALL(SYS_sendmmsg),
-    DENY_SYSCALL(SYS_recvmmsg),
-    DENY_SYSCALL(SYS_shutdown),
-    DENY_SYSCALL(SYS_getsockname),
-    DENY_SYSCALL(SYS_getpeername),
-    DENY_SYSCALL(SYS_getsockopt),
-    DENY_SYSCALL(SYS_setsockopt),
 #ifdef SYS_io_uring_setup
     DENY_SYSCALL(SYS_io_uring_setup),
 #endif
