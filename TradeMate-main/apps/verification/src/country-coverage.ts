@@ -39,6 +39,8 @@ export interface CountryCoverageRegistry {
 }
 
 export interface CoverageRequest {
+  /** Optional request kind; when supplied, adapter routing must match it exactly. */
+  verificationKind?: import('./contracts.js').VerificationKind;
   countryCode: string;
   productId: string;
   subjectType: 'person' | 'business';
@@ -111,9 +113,9 @@ export function validateCoverageRegistry(registry: CountryCoverageRegistry): voi
 }
 
 /** Resolve only an explicitly live country/product/assurance route. */
-export function resolveCountryCoverage(
+export function resolveCountryCoverage<T extends ApprovedProviderAdapter & { capabilities?: { verificationKinds: readonly import('./contracts.js').VerificationKind[] } }>(
   registry: CountryCoverageRegistry,
-  adapters: readonly ApprovedProviderAdapter[],
+  adapters: readonly T[],
   request: CoverageRequest,
 ): { coverage: CountryProductCoverage; adapter: ApprovedProviderAdapter } {
   validateCoverageRegistry(registry);
@@ -135,7 +137,8 @@ export function resolveCountryCoverage(
     candidate.status === 'enabled' &&
     candidate.countryCodes.includes(coverage.countryCode) &&
     candidate.productIds.includes(coverage.productId) &&
-    candidate.assuranceLevels.includes(request.assuranceLevel));
+    candidate.assuranceLevels.includes(request.assuranceLevel) &&
+    (request.verificationKind === undefined || candidate.capabilities?.verificationKinds.includes(request.verificationKind) === true));
   if (!adapter) throw new CoverageUnavailableError();
   return { coverage, adapter };
 }
