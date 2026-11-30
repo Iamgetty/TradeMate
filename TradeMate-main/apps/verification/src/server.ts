@@ -33,7 +33,7 @@ export interface VerificationServerRuntime {
   nativeVerificationStages?: readonly NativeVerificationStage[];
   /** Owner/security-approved, independently evaluated engine records; mandatory when native engines run in production. */
   nativeEngineQualifications?: readonly EngineQualificationRecord[];
-  /** Explicit topology contract. Process-local mode is valid only for exactly one service process. */
+  /** Process-local mode is for development/test only; production requires shared distributed controls. */
   abuseControlMode?: 'distributed' | 'process-local-single-instance';
   /** Optional process-local in-flight limiter; it is never shared across processes. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
