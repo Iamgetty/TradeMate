@@ -110,6 +110,8 @@ Production launch requires all of the following, recorded and explicitly approve
 - [ ] Provider approval and successful sandbox/contract tests for the exact route.
 - [ ] Document/biometric engine qualification for every enabled stage, or explicit exclusion of unsupported checks.
 - [ ] CI green on the exact release commit, independent code review and signed artifact provenance.
+- [ ] Configure and verify branch protection requiring pull requests, independent CODEOWNERS review, the verification-platform security workflow as a required check, and restrictions on force-push/deletion. The CODEOWNERS file alone does not enforce review; no branch-protection change has been made.
+- [ ] Verify GitHub private vulnerability reporting is enabled and test the private reporting route; `SECURITY.md` documents the intended process but does not prove the repository setting is enabled.
 - [ ] Explicit deployment authorization for the target AWS and Cloudflare environments.
 
 **Current release posture:** engineering foundation only. No production issuer, provider, route, model qualification or infrastructure deployment is implied by this checklist. Until all applicable gates are checked and approved, keep verification execution disabled in production.
