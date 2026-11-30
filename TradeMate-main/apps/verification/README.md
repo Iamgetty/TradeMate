@@ -49,6 +49,14 @@ The `process-local-single-instance` setting selects bounded process-local defens
 
 No database, cache, queue, object storage, log store, Durable Object or other persistent operational state is introduced by this bootstrap.
 
+### Production evidence parser isolation
+
+Production requires `METADUSK_PARSER_SOCKET=/run/metadusk-evidence-parser/parser.sock`. The API sends only media type and base64 evidence bytes over a filesystem AF_UNIX socket and receives a one-byte structural-validation result. Production fails closed if this socket is not configured; it does not fall back to an inline child process. The explicit `METADUSK_PARSER_ALLOW_INLINE_CHILD=true` override is reserved for local development and CI smoke tests.
+
+Reference systemd units are provided in `deploy/systemd/`. The socket unit uses `Accept=yes` with at most two concurrent connections; each request starts a distinct parser service instance with a private network namespace, AF_UNIX-only address family, dedicated cgroup resource limits, read-only filesystem protections and a hard four-second lifetime. The service launches the existing native parser helper, which applies per-process rlimits and seccomp before running PDF.js/JPEG/PNG structural validation.
+
+These units are deployment templates, not an approved or deployed configuration. The selected AWS host must be separately approved and sized; the shared TradeMate staging host must not be used. Validate systemd version, socket permissions, cgroup v2 enforcement, no-network behavior, parser termination and peak memory under synthetic adversarial load. The host's journald configuration must also satisfy strict no-persistence (volatile-only, no remote forwarding); unit stdout is the IPC response and stderr is discarded, but systemd manager lifecycle records may otherwise remain.
+
 
 ## Intended minimal HTTP surface
 
