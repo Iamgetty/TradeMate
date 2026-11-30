@@ -1,8 +1,9 @@
 import type { CreateVerificationRequest } from './contracts.js';
 import type { NativeVerificationStage, NativeVerificationStageResult } from './native-verification-pipeline.js';
 import { parseTd3PassportMrz } from './mrz-td3.js';
+import { OperationAbortedError } from './operation-timeout.js';
 
-export type MrzTextExtractor = (request: CreateVerificationRequest) => Promise<string | null>;
+export type MrzTextExtractor = (request: CreateVerificationRequest, signal?: AbortSignal) => Promise<string | null>;
 
 /**
  * Adapts an injected OCR/MRZ text extractor to the document-detection stage.
@@ -12,9 +13,15 @@ export type MrzTextExtractor = (request: CreateVerificationRequest) => Promise<s
 export function createTd3MrzValidationStage(extractMrz: MrzTextExtractor, referenceDate: () => Date = () => new Date()): NativeVerificationStage {
   return {
     key: 'document_detection',
-    async run(request): Promise<NativeVerificationStageResult> {
+    async run(request, signal): Promise<NativeVerificationStageResult> {
+      if (signal?.aborted) throw new OperationAbortedError();
       let text: string | null;
-      try { text = await extractMrz(request); } catch { return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] }; }
+      try { text = await extractMrz(request, signal); }
+      catch (error) {
+        if (error instanceof OperationAbortedError || signal?.aborted) throw new OperationAbortedError();
+        return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
+      }
+      if (signal?.aborted) throw new OperationAbortedError();
       if (!text) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
       // TD3 is exactly two 44-character lines; reject oversized OCR output before parsing.
       if (text.length > 256) return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
