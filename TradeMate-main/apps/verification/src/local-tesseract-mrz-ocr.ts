@@ -141,24 +141,19 @@ export async function verifyLocalTesseractRuntimeAssets(
   }
 }
 
-function pngChunkCrc(image: Buffer, offset: number, length: number): number {
-  let crc = 0xffffffff;
-  for (let index = offset; index < offset + length; index += 1) {
-    crc ^= image[index]!;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
+const PNG_CRC_TABLE = new Uint32Array(256);
+for (let tableIndex = 0; tableIndex < PNG_CRC_TABLE.length; tableIndex += 1) {
+  let value = tableIndex;
+  for (let bit = 0; bit < 8; bit += 1) {
+    value = (value >>> 1) ^ (0xedb88320 & -(value & 1));
   }
-  return (crc ^ 0xffffffff) >>> 0;
+  PNG_CRC_TABLE[tableIndex] = value >>> 0;
 }
 
 function pngChunkCrc(image: Buffer, offset: number, length: number): number {
   let crc = 0xffffffff;
   for (let index = offset; index < offset + length; index += 1) {
-    crc ^= image[index]!;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
+    crc = PNG_CRC_TABLE[(crc ^ image[index]!) & 0xff]! ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
