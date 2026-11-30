@@ -30,11 +30,13 @@ const MAX_CONFIGURED_ISSUERS = 64;
 const MAX_JWKS_CACHE_TTL_MS = 3_600_000;
 const UNKNOWN_KID_REFRESH_COOLDOWN_MS = 30_000;
 function decode(segment: string): Buffer {
-  if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new OidcTokenValidationError();
-  return Buffer.from(segment, 'base64url');
+  if (!/^[A-Za-z0-9_-]+$/.test(segment) || segment.length % 4 === 1) throw new OidcTokenValidationError();
+  const decoded = Buffer.from(segment, 'base64url');
+  if (decoded.toString('base64url') !== segment) throw new OidcTokenValidationError();
+  return decoded;
 }
 function parse<T>(segment: string): T {
-  try { return JSON.parse(decode(segment).toString('utf8')) as T; }
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(decode(segment))) as T; }
   catch { throw new OidcTokenValidationError(); }
 }
 function secureUrl(value: string): boolean {
