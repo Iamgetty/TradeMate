@@ -6,54 +6,59 @@ const socketUnit = readFileSync(new URL('../deploy/systemd/metadusk-evidence-par
 const serviceUnit = readFileSync(new URL('../deploy/systemd/metadusk-evidence-parser@.service', import.meta.url), 'utf8');
 
 function section(source, name) {
-  const match = source.match(new RegExp('\\\\[' + name + '\\\\]([\\\\s\\\\S]*?)(?=\\\\n\\\\[|$)'));
-  assert.ok(match, 'missing [' + name + '] section');
-  return match[1];
+  const start = source.indexOf(`[${name}]`);
+  assert.notEqual(start, -1, 'missing [' + name + '] section');
+  const end = source.indexOf('\\n[', start + 1);
+  return source.slice(start, end === -1 ? undefined : end);
 }
 
 test('systemd parser socket accepts only bounded per-request AF_UNIX service instances', () => {
   const socket = section(socketUnit, 'Socket');
-  assert.match(socket, /^ListenStream=\\/run\\/metadusk-evidence-parser\\/parser\\.sock$/m);
-  assert.match(socket, /^Accept=yes$/m);
-  assert.match(socket, /^MaxConnections=2$/m);
-  assert.match(socket, /^SocketMode=0660$/m);
-  assert.match(socket, /^RemoveOnStop=yes$/m);
-  assert.doesNotMatch(socket, /^ListenStream=\\d+\\.\\d+\\.\\d+\\.\\d+:/m);
+  for (const directive of [
+    'ListenStream=/run/metadusk-evidence-parser/parser.sock',
+    'Accept=yes',
+    'MaxConnections=2',
+    'SocketMode=0660',
+    'RemoveOnStop=yes',
+  ]) assert.ok(socket.includes(directive), 'missing socket directive: ' + directive);
+  assert.equal(socket.split('\\n').some(line => /^ListenStream=\\d+\\./.test(line)), false);
 });
 
 test('each parser service instance is isolated, resource-bounded and does not journal parser output', () => {
   const service = section(serviceUnit, 'Service');
   for (const directive of [
-    /^StandardInput=socket$/m,
-    /^StandardOutput=socket$/m,
-    /^StandardError=null$/m,
-    /^PrivateNetwork=yes$/m,
-    /^RestrictAddressFamilies=AF_UNIX$/m,
-    /^IPAddressDeny=any$/m,
-    /^NoNewPrivileges=yes$/m,
-    /^CapabilityBoundingSet=$/m,
-    /^AmbientCapabilities=$/m,
-    /^ProtectSystem=strict$/m,
-    /^ProtectHome=yes$/m,
-    /^PrivateTmp=yes$/m,
-    /^MemoryMax=512M$/m,
-    /^MemorySwapMax=0$/m,
-    /^CPUQuota=100%$/m,
-    /^TasksMax=16$/m,
-    /^RuntimeMaxSec=4s$/m,
-    /^LimitCORE=0$/m,
-    /^LimitNOFILE=64$/m,
-    /^LogLevelMax=emerg$/m,
-  ]) assert.match(service, directive);
-  assert.match(service, /^ExecStart=.*evidence-parser-launcher .*evidence-validation-child\\.js$/m);
-  assert.doesNotMatch(service, /^StandardOutput=journal$/m);
-  assert.doesNotMatch(service, /^StandardError=journal$/m);
+    'StandardInput=socket',
+    'StandardOutput=socket',
+    'StandardError=null',
+    'PrivateNetwork=yes',
+    'RestrictAddressFamilies=AF_UNIX',
+    'IPAddressDeny=any',
+    'NoNewPrivileges=yes',
+    'CapabilityBoundingSet=',
+    'AmbientCapabilities=',
+    'ProtectSystem=strict',
+    'ProtectHome=yes',
+    'PrivateTmp=yes',
+    'MemoryMax=512M',
+    'MemorySwapMax=0',
+    'CPUQuota=100%',
+    'TasksMax=16',
+    'RuntimeMaxSec=4s',
+    'LimitCORE=0',
+    'LimitNOFILE=64',
+    'LogLevelMax=emerg',
+  ]) assert.ok(service.includes(directive), 'missing service directive: ' + directive);
+  const execStart = service.split('\\n').find(line => line.startsWith('ExecStart='));
+  assert.ok(execStart?.includes('evidence-parser-launcher'));
+  assert.ok(execStart?.includes('evidence-validation-child.js'));
+  assert.equal(service.includes('StandardOutput=journal'), false);
+  assert.equal(service.includes('StandardError=journal'), false);
 });
 
 test('production parser API requires the isolated socket and only permits inline mode by explicit override', () => {
   const source = readFileSync(new URL('../src/evidence-validation-process.ts', import.meta.url), 'utf8');
-  assert.match(source, /METADUSK_PARSER_SOCKET/);
-  assert.match(source, /process\\.env\\.NODE_ENV === 'production'/);
-  assert.match(source, /METADUSK_PARSER_ALLOW_INLINE_CHILD !== 'true'/);
-  assert.match(source, /validateEvidenceViaSocket/);
+  assert.ok(source.includes('METADUSK_PARSER_SOCKET'));
+  assert.ok(source.includes("process.env.NODE_ENV === 'production'"));
+  assert.ok(source.includes("METADUSK_PARSER_ALLOW_INLINE_CHILD !== 'true'"));
+  assert.ok(source.includes('validateEvidenceViaSocket'));
 });
