@@ -222,6 +222,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install deterministic synthetic fixture renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
       - name: Build API image without publishing
         run: docker build --file apps/verification/Dockerfile --tag metadusk-identity:smoke .
         working-directory: TradeMate-main
