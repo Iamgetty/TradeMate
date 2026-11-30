@@ -63,6 +63,18 @@ Authenticated verification requests also use process-local defense-in-depth limi
 Verification requests accept bounded base64 evidence in memory only: maximum four evidence items, 5 MiB each and 10 MiB total; the HTTP body is capped at 14 MiB. The initial request contract covers KYC (government ID, face match and liveness), KYB (business registration/ownership) and biometric checks. Other catalogue products remain proposals without request/provider implementations. Responses use `Cache-Control: no-store`; request-body buffers are cleared where practical and evidence references are discarded after execution. Request bodies, authorization headers, identity values and raw provider responses must never be logged. Managed runtimes do not guarantee physical memory erasure.
 
 
+### Shared abuse controls and container smoke test
+
+The API now accepts a `DistributedAbuseControl` runtime boundary for an atomic shared tenant request-rate decision and a global/per-tenant execution lease. The HTTP handler derives the keys from validated signed OIDC claims, fails closed if the injected backend errors, and releases acquired leases on success or error. **Production requires this shared control to be injected**; the current main entrypoint does not configure an implementation, so the verification endpoint remains unavailable in production until a reviewed backend is integrated. Process-local limits remain a second defense.
+
+The backing shared-counter/lease system has not been selected or activated. It must be jointly reviewed for atomicity, TTL/lease recovery, failover, eviction, and short retention of operational counters. Cloudflare/AWS rate controls must not be mistaken for tenant/global limits unless they can safely derive trusted tenant context and provide the required atomic semantics.
+
+A non-publishing Docker build is available with `apps/verification/Dockerfile`. CI smoke-tests the image as a non-root user with a read-only root filesystem, bounded tmpfs, CPU/memory limits, health/readiness and catalogue checks, and confirms that an unconfigured verification request returns 503. The image is not published or deployed.
+
+PNG preflight now accepts valid ancillary chunks and verifies chunk CRCs, header fields, data-chunk ordering and termination. JPEG preflight validates frame/scan headers and dimensions. These are structural checks before the OCR decoder, **not full decoders or process-level parser isolation**. OCR worker termination deadlines are defense-in-depth; a dedicated sandboxed process, resource limits and a vetted decoder remain release gates.
+
+A qualification record template for document authenticity, face match, liveness and OCR is available at `../../docs/verification-platform/engine-qualification-template.md`. Synthetic-only tests are not production engine qualification.
+
 ## Native verification pipeline (initial integration)
 
 An opt-in native multi-stage orchestration path is now available for KYC `face_match` requests when four local stage engines are injected into the runtime:
