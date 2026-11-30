@@ -11,6 +11,40 @@ interface RateResponse { allowed: boolean; retryAfterSeconds: number }
 interface LeaseResponse { leaseId: string | null }
 
 function b64url(value: Buffer): string { return value.toString('base64url'); }
+async function readBoundedResponseBody(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) throw new Error('Shared abuse-control response was empty.');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error('Shared abuse-control response exceeded its limit.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('Shared abuse-control response was invalid.');
+  } finally {
+    bytes.fill(0);
+    chunks.forEach(chunk => chunk.fill(0));
+  }
+}
 function sign(secret: string, timestamp: string, nonce: string, path: string, body: string): string {
   const digest = createHash('sha256').update(body).digest('hex');
   return b64url(createHmac('sha256', secret).update(`${timestamp}\n${nonce}\n${path}\n${digest}`).digest());
@@ -62,9 +96,11 @@ export class CloudflareDistributedAbuseControl implements DistributedAbuseContro
     } catch {
       throw new Error('Shared abuse-control service unavailable.');
     }
-    if (!response.ok) throw new Error('Shared abuse-control service rejected the operation.');
-    const text = await response.text();
-    if (text.length > 1024) throw new Error('Shared abuse-control response exceeded its limit.');
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error('Shared abuse-control service rejected the operation.');
+    }
+    const text = await readBoundedResponseBody(response, 1024);
     try { return JSON.parse(text) as T; } catch { throw new Error('Shared abuse-control response was invalid.'); }
   }
 
