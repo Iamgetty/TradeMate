@@ -43,7 +43,7 @@ The accepted privacy requirement remains strict no-persistence (Option A). Ident
 
 ## Required next steps
 
-1. Keep the shared `trademate-staging-backend` host untouched for Metadusk; provision and approve a separate, adequately sized host only after explicit owner approval.
+1. Keep the shared `trademate-staging-backend` host untouched for Metadusk. Do **not** provision another EC2 host for Metadusk under the literal Option A rule until the owner has approved an infrastructure model that resolves unavoidable AWS EC2 basic-metric retention; a separate EC2 instance does not remove that platform telemetry.
 2. Resolve the AWS Organizations policy/access path needed for a complete read-only inventory, or obtain an owner-provided inventory for the remaining regions.
 3. Review Cloudflare HTTPS redirect and WAF posture with the TradeMate owner before making any changes. Confirm the custom-domain-to-`trademate-staging` mapping is intentional.
 4. Independently establish Cloudflare and AWS no-retention behavior for every relevant telemetry, support, security, and platform subsystem. `logpush=false` is not sufficient evidence.
