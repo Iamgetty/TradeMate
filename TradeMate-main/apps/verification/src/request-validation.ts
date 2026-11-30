@@ -1,4 +1,5 @@
 import type { CreateVerificationRequest, VerificationEvidence } from './contracts.js';
+import { hasValidImageContainer } from './evidence-format-validation.js';
 
 export class VerificationRequestValidationError extends Error {
   constructor() {
@@ -65,15 +66,16 @@ function decodedBase64Length(value: string): number | null {
 
 
 function hasDeclaredFileSignature(value: string, mediaType: string): boolean {
-  // Inspect only a short prefix; do not materialize another full evidence buffer.
-  const prefix = Buffer.from(value.slice(0, 24), 'base64');
-  if (mediaType === 'image/jpeg') {
-    return prefix.length >= 3 && prefix[0] === 0xff && prefix[1] === 0xd8 && prefix[2] === 0xff;
-  }
-  if (mediaType === 'image/png') {
-    return prefix.length >= 8 && prefix.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const decodedLength = decodedBase64Length(value);
+  if (decodedLength === null || decodedLength < 1 || decodedLength > MAX_EVIDENCE_BYTES) return false;
+  // JPEG and PNG are structurally checked with bounded parsers, including
+  // dimensions, segment/chunk boundaries, PNG CRCs and bounded decompression.
+  // PDF receives only an early header check here; adapters must fully parse it.
+  if (mediaType === 'image/jpeg' || mediaType === 'image/png') {
+    return hasValidImageContainer(Buffer.from(value, 'base64'), mediaType);
   }
   if (mediaType === 'application/pdf') {
+    const prefix = Buffer.from(value.slice(0, 24), 'base64');
     return prefix.length >= 5 && prefix.subarray(0, 5).toString('ascii') === '%PDF-';
   }
   return false;
