@@ -34,7 +34,7 @@ static int apply_network_seccomp(void) {
     BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
     BPF_STMT(BPF_LD | BPF_W | BPF_ABS, (unsigned int)offsetof(struct seccomp_data, nr)),
     DENY_SYSCALL(SYS_socket),
-    DENY_SYSCALL(SYS_socketpair),
+    /* socketpair is retained for local runtime IPC; it cannot reach a network. */
     DENY_SYSCALL(SYS_connect),
     DENY_SYSCALL(SYS_bind),
     DENY_SYSCALL(SYS_listen),
