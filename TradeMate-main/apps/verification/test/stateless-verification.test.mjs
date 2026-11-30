@@ -42,6 +42,24 @@ function setup(verify = async () => ({
   return { adapter, calls: () => calls };
 }
 
+test('selects a later approved adapter when the first lacks the requested kind', async () => {
+  const first = setup().adapter;
+  first.adapterKey = 'first';
+  first.key = 'first';
+  first.capabilities = { countryCodes: ['NG'], verificationKinds: ['business_registry'] };
+  const second = setup().adapter;
+  second.adapterKey = 'second';
+  second.key = 'second';
+  second.capabilities = { countryCodes: ['NG'], verificationKinds: ['government_id'] };
+  const registry = structuredClone(coverage);
+  registry.entries[0].approvedAdapterKeys = ['first', 'second'];
+  const result = await executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry, adapters: [first, second], now: () => new Date(fixed),
+  });
+  assert.equal(result.checks[0].source.provider, 'second');
+});
+
 test('executes one approved verification in memory and returns a normalized result without subject evidence', async () => {
   const submittedEvidence = request.evidence[0].data;
   const { adapter, calls } = setup(async () => ({
