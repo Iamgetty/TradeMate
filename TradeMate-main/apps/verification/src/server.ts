@@ -11,6 +11,7 @@ import { CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCov
 import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
+import { StatelessTenantConcurrencyLimiter } from './stateless-concurrency-limiter.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
 
 const API_VERSION = 'v1';
@@ -27,6 +28,8 @@ export interface VerificationServerRuntime {
   providerAdapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
   /** Optional native local engines; implementations must be vetted and no-retention. */
   nativeVerificationStages?: readonly NativeVerificationStage[];
+  /** Optional process-local in-flight limiter; edge-wide limits remain mandatory in production. */
+  concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
 }
 
 let cachedCatalogue: ProductCatalogue | undefined;
@@ -124,6 +127,7 @@ async function createVerification(
   productId: string,
   id: string,
   rateLimiter: StatelessTenantRateLimiter,
+  concurrencyLimiter: StatelessTenantConcurrencyLimiter,
 ): Promise<void> {
   if (!runtime) {
     discardRequestBody(request);
@@ -169,6 +173,15 @@ async function createVerification(
     return;
   }
 
+  const releaseConcurrency = concurrencyLimiter.acquire(authorization.tenantId);
+  if (!releaseConcurrency) {
+    response.setHeader('retry-after', '1');
+    sendError(response, 429, 'concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
+    request.resume();
+    return;
+  }
+
+  try {
   let body: unknown;
   try {
     body = await readJsonBody(request);
@@ -215,6 +228,9 @@ async function createVerification(
   } finally {
     clearSensitiveRequest(body);
   }
+  } finally {
+    releaseConcurrency();
+  }
 }
 
 async function route(
@@ -222,6 +238,7 @@ async function route(
   response: ServerResponse,
   runtime: VerificationServerRuntime | undefined,
   rateLimiter: StatelessTenantRateLimiter,
+  concurrencyLimiter: StatelessTenantConcurrencyLimiter,
 ): Promise<void> {
   const id = requestId();
   const method = request.method ?? 'GET';
@@ -230,7 +247,7 @@ async function route(
   const verificationMatch = /^\/v1\/products\/([a-z][a-z0-9-]{1,63})\/verifications$/.exec(url.pathname);
   if (verificationMatch) {
     if (method === 'POST') {
-      await createVerification(request, response, runtime, verificationMatch[1]!, id, rateLimiter);
+      await createVerification(request, response, runtime, verificationMatch[1]!, id, rateLimiter, concurrencyLimiter);
       return;
     }
     discardRequestBody(request);
@@ -297,8 +314,9 @@ async function route(
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
   const rateLimiter = new StatelessTenantRateLimiter();
+  const concurrencyLimiter = runtime?.concurrencyLimiter ?? new StatelessTenantConcurrencyLimiter();
   const server = createNodeServer((request, response) => {
-    void route(request, response, runtime, rateLimiter).catch(() => {
+    void route(request, response, runtime, rateLimiter, concurrencyLimiter).catch(() => {
       discardRequestBody(request);
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
