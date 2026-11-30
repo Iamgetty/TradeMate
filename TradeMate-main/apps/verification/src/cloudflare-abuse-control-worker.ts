@@ -43,7 +43,13 @@ async function authenticate(request: Request, secret: string, body: string): Pro
   const bodyHash = await sha256(body);
   const signed = encoder.encode(`${timestamp}\n${nonce}\n${path}\n${bodyHash}`);
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-  try { return await crypto.subtle.verify('HMAC', key, decodeBase64Url(signature), signed); } catch { return false; }
+  try {
+    const decoded = decodeBase64Url(signature);
+    const signatureBuffer = new ArrayBuffer(decoded.byteLength);
+    new Uint8Array(signatureBuffer).set(decoded);
+    decoded.fill(0);
+    return await crypto.subtle.verify('HMAC', key, signatureBuffer, signed);
+  } catch { return false; }
 }
 
 /** Cloudflare Worker entry point. Bind one Durable Object for a strongly consistent global quota domain. */
