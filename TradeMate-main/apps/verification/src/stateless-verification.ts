@@ -5,6 +5,7 @@ import { executeProviderCheck } from './provider-execution.js';
 import type { ProviderAdapter } from './provider-adapter.js';
 import { validateCreateVerificationRequest } from './request-validation.js';
 import { aggregateNativeOutcome, executeNativeVerificationPipeline, type NativeVerificationStage } from './native-verification-pipeline.js';
+import { assertEngineQualificationScope, type EngineQualificationRecord } from './engine-qualification.js';
 
 export interface StatelessVerificationOptions {
   /** Must come from a separately validated, trusted authorization context. */
@@ -15,6 +16,7 @@ export interface StatelessVerificationOptions {
   adapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
   /** Optional local engines; face_match requests use these when all four stages are installed. */
   nativeVerificationStages?: readonly NativeVerificationStage[];
+  nativeEngineQualifications?: readonly EngineQualificationRecord[];
   now?: () => Date;
 }
 
@@ -79,6 +81,10 @@ export async function executeStatelessVerification(
     // Native multi-stage path is opt-in through runtime injection. It currently
     // uses the bundled local passport MRZ OCR stage when explicitly injected; authenticity, face-match and liveness engines must still be supplied.
     if (options.productId === 'kyc' && request.kind === 'face_match' && options.nativeVerificationStages) {
+      if (process.env.NODE_ENV === 'production') {
+        assertEngineQualificationScope(options.nativeEngineQualifications ?? [], request.countryCode, options.productId,
+          request.evidence.map(item => item.type));
+      }
       const checks = await executeNativeVerificationPipeline(request, options.nativeVerificationStages, now);
       const completedAt = now();
       if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {

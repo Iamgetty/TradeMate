@@ -455,7 +455,7 @@ export function createIsolatedLocalTesseractTd3PassportStage(runtimeAssets: Loca
 
 /** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */
 export function createLocalTesseractTd3PassportStage(runtimeAssets: LocalOcrRuntimeAssets) {
-  return createTd3MrzValidationStage(createLocalTesseractMrzExtractor(undefined, { runtimeAssets }));
+  return createIsolatedLocalTesseractTd3PassportStage(runtimeAssets);
 }
 
 

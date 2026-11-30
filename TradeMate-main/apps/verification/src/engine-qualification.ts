@@ -14,7 +14,7 @@ export interface EngineQualificationRecord {
   approvedOperatingPointRef: string;
   corpusProvenanceRef: string;
   countryCodes: readonly string[];
-  documentTypes: readonly string[];
+  evidenceTypes: readonly string[];
   productIds: readonly string[];
   evaluatedAt: string;
   expiresAt: string;
@@ -72,7 +72,7 @@ export function assertProductionEngineQualifications(
         !nonEmptyReference(record.legalPrivacyApprovalRef) || !nonEmptyReference(record.approvedOperatingPointRef) ||
         !nonEmptyReference(record.corpusProvenanceRef) ||
         !validScope(record.countryCodes, /^[A-Z]{2}$/) ||
-        !validScope(record.documentTypes, /^[a-z][a-z0-9_-]{1,63}$/) ||
+        !validScope(record.evidenceTypes, /^[a-z][a-z0-9_-]{1,63}$/) ||
         !validScope(record.productIds, /^[a-z][a-z0-9-]{1,63}$/) ||
         !validDate(record.evaluatedAt) || !validDate(record.expiresAt) ||
         Date.parse(record.evaluatedAt) > now.getTime() || Date.parse(record.expiresAt) <= now.getTime() ||
@@ -82,6 +82,28 @@ export function assertProductionEngineQualifications(
         REQUIRED_METRICS[key].some(metric => !Number.isFinite(record.metrics[metric]) ||
           record.metrics[metric]! < 0 || record.metrics[metric]! > 1)) {
       throw new Error('A production native engine is missing current license, independent evaluation, scope or metric evidence.');
+    }
+  }
+}
+
+/** Enforce the qualified engine's declared jurisdiction, product and evidence scope per request. */
+export function assertEngineQualificationScope(
+  records: readonly EngineQualificationRecord[],
+  countryCode: string,
+  productId: string,
+  evidenceTypes: readonly string[],
+): void {
+  if (!Array.isArray(records) || records.length !== REQUIRED_STAGES.length ||
+      !/^[A-Z]{2}$/.test(countryCode) || !/^[a-z][a-z0-9-]{1,63}$/.test(productId) ||
+      !Array.isArray(evidenceTypes) || evidenceTypes.length === 0) {
+    throw new Error('Production engine qualification scope is unavailable.');
+  }
+  for (const key of REQUIRED_STAGES) {
+    const record = records.find(item => item?.stage === key);
+    if (!record || !record.countryCodes.includes(countryCode) ||
+        !record.productIds.includes(productId) ||
+        evidenceTypes.some(type => !record.evidenceTypes.includes(type))) {
+      throw new Error('The qualified engine is not approved for this country, product or evidence scope.');
     }
   }
 }

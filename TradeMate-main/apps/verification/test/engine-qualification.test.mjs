@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertProductionEngineQualifications } from '../dist/engine-qualification.js';
+import { assertEngineQualificationScope, assertProductionEngineQualifications } from '../dist/engine-qualification.js';
 
 const keys = ['document_detection', 'document_authenticity', 'face_match', 'liveness'];
 const metricSets = {
@@ -15,7 +15,7 @@ const makeRecords = () => keys.map(stage => ({
   decision: 'qualified', corpusClass: 'lawful_representative_independent', commercialUseApproved: true,
   licenseEvidenceRef: 'license-review-1', independentEvaluationRef: 'independent-report-1',
   legalPrivacyApprovalRef: 'privacy-approval-1', approvedOperatingPointRef: 'threshold-approval-1',
-  corpusProvenanceRef: 'corpus-provenance-1', countryCodes: ['NG'], documentTypes: ['passport'],
+  corpusProvenanceRef: 'corpus-provenance-1', countryCodes: ['NG'], evidenceTypes: ['government_id_front', 'selfie'],
   productIds: ['kyc'], evaluatedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-01T00:00:00.000Z',
   sampleCounts: { positive: 1000, negative: 1000 }, metrics: metricSets[stage],
 }));
@@ -48,4 +48,12 @@ test('does not treat synthetic-only corpus evidence as production qualification'
   const records = makeRecords();
   records[2].corpusClass = 'synthetic_only';
   assert.throws(() => assertProductionEngineQualifications(makeStages(), records, new Date('2026-11-30T00:00:00.000Z')));
+});
+
+test('production scope gate rejects country, product and evidence outside the independently qualified scope', () => {
+  const records = makeRecords();
+  assert.doesNotThrow(() => assertEngineQualificationScope(records, 'NG', 'kyc', ['government_id_front', 'selfie']));
+  assert.throws(() => assertEngineQualificationScope(records, 'GH', 'kyc', ['government_id_front', 'selfie']));
+  assert.throws(() => assertEngineQualificationScope(records, 'NG', 'kyb', ['government_id_front', 'selfie']));
+  assert.throws(() => assertEngineQualificationScope(records, 'NG', 'kyc', ['government_id_front', 'passport_pdf']));
 });
