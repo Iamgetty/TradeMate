@@ -206,6 +206,7 @@ async function createVerification(
   const rateLimit = rateLimiter.consume(authorization.tenantId);
   if (!rateLimit.allowed) {
     response.setHeader('retry-after', String(rateLimit.retryAfterSeconds));
+    closeRejectedRequest(request, response);
     sendError(response, 429, 'rate_limit_exceeded', 'The tenant request limit has been reached. Retry after the indicated interval.', id);
     return;
   }
@@ -213,6 +214,7 @@ async function createVerification(
   const releaseConcurrency = concurrencyLimiter.acquire(authorization.tenantId);
   if (!releaseConcurrency) {
     response.setHeader('retry-after', '1');
+    closeRejectedRequest(request, response);
     sendError(response, 429, 'concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
     return;
   }
