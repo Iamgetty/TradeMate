@@ -71,7 +71,7 @@ The backing shared-counter/lease system has not been selected or activated. It m
 
 A non-publishing Docker build is available with `apps/verification/Dockerfile`. CI smoke-tests the image as a non-root user with a read-only root filesystem, bounded tmpfs, CPU/memory limits, health/readiness and catalogue checks, and confirms that an unconfigured verification request returns 503. The image is not published or deployed.
 
-PNG preflight now accepts valid ancillary chunks and verifies chunk CRCs, header fields, data-chunk ordering and termination. JPEG preflight validates frame/scan headers and dimensions. These are structural checks before the OCR decoder, **not full decoders or process-level parser isolation**. OCR worker termination deadlines are defense-in-depth; a dedicated sandboxed process, resource limits and a vetted decoder remain release gates.
+PNG preflight now accepts valid ancillary chunks and verifies chunk CRCs, header fields, data-chunk ordering and termination. JPEG preflight validates frame/scan headers and dimensions. The production TD3 passport stage now runs the OCR decoder in a dedicated child OS process, sends only the selected image evidence over bounded stdin, caps child stdout, applies a 12-second parent deadline with SIGKILL, discards stderr, and sets a 256 MiB V8 heap ceiling. This is process separation and a heap bound, not a complete decoder sandbox: native/WASM allocations and CPU still require container/cgroup limits, and full format decoding/polyglot defenses remain open.
 
 A qualification record template for document authenticity, face match, liveness and OCR is available at `../../docs/verification-platform/engine-qualification-template.md`. Synthetic-only tests are not production engine qualification.
 

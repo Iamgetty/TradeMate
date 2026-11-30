@@ -1,4 +1,6 @@
 import { createWorker } from 'tesseract.js';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
@@ -370,6 +372,85 @@ export function createLocalTesseractMrzExtractor(
       await terminateWorker();
     }
   };
+}
+
+
+const MAX_CHILD_INPUT_BYTES = 7 * 1024 * 1024;
+const MAX_CHILD_OUTPUT_BYTES = 1024;
+const OCR_PROCESS_TIMEOUT_MS = 12_000;
+
+/**
+ * Runs OCR in a dedicated Node OS process. The child receives only the selected
+ * image evidence, not the subject, consent or the rest of the verification request.
+ * A hard parent deadline sends SIGKILL; child stdout is strictly bounded and stderr
+ * is discarded. The container/cgroup must still enforce the deployment memory/CPU cap.
+ */
+export function createIsolatedLocalTesseractMrzExtractor(
+  runtimeAssets: LocalOcrRuntimeAssets,
+  timeoutMs = OCR_PROCESS_TIMEOUT_MS,
+): MrzTextExtractor {
+  if (!runtimeAssets || !isAbsolute(runtimeAssets.manifestPath) || !isSha256(runtimeAssets.manifestSha256)) {
+    throw new TypeError('An absolute pinned local Tesseract manifest is required.');
+  }
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > OCR_PROCESS_TIMEOUT_MS) {
+    throw new RangeError('OCR process timeout must be between 1 and 12000 milliseconds.');
+  }
+  const childPath = fileURLToPath(new URL('./local-tesseract-mrz-ocr-child.js', import.meta.url));
+  return async request => {
+    const evidence = request.evidence.find(item => item.type === 'government_id_front');
+    if (!evidence || (evidence.mediaType !== 'image/jpeg' && evidence.mediaType !== 'image/png') ||
+        typeof evidence.data !== 'string' || evidence.data.length === 0 ||
+        evidence.data.length > MAX_BASE64_LENGTH ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(evidence.data)) return null;
+    const payload = JSON.stringify({ mediaType: evidence.mediaType, data: evidence.data });
+    if (Buffer.byteLength(payload, 'utf8') > MAX_CHILD_INPUT_BYTES) return null;
+    return await new Promise<string | null>(resolveResult => {
+      let settled = false;
+      let output = '';
+      let outputBytes = 0;
+      const child = spawn(process.execPath, ['--max-old-space-size=256', childPath], {
+        stdio: ['pipe', 'pipe', 'ignore'],
+        windowsHide: true,
+        env: {
+          PATH: process.env.PATH ?? '',
+          NODE_ENV: 'production',
+          METADUSK_OCR_MANIFEST_PATH: runtimeAssets.manifestPath,
+          METADUSK_OCR_MANIFEST_SHA256: runtimeAssets.manifestSha256,
+        },
+      });
+      const finish = (value: string | null, kill = false) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(deadline);
+        if (kill && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        resolveResult(value);
+      };
+      const deadline = setTimeout(() => finish(null, true), timeoutMs);
+      child.stdout.on('data', (chunk: Buffer) => {
+        outputBytes += chunk.length;
+        if (outputBytes > MAX_CHILD_OUTPUT_BYTES) {
+          finish(null, true);
+          return;
+        }
+        output += chunk.toString('utf8');
+      });
+      child.on('error', () => finish(null, true));
+      child.on('exit', code => {
+        if (code !== 0 || output.length === 0) { finish(null); return; }
+        try {
+          const parsed = JSON.parse(output) as { text?: unknown };
+          finish(typeof parsed.text === 'string' && parsed.text.length <= MAX_OCR_TEXT_LENGTH ? parsed.text : null);
+        } catch { finish(null); }
+      });
+      child.stdin.on('error', () => finish(null, true));
+      child.stdin.end(payload, 'utf8');
+    });
+  };
+}
+
+/** Production passport stage: bounded structural preflight followed by process-isolated OCR. */
+export function createIsolatedLocalTesseractTd3PassportStage(runtimeAssets: LocalOcrRuntimeAssets) {
+  return createTd3MrzValidationStage(createIsolatedLocalTesseractMrzExtractor(runtimeAssets));
 }
 
 /** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */

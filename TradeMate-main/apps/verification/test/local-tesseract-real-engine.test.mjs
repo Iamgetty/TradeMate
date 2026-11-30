@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorker } from 'tesseract.js';
 import {
+  createIsolatedLocalTesseractMrzExtractor,
   createLocalTesseractMrzExtractor,
   verifyLocalTesseractRuntimeAssets,
 } from '../dist/local-tesseract-mrz-ocr.js';
@@ -22,7 +23,7 @@ test('real local Tesseract engine exactly recognizes a matrix of non-personal sy
 
   const runtimeAssets = { manifestPath, manifestSha256 };
   await verifyLocalTesseractRuntimeAssets(runtimeAssets);
-  const extractor = createLocalTesseractMrzExtractor(undefined, { runtimeAssets });
+  const extractor = createIsolatedLocalTesseractMrzExtractor(runtimeAssets);
   const results = [];
 
   for (const variant of variants) {

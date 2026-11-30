@@ -38,7 +38,8 @@
 - [ ] For each provider/country/product route, obtain signed contract, legal basis, DPA, subprocessors, data-location/transfer approval, retention/deletion terms and security review.
 - [ ] Confirm exact product coverage, supported document types, evidence constraints, jurisdiction, service region, outage behavior and escalation path.
 - [ ] Perform complete file parsing and safe decoding before provider calls. Signature sniffing is only an early filter; reject malformed, truncated, polyglot, decompression-bomb and policy-incompatible files.
-- [ ] Run parser/decoder isolation and resource-limit tests. Keep parser errors generic and ensure they cannot echo input bytes or identifiers.
+- [x] Run production OCR in a dedicated child OS process with bounded evidence-only IPC, capped output, discarded stderr, a 12-second parent deadline/SIGKILL and a 256 MiB V8 heap ceiling. This is not a full decoder sandbox or per-process CPU/native-memory limit.
+- [ ] Add/verify container/cgroup resource limits for the parser process, full-format decoder validation, malformed/polyglot/decompression-bomb tests and adversarial process-kill/load tests. Keep parser errors generic and ensure they cannot echo input bytes or identifiers.
 - [ ] Run provider adapter contract tests proving validation-before-call, normalized allowlisted outputs, generic exception mapping, no logging/persistence, no retained request/response references and buffer/reference cleanup.
 - [ ] Use only provider-approved sandbox credentials and synthetic fixtures after explicit approval. Never put real identity evidence in development, CI or benchmark fixtures.
 - [ ] Keep each country/product route disabled until its own approval record and tested adapter are present.
