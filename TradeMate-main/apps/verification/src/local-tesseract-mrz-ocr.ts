@@ -450,7 +450,8 @@ export function createIsolatedLocalTesseractMrzExtractor(
 
 /** Production passport stage: bounded structural preflight followed by process-isolated OCR. */
 export function createIsolatedLocalTesseractTd3PassportStage(runtimeAssets: LocalOcrRuntimeAssets) {
-  return createTd3MrzValidationStage(createIsolatedLocalTesseractMrzExtractor(runtimeAssets));
+  const stage = createTd3MrzValidationStage(createIsolatedLocalTesseractMrzExtractor(runtimeAssets));
+  return { ...stage, engineId: 'tesseract.js', engineVersion: '7.0.0' };
 }
 
 /** Ready-to-inject local passport MRZ stage: Tesseract OCR followed by ICAO TD3 checks. */

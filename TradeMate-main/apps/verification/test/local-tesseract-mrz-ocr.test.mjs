@@ -144,6 +144,8 @@ test('composes the local MRZ stage only with all three distinct remaining engine
   const stages = createLocalTesseractTd3PassportStages([
     stage('document_authenticity'), stage('face_match'), stage('liveness'),
   ], runtimeAssets);
+  assert.equal(stages[0].engineId, 'tesseract.js');
+  assert.equal(stages[0].engineVersion, '7.0.0');
   assert.deepEqual(stages.map(item => item.key), [
     'document_detection', 'document_authenticity', 'face_match', 'liveness',
   ]);
