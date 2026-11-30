@@ -131,6 +131,25 @@ test('requires explicit HTTPS issuer and JWKS configuration', () => {
 });
 
 
+test('rejects IP-literal and local-network issuer or JWKS endpoints', () => {
+  const unsafe = [
+    'https://127.0.0.1/',
+    'https://2130706433/',
+    'https://[::1]/',
+    'https://localhost/',
+    'https://metadata.google.internal/',
+    'https://service.local/',
+  ];
+  for (const endpoint of unsafe) {
+    assert.throws(() => new OidcTokenValidator({
+      issuers: [{ issuer: endpoint, audience, jwksUri: 'https://login.example.test/jwks' }],
+    }));
+    assert.throws(() => new OidcTokenValidator({
+      issuers: [{ issuer, audience, jwksUri: endpoint }],
+    }));
+  }
+});
+
 test('JWKS fetch and provider HTTP failures are classified as infrastructure errors', async () => {
   const networkFailure = new OidcTokenValidator({
     issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
