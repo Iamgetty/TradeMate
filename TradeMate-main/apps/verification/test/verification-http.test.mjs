@@ -264,23 +264,42 @@ test('rejects excess in-flight work per authenticated tenant and releases the sl
       headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
       body: JSON.stringify(evidenceRequest),
     });
-    await entered;
-    const second = await fetch(`${base}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
-      body: JSON.stringify(evidenceRequest),
-    });
-    assert.equal(second.status, 429);
-    assert.equal(second.headers.get('retry-after'), '1');
-    assert.equal((await second.json()).error.code, 'concurrency_limit_exceeded');
-    finishResolve();
-    assert.equal((await first).status, 200);
-    const third = await fetch(`${base}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
-      body: JSON.stringify(evidenceRequest),
-    });
-    assert.equal(third.status, 200);
+    try {
+      // Fail promptly if request validation returns before provider execution.
+      // A bare wait here can strand the test server when an earlier stage fails.
+      const firstOutcome = await Promise.race([
+        entered.then(() => ({ entered: true })),
+        first.then(async (response) => ({
+          entered: false,
+          status: response.status,
+          body: await response.text(),
+        })),
+      ]);
+      assert.equal(
+        firstOutcome.entered,
+        true,
+        firstOutcome.entered ? undefined : `First request returned HTTP ${firstOutcome.status} before provider execution: ${firstOutcome.body}`,
+      );
+      const second = await fetch(`${base}/v1/products/kyc/verifications`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+        body: JSON.stringify(evidenceRequest),
+      });
+      assert.equal(second.status, 429);
+      assert.equal(second.headers.get('retry-after'), '1');
+      assert.equal((await second.json()).error.code, 'concurrency_limit_exceeded');
+      finishResolve();
+      assert.equal((await first).status, 200);
+      const third = await fetch(`${base}/v1/products/kyc/verifications`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+        body: JSON.stringify(evidenceRequest),
+      });
+      assert.equal(third.status, 200);
+    } finally {
+      // Ensure a failed assertion cannot leave the provider promise/server open.
+      finishResolve();
+    }
   });
 });
 
