@@ -13,8 +13,11 @@ The accepted privacy requirement remains strict no-persistence (Option A). Ident
 - The instance is a shared TradeMate staging host and is **not** an approved or suitable Metadusk parser-isolation host. Do not install the Metadusk parser profile on it.
 - The instance requires IMDSv2 tokens (`HttpTokens=required`) and has an encrypted 20 GiB gp3 root volume.
 - Its security group allows SSH from one IPv4 /32 source and allows unrestricted IPv4 egress (`0.0.0.0/0`). Egress restriction and dependency allowlisting remain unqualified.
+- A read-only CloudWatch `ListMetrics` query for the shared EC2 instance returned 23 standard `AWS/EC2` metric series, including CPU, network, EBS, metadata and status-check metrics. AWS documents EC2 basic monitoring as enabled by default and CloudWatch metric history as retained/aggregated for up to 15 months. These metrics belong to the existing TradeMate staging host, not a Metadusk workload, but demonstrate that a literal prohibition on all retained AWS metrics is not met by ordinary EC2 hosting.
+- CloudWatch Logs inventory in `eu-north-1` returned the existing TradeMate RDS PostgreSQL log group `/aws/rds/instance/trademate-db/postgresql`, with 2,173,884 stored bytes and no per-group retention period reported. AWS documents CloudWatch Logs as retained indefinitely by default when no retention is configured. No log contents were read. This is TradeMate infrastructure and is not approved for Metadusk.
 - EC2 instance inventory in other enabled regions was blocked by an explicit AWS Organizations service control policy denial for `ec2:DescribeInstances`. Therefore this is not a complete account-wide EC2 inventory and no conclusion is made about resources in those regions.
 - No dedicated Metadusk host, installed systemd parser socket profile, or production runtime qualification was verified.
+- References: [EC2 basic and detailed monitoring](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/manage-detailed-monitoring.html), [CloudWatch metric retention](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch_concepts.html), [CloudWatch Logs default retention](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Working-with-log-groups-and-streams.html).
 
 ## Cloudflare observations
 
