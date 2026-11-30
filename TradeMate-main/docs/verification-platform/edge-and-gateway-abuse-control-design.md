@@ -31,7 +31,7 @@ After OIDC validation and signed-claim authorization:
 - Keep counters bounded and short-lived. Do not store request bodies, evidence, tokens, customer identifiers or provider payloads in quota state.
 - The current in-process controls are defense-in-depth only: a 60 requests per 60 seconds fixed-window tenant limiter (at most 10,000 tenant entries), plus an in-flight execution limiter (32 process-wide and two per tenant by default). Both are process-local, reset on restart and do not coordinate across replicas. They are not distributed quotas or fleet-wide concurrency controls.
 
-A multi-instance tenant-wide quota is still a release blocker. The chosen gateway must enforce it using authenticated tenant context or an equivalent trusted identity signal. It must not trust a client-supplied tenant header. The design must be reviewed to ensure counters are transient operational metadata and do not become a durable identity or verification record.
+A multi-instance tenant-wide quota and fleet-wide concurrency ceiling are still release blockers. The chosen gateway must enforce them using authenticated tenant context or an equivalent trusted identity signal. It must not trust a client-supplied tenant header. The design must be reviewed to ensure counters are transient operational metadata and do not become a durable identity or verification record.
 
 ### 3. Provider execution limits
 
