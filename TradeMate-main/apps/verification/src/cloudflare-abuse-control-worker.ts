@@ -59,10 +59,11 @@ export default {
     const path = new URL(request.url).pathname;
     if (request.method !== 'POST' || !['/v1/consume', '/v1/acquire', '/v1/release'].includes(path)) return json({ error: 'not_found' }, 404);
     if (typeof env.METADUSK_ABUSE_HMAC_SECRET !== 'string' || env.METADUSK_ABUSE_HMAC_SECRET.length < 32 || env.METADUSK_ABUSE_HMAC_SECRET.length > 512) return json({ error: 'not_configured' }, 503);
-    const length = Number(request.headers.get('content-length') ?? '0');
-    if (!Number.isSafeInteger(length) || length < 2 || length > 2048) return json({ error: 'invalid_request' }, 400);
+    const declaredLength = request.headers.get('content-length');
+    if (declaredLength !== null && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 2048)) return json({ error: 'invalid_request' }, 400);
     const body = await request.text();
-    if (new TextEncoder().encode(body).length > 2048 || !(await authenticate(request, env.METADUSK_ABUSE_HMAC_SECRET, body))) {
+    const bodyLength = new TextEncoder().encode(body).length;
+    if (bodyLength < 2 || bodyLength > 2048 || !(await authenticate(request, env.METADUSK_ABUSE_HMAC_SECRET, body))) {
       return json({ error: 'unauthorized' }, 401);
     }
     const id = env.ABUSE_CONTROL.idFromName('metadusk-global-abuse-control-v1');
