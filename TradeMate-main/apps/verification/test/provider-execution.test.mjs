@@ -94,6 +94,24 @@ test('best-effort scrubs adapter-owned raw response graphs and binary buffers', 
   assert.equal(retainedResponse.source.provider, '');
 });
 
+test('scrubs provider strings nested in mixed arrays before returning', async () => {
+  const writes = [];
+  const mixed = new Proxy(['array-secret-one', { nested: 'array-secret-two' }, 'array-secret-three'], {
+    set(target, property, value, receiver) {
+      if (/^\\d+$/.test(String(property))) writes.push([String(property), value]);
+      return Reflect.set(target, property, value, receiver);
+    },
+  });
+  const retainedResponse = {
+    ...structuredClone(validResult),
+    rawPayload: { mixed },
+  };
+  const result = await executeProviderCheck(mockAdapter(async () => retainedResponse), request, context);
+  assert.equal(result.outcome, 'verified');
+  assert.deepEqual(writes, [['0', ''], ['2', '']]);
+  assert.deepEqual(retainedResponse.rawPayload.mixed, []);
+});
+
 test('best-effort scrubs invalid provider output before returning a generic failure', async () => {
   const retainedResponse = {
     ...structuredClone(validResult),
