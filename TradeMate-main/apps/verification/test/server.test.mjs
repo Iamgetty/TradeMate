@@ -169,7 +169,7 @@ test('rejects oversized declared bodies without draining the upload', async () =
         'Connection: keep-alive',
         '',
         '',
-      ].join('\\r\\n')));
+      ].join('\r\n')));
     });
     assert.match(response, /^HTTP\/1\.1 413/m);
     assert.match(response, /connection: close/i);
