@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVerificationServer } from '../dist/server.js';
+import { createSyntheticJpeg } from './synthetic-jpeg.mjs';
 import { OidcTokenValidationError } from '../dist/oidc-token-validation.js';
 import { ProviderEvidenceValidationError } from '../dist/provider-adapter.js';
 import { StatelessTenantConcurrencyLimiter } from '../dist/stateless-concurrency-limiter.js';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
+const validJpeg = createSyntheticJpeg().toString('base64');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
 const registry = {
   version: 'test-v1',
@@ -22,7 +24,7 @@ const evidenceRequest = {
   countryCode: 'NG',
   subject: { reference: 'integrator-private-reference', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/' }],
+  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: validJpeg }],
 };
 const identity = {
   issuer: 'https://issuer.example.test/', subject: 'integrator-backend',
@@ -36,7 +38,7 @@ const adapter = {
   capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
   async validateEvidence() {},
   async verify(request) {
-    assert.equal(request.evidence[0].data, '/9j/');
+    assert.equal(request.evidence[0].data, validJpeg);
     return {
       check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
       checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
@@ -111,7 +113,7 @@ test('executes an authorized request and returns no submitted identity evidence'
     const payload = await response.json();
     assert.equal(payload.verification.outcome, 'verified');
     assert.equal(JSON.stringify(payload).includes('integrator-private-reference'), false);
-    assert.equal(JSON.stringify(payload).includes('/9j/'), false);
+    assert.equal(JSON.stringify(payload).includes(validJpeg), false);
   });
 });
 
