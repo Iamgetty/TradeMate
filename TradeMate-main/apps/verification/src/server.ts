@@ -10,6 +10,7 @@ import { VerificationRequestValidationError, isVerificationKindSupportedByProduc
 import { EvidenceParserUnavailableError } from './evidence-validation-process.js';
 import { CoverageUnavailableError, isCoverageReviewCurrent, validateCoverageRegistry, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { loadVerificationRuntimeFromEnv } from './runtime-config.js';
+import { clearSensitiveMemory } from './sensitive-memory.js';
 import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
@@ -135,18 +136,7 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 function clearSensitiveRequest(value: unknown): void {
-  if (!value || typeof value !== 'object') return;
-  if ('subject' in value && value.subject && typeof value.subject === 'object' &&
-      'reference' in value.subject && typeof value.subject.reference === 'string') {
-    (value.subject as { reference: string }).reference = '';
-  }
-  if ('evidence' in value && Array.isArray(value.evidence)) {
-    for (const item of value.evidence) {
-      if (item && typeof item === 'object' && 'data' in item && typeof item.data === 'string') {
-        (item as { data: string }).data = '';
-      }
-    }
-  }
+  clearSensitiveMemory(value);
 }
 
 async function createVerification(
