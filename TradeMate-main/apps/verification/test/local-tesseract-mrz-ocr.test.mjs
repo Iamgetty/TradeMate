@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
 
 const mrz = [
   'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
@@ -63,6 +64,40 @@ test('rejects PDF input before creating an OCR worker', async () => {
   });
   assert.equal(await extractor(request('application/pdf')), null);
   assert.equal(created, false);
+});
+
+test('accepts structurally valid PNG ancillary chunks and rejects damaged chunk CRC before OCR', async () => {
+  const validPng = createSyntheticMrzPng('baseline');
+  let created = 0;
+  const mrzOutput = [
+    'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
+    'L898902C36UTO7408122F1204159ZE184226B<<<<<10',
+  ].join('\\n');
+  const extractor = createLocalTesseractMrzExtractor(async () => {
+    created += 1;
+    return {
+      recognize: async () => ({ data: { text: mrzOutput } }),
+      terminate: async () => undefined,
+    };
+  });
+  assert.equal(await extractor(request('image/png', validPng)), mrzOutput);
+  assert.equal(created, 1);
+
+  const corruptPng = Buffer.from(validPng);
+  const idatType = corruptPng.indexOf(Buffer.from('IDAT'));
+  assert.ok(idatType >= 4);
+  const chunkLength = corruptPng.readUInt32BE(idatType - 4);
+  const crcOffset = idatType + 4 + chunkLength;
+  corruptPng[crcOffset] ^= 0xff;
+  let corruptCreated = false;
+  const rejectingExtractor = createLocalTesseractMrzExtractor(async () => {
+    corruptCreated = true;
+    throw new Error('CRC-invalid PNG must not reach OCR');
+  });
+  assert.equal(await rejectingExtractor(request('image/png', corruptPng)), null);
+  assert.equal(corruptCreated, false);
+  validPng.fill(0);
+  corruptPng.fill(0);
 });
 
 test('rejects JPEGs without a complete scan and PNGs without chunk termination before OCR', async () => {
