@@ -12,6 +12,14 @@ async function withServer(fn) {
   finally { await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); }
 }
 
+test('configures bounded HTTP header, body and keep-alive deadlines', () => {
+  const server = createVerificationServer();
+  assert.equal(server.headersTimeout, 10_000);
+  assert.equal(server.requestTimeout, 30_000);
+  assert.equal(server.keepAliveTimeout, 5_000);
+  server.close();
+});
+
 test('liveness and readiness endpoints respond independently', async () => {
   await withServer(async (base) => {
     const live = await fetch(`${base}/health/live`);

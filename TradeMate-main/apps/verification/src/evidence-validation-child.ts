@@ -49,6 +49,14 @@ function hasEntries(value: unknown): boolean {
  */
 async function validatePdf(bytes: Buffer): Promise<boolean> {
   if (bytes.length < 16 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') return false;
+  // PDF readers may ignore arbitrary bytes after %%EOF. Reject that ambiguity
+  // so a valid document cannot carry a second trailing payload/polyglot.
+  const eofMarker = Buffer.from('%%EOF', 'ascii');
+  const eofOffset = bytes.lastIndexOf(eofMarker);
+  if (eofOffset < 0) return false;
+  for (const byte of bytes.subarray(eofOffset + eofMarker.length)) {
+    if (![0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20].includes(byte)) return false;
+  }
   let task: ReturnType<typeof getDocument> | undefined;
   try {
     task = getDocument({

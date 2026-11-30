@@ -110,27 +110,34 @@ jobs:
       - name: Start read-only, non-root container
         run: |
           docker run --detach --rm --name metadusk-identity-smoke \
-            --publish 127.0.0.1:18080:8080 \
             --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
             --memory 768m --memory-swap 768m --cpus 1 --pids-limit 128 \
             --security-opt no-new-privileges --cap-drop ALL --ulimit core=0:0 \
             metadusk-identity:smoke
-      - name: Validate health, catalogue, and disabled verification fail-closed
+      - name: Validate health, catalogue, and disabled verification fail-closed without network access
         run: |
           for _ in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:18080/health/live >/dev/null; then break; fi
+            if docker exec --user node metadusk-identity-smoke node -e "fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
             sleep 2
           done
-          curl --fail --silent http://127.0.0.1:18080/health/ready >/dev/null
-          curl --fail --silent http://127.0.0.1:18080/v1/products | grep -q '"products"'
-          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
-            --request POST http://127.0.0.1:18080/v1/products/kyc/verifications)
-          test "$status" = "503"
-      - name: Qualify bounded runtime under synthetic concurrency
+          docker exec --user node metadusk-identity-smoke node -e "
+            const base='http://127.0.0.1:8080';
+            const run=async()=>{
+              const ready=await fetch(base+'/health/ready');
+              if(!ready.ok) throw new Error('readiness failed');
+              const products=await fetch(base+'/v1/products');
+              const catalogue=await products.json();
+              if(!products.ok || !Array.isArray(catalogue.products)) throw new Error('catalogue failed');
+              const verification=await fetch(base+'/v1/products/kyc/verifications',{method:'POST'});
+              if(verification.status!==503) throw new Error('verification must remain disabled');
+            };
+            run().catch(()=>process.exit(1));
+          "
+      - name: Qualify bounded runtime under synthetic concurrency in isolated network namespace
         working-directory: TradeMate-main
-        env:
-          METADUSK_QUALIFICATION_BASE_URL: http://127.0.0.1:18080
-        run: node apps/verification/scripts/qualify-container-runtime.mjs
+        run: |
+          docker cp apps/verification/scripts/qualify-container-runtime.mjs metadusk-identity-smoke:/tmp/qualify-container-runtime.mjs
+          docker exec --user node --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke node /tmp/qualify-container-runtime.mjs
       - name: Check post-load container memory headroom
         run: |
           memory_pct=$(docker stats --no-stream --format '{{.MemPerc}}' metadusk-identity-smoke | tr -d '%')

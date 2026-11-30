@@ -415,7 +415,7 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
     });
   });
   server.headersTimeout = 10_000;
-  server.requestTimeout = 120_000;
+  server.requestTimeout = 30_000;
   server.keepAliveTimeout = 5_000;
   server.maxHeadersCount = 100;
   return server;

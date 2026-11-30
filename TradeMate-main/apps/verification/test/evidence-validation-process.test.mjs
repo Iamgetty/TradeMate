@@ -126,6 +126,17 @@ test('rejects PDF embedded-file attachments', async () => {
   }
 });
 
+test('rejects arbitrary trailing payload after the PDF end marker', async () => {
+  const polyglot = Buffer.concat([createSyntheticPdf(), Buffer.from('MZ executable payload')]);
+  try {
+    assert.equal(await validateEvidenceInIsolatedProcess([
+      { type: 'government_id_front', mediaType: 'application/pdf', data: polyglot.toString('base64') },
+    ]), false);
+  } finally {
+    polyglot.fill(0);
+  }
+});
+
 test('rejects PDF documents above the page-count ceiling', async () => {
   const tooManyPages = createSyntheticPdf({ pageCount: 21 });
   try {
