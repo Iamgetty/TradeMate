@@ -37,3 +37,10 @@ test('verification service source has no durable filesystem write primitives', a
     assert.doesNotMatch(source, forbiddenWriteCalls, path);
   }
 });
+
+test('verification service manifest has no persistence or object-storage dependencies', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const dependencies = { ...manifest.dependencies, ...manifest.devDependencies };
+  const forbidden = /^(?:pg|postgres|mysql2?|redis|ioredis|sqlite3|better-sqlite3|@aws-sdk\\/client-(?:s3|dynamodb|sqs|kinesis)|@google-cloud\\/storage|@azure\\/storage-blob)$/;
+  for (const name of Object.keys(dependencies)) assert.doesNotMatch(name, forbidden, name);
+});
