@@ -87,13 +87,13 @@ export function validateCoverageRegistry(registry: CountryCoverageRegistry): voi
         typeof entry.effectiveFrom !== 'string' || !Number.isFinite(Date.parse(entry.effectiveFrom)) ||
         typeof entry.reviewedAt !== 'string' || !Number.isFinite(Date.parse(entry.reviewedAt)) ||
         !Array.isArray(entry.supportedSubjectTypes) || entry.supportedSubjectTypes.length === 0 ||
-        !entry.supportedSubjectTypes.every((type) => type === 'person' || type === 'business') ||
+        !entry.supportedSubjectTypes.every((type: unknown) => type === 'person' || type === 'business') ||
         new Set(entry.supportedSubjectTypes).size !== entry.supportedSubjectTypes.length ||
         !Array.isArray(entry.assuranceLevels) || entry.assuranceLevels.length === 0 ||
-        !entry.assuranceLevels.every((level) => typeof level === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(level)) ||
+        !entry.assuranceLevels.every((level: unknown) => typeof level === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(level)) ||
         new Set(entry.assuranceLevels).size !== entry.assuranceLevels.length ||
         !Array.isArray(entry.approvedAdapterKeys) || entry.approvedAdapterKeys.length > 64 ||
-        !entry.approvedAdapterKeys.every((key) => typeof key === 'string' && /^[a-z][a-z0-9-]{1,63}$/.test(key)) ||
+        !entry.approvedAdapterKeys.every((key: unknown) => typeof key === 'string' && /^[a-z][a-z0-9-]{1,63}$/.test(key)) ||
         new Set(entry.approvedAdapterKeys).size !== entry.approvedAdapterKeys.length ||
         !entry.approvals || typeof entry.approvals !== 'object' ||
         !approvalKeys.every((key) => typeof entry.approvals[key] === 'boolean')) {
