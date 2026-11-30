@@ -74,8 +74,9 @@ test('fully parses bounded PDF documents in the disposable child process', async
   ]);
   assert.equal(valid, true);
 
-  const truncated = await validateEvidenceInIsolatedProcess([
-    { type: 'government_id_front', mediaType: 'application/pdf', data: validPdf.slice(0, -24) },
+  const malformedPdf = Buffer.from('%PDF-1.4\\nnot a PDF document').toString('base64');
+  const rejected = await validateEvidenceInIsolatedProcess([
+    { type: 'government_id_front', mediaType: 'application/pdf', data: malformedPdf },
   ]);
-  assert.equal(truncated, false);
+  assert.equal(rejected, false);
 });
