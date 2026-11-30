@@ -15,6 +15,7 @@ import { StatelessTenantConcurrencyLimiter } from './stateless-concurrency-limit
 import type { DistributedAbuseControl, DistributedConcurrencyLease } from './distributed-abuse-control.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
 import { assertProductionEngineQualifications, type EngineQualificationRecord } from './engine-qualification.js';
+import { createCloudflareDistributedAbuseControlFromEnv } from './cloudflare-abuse-control.js';
 
 const API_VERSION = 'v1';
 const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -357,13 +358,35 @@ async function route(
 }
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
-  if (process.env.NODE_ENV === 'production' && runtime?.nativeVerificationStages) {
-    assertProductionEngineQualifications(runtime.nativeVerificationStages, runtime.nativeEngineQualifications ?? []);
+  // Resolve the shared edge limiter once at process startup. A partial
+  // endpoint/secret pair throws here rather than silently falling back to
+  // process-local limits in a production deployment.
+  const effectiveRuntime = runtime
+    ? {
+        ...runtime,
+        distributedAbuseControl: runtime.distributedAbuseControl ?? createCloudflareDistributedAbuseControlFromEnv(),
+      }
+    : undefined;
+
+  if (process.env.NODE_ENV === 'production') {
+    // Do not report a healthy production process that can only return 503 for
+    // every verification request. The issuer, coverage registry and provider
+    // adapters must be injected by an approved runtime bootstrap.
+    if (!effectiveRuntime) throw new Error('A fully configured verification runtime is required in production.');
+    if (!effectiveRuntime.distributedAbuseControl) {
+      throw new Error('Cloudflare distributed abuse controls are required in production.');
+    }
+    if (effectiveRuntime.nativeVerificationStages) {
+      assertProductionEngineQualifications(
+        effectiveRuntime.nativeVerificationStages,
+        effectiveRuntime.nativeEngineQualifications ?? [],
+      );
+    }
   }
   const rateLimiter = new StatelessTenantRateLimiter();
-  const concurrencyLimiter = runtime?.concurrencyLimiter ?? new StatelessTenantConcurrencyLimiter();
+  const concurrencyLimiter = effectiveRuntime?.concurrencyLimiter ?? new StatelessTenantConcurrencyLimiter();
   const server = createNodeServer((request, response) => {
-    void route(request, response, runtime, rateLimiter, concurrencyLimiter).catch(() => {
+    void route(request, response, effectiveRuntime, rateLimiter, concurrencyLimiter).catch(() => {
       discardRequestBody(request);
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');

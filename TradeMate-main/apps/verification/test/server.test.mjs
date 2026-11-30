@@ -125,3 +125,81 @@ test('HEAD requests are bodyless across all public routes and error responses', 
     }
   });
 });
+
+
+test('production startup refuses an unconfigured runtime instead of reporting false readiness', () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.throws(() => createVerificationServer(), /fully configured verification runtime/);
+    assert.throws(() => createVerificationServer({
+      oidcValidator: { validate: async () => { throw new Error('not used'); } },
+      coverageRegistry: { version: 'test', entries: [] },
+      providerAdapters: [],
+    }), /Cloudflare distributed abuse controls/);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
+test('production runtime resolves Cloudflare abuse controls from environment at startup', async () => {
+  const previous = {
+    nodeEnv: process.env.NODE_ENV,
+    endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
+    secret: process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET,
+    fetch: globalThis.fetch,
+  };
+  const calls = [];
+  process.env.NODE_ENV = 'production';
+  process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://abuse.example.test';
+  process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = 'test-secret-that-is-at-least-thirty-two-characters';
+  globalThis.fetch = async (url) => {
+    const path = new URL(url).pathname;
+    calls.push(path);
+    if (path.endsWith('/consume')) return Response.json({ allowed: true, retryAfterSeconds: 60 });
+    if (path.endsWith('/acquire')) return Response.json({ leaseId: '123e4567-e89b-12d3-a456-426614174000' });
+    return Response.json({ released: true });
+  };
+  let server;
+  try {
+    const runtime = {
+      oidcValidator: {
+        validate: async () => ({
+          issuer: 'https://issuer.example.test',
+          subject: 'service-account',
+          expiresAt: Math.floor(Date.now() / 1000) + 300,
+          tenantId: 'tenant-a',
+          productIds: ['kyc'],
+          scopes: ['verification:create'],
+        }),
+      },
+      coverageRegistry: { version: 'test', entries: [] },
+      providerAdapters: [],
+    };
+    server = createVerificationServer(runtime);
+  } finally {
+    globalThis.fetch = previous.fetch;
+    if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous.nodeEnv;
+    if (previous.endpoint === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
+    else process.env.METADUSK_CF_ABUSE_CONTROL_URL = previous.endpoint;
+    if (previous.secret === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
+    else process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = previous.secret;
+  }
+
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer a.b.c', 'content-type': 'text/plain' },
+      body: 'ignored',
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(calls, ['/v1/consume', '/v1/acquire', '/v1/release']);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
