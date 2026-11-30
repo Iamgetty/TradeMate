@@ -60,8 +60,16 @@ function clearRequest(request: CreateVerificationRequest): void {
   }
 }
 
-function clearStageOutput(value: unknown): void {
-  if (!value || typeof value !== 'object') return;
+function clearStageOutput(
+  value: unknown,
+  seen = new WeakSet<object>(),
+  depth = 0,
+  budget = { visited: 0 },
+): void {
+  if (!value || typeof value !== 'object' || depth > 32 || budget.visited >= 10_000) return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  budget.visited += 1;
   try {
     if (ArrayBuffer.isView(value)) {
       new Uint8Array(value.buffer, value.byteOffset, value.byteLength).fill(0);
@@ -76,17 +84,15 @@ function clearStageOutput(value: unknown): void {
       if (typeof descriptor.value === 'string') {
         if (descriptor.writable) Reflect.set(value, key, '');
       } else if (Array.isArray(descriptor.value)) {
-        for (let index = 0; index < descriptor.value.length; index += 1) {
-          if (typeof descriptor.value[index] === 'string') descriptor.value[index] = '';
-          else clearStageOutput(descriptor.value[index]);
-        }
+        for (const item of descriptor.value) clearStageOutput(item, seen, depth + 1, budget);
+        if (descriptor.value.every(item => typeof item === 'string')) descriptor.value.fill('');
         descriptor.value.length = 0;
       } else {
-        clearStageOutput(descriptor.value);
+        clearStageOutput(descriptor.value, seen, depth + 1, budget);
       }
     }
   } catch {
-    // Stage-owned objects may be frozen or non-mutable.
+    // Stage-owned objects may be frozen, proxied or non-mutable.
   }
 }
 
