@@ -195,6 +195,23 @@ test('aborts provider work when the bounded execution deadline expires', async (
   assert.equal(signal.aborted, true);
 });
 
+test('aborts provider validation and execution when the caller disconnects', async () => {
+  const controller = new AbortController();
+  let providerSignal;
+  const adapter = {
+    ...mockAdapter(),
+    async verify(_request, _context, signal) {
+      providerSignal = signal;
+      return new Promise(() => {});
+    },
+  };
+  const pending = executeProviderCheck(adapter, request, context, 10_000, controller.signal);
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, error => error.name === 'OperationAbortedError');
+  assert.equal(providerSignal.aborted, true);
+});
+
 test('scrubs provider output that resolves after its execution deadline', async () => {
   let resolveVerify;
   const retained = {
