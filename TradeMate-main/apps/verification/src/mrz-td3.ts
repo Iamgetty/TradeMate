@@ -47,8 +47,11 @@ function isCalendarDateValid(raw: string, referenceDate: Date): boolean {
   const yy = Number(raw.slice(0, 2));
   const month = Number(raw.slice(2, 4));
   const day = Number(raw.slice(4, 6));
-  const century = Math.floor(referenceDate.getUTCFullYear() / 100) * 100;
+  const currentYear = referenceDate.getUTCFullYear();
+  const century = Math.floor(currentYear / 100) * 100;
+  const oldestAllowedYear = currentYear - 120;
   return [century - 100 + yy, century + yy, century + 100 + yy].some(year => {
+    if (year < oldestAllowedYear || year > currentYear) return false;
     const date = new Date(Date.UTC(year, month - 1, day));
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   });
