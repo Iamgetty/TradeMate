@@ -303,7 +303,7 @@ test('uses injected distributed tenant controls and releases a lease after verif
   await withServer(runtime({ distributedAbuseControl }), async (base) => {
     const response = await fetch(`${base}/v1/products/kyc/verifications`, {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + 'x".repeat(20), 'content-type': 'application/json' },
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
       body: JSON.stringify(evidenceRequest),
     });
     assert.equal(response.status, 200);
@@ -322,7 +322,7 @@ test('rejects a distributed rate decision before processing and never leases den
   await withServer(runtime({ distributedAbuseControl }), async (base) => {
     const response = await fetch(`${base}/v1/products/kyc/verifications`, {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + 'x".repeat(20), 'content-type': 'application/json' },
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
       body: JSON.stringify(evidenceRequest),
     });
     assert.equal(response.status, 429);
@@ -339,7 +339,7 @@ test('fails closed in production when shared abuse controls are not configured',
     await withServer(runtime(), async (base) => {
       const response = await fetch(`${base}/v1/products/kyc/verifications`, {
         method: 'POST',
-        headers: { authorization: 'Bearer ' + 'x".repeat(20), 'content-type': 'application/json' },
+        headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
         body: JSON.stringify(evidenceRequest),
       });
       assert.equal(response.status, 503);
