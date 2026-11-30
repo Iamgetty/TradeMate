@@ -22,13 +22,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: verification-platform-${{ github.event.pull_request.number || github.ref }}
+  group: verification-platform-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   verification-service:
     name: Verification service typecheck and tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -130,3 +131,8 @@ jobs:
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --request POST http://127.0.0.1:18080/v1/products/kyc/verifications)
           test "$status" = "503"
+      - name: Qualify bounded runtime under synthetic concurrency
+        working-directory: TradeMate-main
+        env:
+          METADUSK_QUALIFICATION_BASE_URL: http://127.0.0.1:18080
+        run: node apps/verification/scripts/qualify-container-runtime.mjs
