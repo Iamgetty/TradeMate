@@ -22,7 +22,8 @@ async function readBoundedResponseBody(response: Response, maxBytes: number): Pr
       if (done) break;
       total += value.byteLength;
       if (total > maxBytes) {
-        await reader.cancel();
+        value.fill(0);
+        await reader.cancel().catch(() => undefined);
         throw new Error('Shared abuse-control response exceeded its limit.');
       }
       chunks.push(value);
