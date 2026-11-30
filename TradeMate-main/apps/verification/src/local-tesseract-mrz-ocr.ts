@@ -152,12 +152,25 @@ function pngChunkCrc(image: Buffer, offset: number, length: number): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+function pngChunkCrc(image: Buffer, offset: number, length: number): number {
+  let crc = 0xffffffff;
+  for (let index = offset; index < offset + length; index += 1) {
+    crc ^= image[index]!;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 function readPngDimensions(image: Buffer): { width: number; height: number } | null {
   if (image.length < 45 || !image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return null;
   let offset = 8;
   let width = 0;
   let height = 0;
+  let colorType = -1;
   let seenHeader = false;
+  let seenPalette = false;
   let seenData = false;
   let dataEnded = false;
   let seenEnd = false;
@@ -172,10 +185,21 @@ function readPngDimensions(image: Buffer): { width: number; height: number } | n
       if (type !== 'IHDR' || length !== 13) return null;
       width = image.readUInt32BE(offset + 8);
       height = image.readUInt32BE(offset + 12);
+      const bitDepth = image[offset + 16]!;
+      colorType = image[offset + 17]!;
+      const validDepths: Readonly<Record<number, readonly number[]>> = {
+        0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16],
+      };
+      if (width <= 0 || height <= 0 || !validDepths[colorType]?.includes(bitDepth) ||
+          image[offset + 18] !== 0 || image[offset + 19] !== 0 || (image[offset + 20] !== 0 && image[offset + 20] !== 1)) return null;
       seenHeader = true;
     } else if (type === 'IHDR') return null;
+    if (type === 'PLTE') {
+      if (seenPalette || seenData || length < 3 || length > 768 || length % 3 !== 0 || colorType === 0 || colorType === 4) return null;
+      seenPalette = true;
+    }
     if (type === 'IDAT') {
-      if (length === 0 || dataEnded) return null;
+      if (length === 0 || dataEnded || (colorType === 3 && !seenPalette)) return null;
       seenData = true;
     } else if (seenData && type !== 'IEND') {
       dataEnded = true;
@@ -240,7 +264,7 @@ function readJpegDimensions(image: Buffer): { width: number; height: number } | 
 
 function readImageDimensions(image: Buffer, mediaType: string): { width: number; height: number } | null {
   const dimensions = mediaType === 'image/png' ? readPngDimensions(image) : readJpegDimensions(image);
-  if (!dimensions || dimensions.width > MAX_IMAGE_DIMENSION || dimensions.height > MAX_IMAGE_DIMENSION ||
+  if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0 || dimensions.width > MAX_IMAGE_DIMENSION || dimensions.height > MAX_IMAGE_DIMENSION ||
       dimensions.width * dimensions.height > MAX_IMAGE_PIXELS) return null;
   return dimensions;
 }
