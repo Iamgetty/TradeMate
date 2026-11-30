@@ -5,10 +5,11 @@ on:
     branches: [feat/standalone-verification-platform]
     paths:
       - 'TradeMate-main/apps/verification/package.json'
+      - 'TradeMate-main/apps/verification/package-lock.json'
       - '.github/workflows/verification-lockfile.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: verification-lockfile-${{ github.ref }}
@@ -22,16 +23,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: feat/standalone-verification-platform
-          persist-credentials: true
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24.22.1
           cache: npm
           cache-dependency-path: TradeMate-main/apps/verification/package-lock.json
-      - name: Generate lockfile from pinned service manifest
-        working-directory: TradeMate-main/apps/verification
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install deterministic synthetic fixture renderer
         run: |
           sudo apt-get update
@@ -58,16 +56,3 @@ jobs:
             METADUSK_TESSERACT_ASSET_MANIFEST_PATH="$METADUSK_TESSERACT_ASSET_OUTPUT/runtime-assets.json" \
             METADUSK_TESSERACT_ASSET_MANIFEST_SHA256="$manifest_digest" \
             node --test test/local-tesseract-real-engine.test.mjs
-      - name: Commit generated lockfile
-        run: |
-          if [ -z "$(git status --porcelain -- TradeMate-main/apps/verification/package-lock.json)" ]; then
-            echo "Verification lockfile is already current."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add TradeMate-main/apps/verification/package-lock.json
-          git commit -m "Pin verification service dependency tree"
-          git fetch origin feat/standalone-verification-platform
-          git rebase origin/feat/standalone-verification-platform
-          git push origin HEAD:feat/standalone-verification-platform
