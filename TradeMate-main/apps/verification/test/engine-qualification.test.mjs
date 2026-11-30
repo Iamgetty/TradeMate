@@ -17,7 +17,7 @@ const makeRecords = () => keys.map(stage => ({
   legalPrivacyApprovalRef: 'privacy-approval-1', approvedOperatingPointRef: 'threshold-approval-1',
   corpusProvenanceRef: 'corpus-provenance-1', countryCodes: ['NG'], evidenceTypes: ['government_id_front', 'selfie'],
   productIds: ['kyc'], evaluatedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-01T00:00:00.000Z',
-  sampleCounts: { positive: 1000, negative: 1000 }, metrics: metricSets[stage],
+  sampleCounts: { positive: 1000, negative: 1000 }, metrics: { ...metricSets[stage] },
   approvedMetricThresholds: stage === 'document_detection'
     ? { characterAccuracy: 0.95, exactLineAccuracy: 0.95, mrzChecksumSuccessRate: 0.95 }
     : Object.fromEntries(Object.keys(metricSets[stage]).map(key => [key, 0.1])),
