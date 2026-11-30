@@ -1,8 +1,8 @@
 name: Verification platform validation
 
 on:
-  pull_request:
-    branches: [main]
+  push:
+    branches: [feat/standalone-verification-platform]
     paths:
       - 'TradeMate-main/apps/verification/**'
       - 'TradeMate-main/packages/verification-cli/**'
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: verification-platform-${{ github.event.pull_request.number || github.ref_name }}
+  group: verification-platform-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
