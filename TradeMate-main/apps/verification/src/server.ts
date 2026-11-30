@@ -7,7 +7,8 @@ import { OidcTokenValidator, OidcTokenInfrastructureError, OidcTokenValidationEr
 import { authorizeStatelessVerification, StatelessAuthorizationError } from './stateless-authorization.js';
 import { executeStatelessVerification } from './stateless-verification.js';
 import { VerificationRequestValidationError } from './request-validation.js';
-import { CoverageUnavailableError, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
+import { CoverageUnavailableError, validateCoverageRegistry, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
+import { loadVerificationRuntimeFromEnv } from './runtime-config.js';
 import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
@@ -33,7 +34,9 @@ export interface VerificationServerRuntime {
   nativeVerificationStages?: readonly NativeVerificationStage[];
   /** Owner/security-approved, independently evaluated engine records; mandatory when native engines run in production. */
   nativeEngineQualifications?: readonly EngineQualificationRecord[];
-  /** Optional process-local in-flight limiter; edge-wide limits remain mandatory in production. */
+  /** Explicit topology contract. Process-local mode is valid only for exactly one service process. */
+  abuseControlMode?: 'distributed' | 'process-local-single-instance';
+  /** Optional process-local in-flight limiter; it is never shared across processes. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
   /** Required in production: atomically shared tenant rate and concurrency controls. */
   distributedAbuseControl?: DistributedAbuseControl;
@@ -173,7 +176,7 @@ async function createVerification(
   }
 
   const distributedAbuseControl = runtime.distributedAbuseControl;
-  if (process.env.NODE_ENV === 'production' && !distributedAbuseControl) {
+  if (process.env.NODE_ENV === 'production' && !distributedAbuseControl && runtime.abuseControlMode !== 'process-local-single-instance') {
     discardRequestBody(request);
     sendError(response, 503, 'distributed_abuse_control_unavailable', 'Verification is not configured for distributed abuse controls.', id);
     return;
@@ -315,10 +318,26 @@ async function route(
   if (url.pathname === '/health/ready') {
     try {
       await loadCatalogue();
-      sendJson(response, 200, { status: 'ready', checks: { productCatalogue: 'ok' }, requestId: id }, method === 'HEAD');
+      sendJson(response, 200, { status: 'ready', checks: { productCatalogue: 'ok' }, verificationRuntime: runtime ? 'configured' : 'disabled', requestId: id }, method === 'HEAD');
     } catch {
-      sendJson(response, 503, { status: 'not_ready', checks: { productCatalogue: 'unavailable' }, requestId: id }, method === 'HEAD');
+      sendJson(response, 503, { status: 'not_ready', checks: { productCatalogue: 'unavailable' }, verificationRuntime: runtime ? 'configured' : 'disabled', requestId: id }, method === 'HEAD');
     }
+    return;
+  }
+  if (url.pathname === '/health/verification-ready') {
+    const liveRoutes = runtime?.coverageRegistry.entries.filter((entry) =>
+      entry.status === 'live' && entry.approvals.legal && entry.approvals.providerContract &&
+      entry.approvals.security && entry.approvals.operations && entry.approvals.privacyAndTransfer &&
+      entry.approvedAdapterKeys.some((key) => runtime.providerAdapters.some((adapter) =>
+        adapter.adapterKey === key && adapter.status === 'enabled' &&
+        adapter.countryCodes.includes(entry.countryCode) && adapter.productIds.includes(entry.productId)))
+    ).length ?? 0;
+    const ready = Boolean(runtime && liveRoutes > 0);
+    sendJson(response, ready ? 200 : 503, {
+      status: ready ? 'ready' : 'not_ready',
+      checks: { runtime: runtime ? 'configured' : 'disabled', approvedLiveRoutes: liveRoutes },
+      requestId: id,
+    }, method === 'HEAD');
     return;
   }
   if (url.pathname === '/v1/products') {
@@ -358,11 +377,16 @@ async function route(
 }
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
-  // Resolve the shared edge limiter once at process startup. A partial
-  // endpoint/secret pair throws here rather than silently falling back to
-  // process-local limits in a production deployment.
-  let effectiveRuntime = runtime;
-  if (runtime && !runtime.distributedAbuseControl) {
+  // Process-local mode is an explicit single-process topology declaration, not
+  // a distributed quota/replay guarantee. Never silently select it in production.
+  const abuseControlMode = runtime?.abuseControlMode ?? 'distributed';
+  if (abuseControlMode !== 'distributed' && abuseControlMode !== 'process-local-single-instance') {
+    throw new Error('METADUSK_ABUSE_CONTROL_MODE must be distributed or process-local-single-instance.');
+  }
+  if (runtime) validateCoverageRegistry(runtime.coverageRegistry);
+  // Resolve shared controls only when distributed mode was explicitly selected.
+  let effectiveRuntime = runtime ? { ...runtime, abuseControlMode } : undefined;
+  if (effectiveRuntime && !effectiveRuntime.distributedAbuseControl && abuseControlMode === 'distributed') {
     const configuredAbuseControl = createCloudflareDistributedAbuseControlFromEnv();
     if (configuredAbuseControl) {
       effectiveRuntime = { ...runtime, distributedAbuseControl: configuredAbuseControl };
@@ -403,7 +427,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number.parseInt(process.env.PORT ?? '8080', 10);
   const host = process.env.HOST ?? '0.0.0.0';
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
-  const server = createVerificationServer();
+  const runtime = loadVerificationRuntimeFromEnv();
+  const server = createVerificationServer(runtime);
   server.listen(port, host, () => process.stdout.write(`Metadusk Identity service listening on ${host}:${port}\\n`));
   const shutdown = () => server.close(() => process.exit(0));
   process.on('SIGTERM', shutdown);

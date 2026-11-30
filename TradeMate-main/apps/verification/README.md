@@ -36,6 +36,20 @@ npm start
 
 The service listens on `0.0.0.0:8080` by default. Set `PORT` and `HOST` to override.
 
+### Runtime configuration and single-instance mode
+
+The executable now composes its OIDC validator and country coverage registry from two explicit JSON environment variables:
+
+- `METADUSK_OIDC_ISSUERS_JSON`: an array of HTTPS issuer, audience and JWKS URI allowlists.
+- `METADUSK_COVERAGE_REGISTRY_JSON`: the validated metadata-only country/product coverage registry.
+
+Both must be supplied together. Invalid or partial configuration stops startup. The bootstrap deliberately registers **zero provider adapters**; configuration alone cannot approve a provider or make a country route live. The `/health/verification-ready` endpoint returns 503 until at least one fully approved live coverage entry is backed by an enabled, compatible adapter. The ordinary `/health/ready` endpoint continues to report process/catalogue readiness separately.
+
+For an explicitly approved one-process deployment only, set `METADUSK_ABUSE_CONTROL_MODE=process-local-single-instance`. This opts into the existing bounded in-memory tenant limiter (60 requests/minute by default), global concurrency ceiling (32) and per-tenant ceiling (2). It is **not** distributed rate limiting, durable replay protection or a multi-replica guarantee; the service must run as exactly one process/replica. Limits reset on restart. Do not set this mode behind multiple service replicas. The default mode remains `distributed`, which requires the configured shared-control implementation in production.
+
+No database, cache, queue, object storage, log store, Durable Object or other persistent operational state is introduced by this bootstrap.
+
+
 ## Intended minimal HTTP surface
 
 | Method | Path | Purpose |

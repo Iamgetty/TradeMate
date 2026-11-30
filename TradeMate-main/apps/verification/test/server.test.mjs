@@ -115,7 +115,7 @@ test('HEAD requests return GET-equivalent headers without a response body', asyn
 
 test('HEAD requests are bodyless across all public routes and error responses', async () => {
   await withServer(async (base) => {
-    for (const route of ['/health/live', '/health/ready', '/v1/products', '/v1/products/kyc/versions', '/v1/products/not-a-product/versions', '/not-found']) {
+    for (const route of ['/health/live', '/health/ready', '/health/verification-ready', '/v1/products', '/v1/products/kyc/versions', '/v1/products/not-a-product/versions', '/not-found']) {
       const get = await fetch(`${base}${route}`);
       const head = await fetch(`${base}${route}`, { method: 'HEAD' });
       assert.equal(head.status, get.status, `status mismatch for ${route}`);
@@ -210,6 +210,56 @@ test('production runtime resolves Cloudflare abuse controls from environment at 
     });
     assert.equal(response.status, 400);
     assert.deepEqual(calls, ['/v1/consume', '/v1/acquire', '/v1/release']);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+
+test('production permits process-local abuse controls only with an explicit single-instance runtime mode', async () => {
+  const previous = {
+    nodeEnv: process.env.NODE_ENV,
+    endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
+    secret: process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET,
+    mode: process.env.METADUSK_ABUSE_CONTROL_MODE,
+  };
+  process.env.NODE_ENV = 'production';
+  delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
+  delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
+  process.env.METADUSK_ABUSE_CONTROL_MODE = 'process-local-single-instance';
+  const runtime = {
+    abuseControlMode: 'process-local-single-instance',
+    oidcValidator: { validate: async () => ({
+      issuer: 'https://issuer.example.test', subject: 'service-account',
+      expiresAt: Math.floor(Date.now() / 1000) + 300, tenantId: 'tenant-a',
+      productIds: ['kyc'], scopes: ['verification:create'],
+    }) },
+    coverageRegistry: { version: 'test', entries: [] },
+    providerAdapters: [],
+  };
+  let server;
+  try {
+    server = createVerificationServer(runtime);
+  } finally {
+    if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous.nodeEnv;
+    if (previous.endpoint === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
+    else process.env.METADUSK_CF_ABUSE_CONTROL_URL = previous.endpoint;
+    if (previous.secret === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
+    else process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = previous.secret;
+    if (previous.mode === undefined) delete process.env.METADUSK_ABUSE_CONTROL_MODE;
+    else process.env.METADUSK_ABUSE_CONTROL_MODE = previous.mode;
+  }
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
+      body: 'ignored',
+    });
+    assert.equal(response.status, 400, 'request must pass the production abuse-control gate and reach body validation');
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
