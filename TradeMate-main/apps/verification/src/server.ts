@@ -325,13 +325,13 @@ async function route(
     return;
   }
   if (url.pathname === '/health/verification-ready') {
-    const liveRoutes = runtime?.coverageRegistry.entries.filter((entry) =>
+    const liveRoutes = runtime ? runtime.coverageRegistry.entries.filter((entry) =>
       entry.status === 'live' && entry.approvals.legal && entry.approvals.providerContract &&
       entry.approvals.security && entry.approvals.operations && entry.approvals.privacyAndTransfer &&
       entry.approvedAdapterKeys.some((key) => runtime.providerAdapters.some((adapter) =>
         adapter.adapterKey === key && adapter.status === 'enabled' &&
         adapter.countryCodes.includes(entry.countryCode) && adapter.productIds.includes(entry.productId)))
-    ).length ?? 0;
+    ).length : 0;
     const ready = Boolean(runtime && liveRoutes > 0);
     sendJson(response, ready ? 200 : 503, {
       status: ready ? 'ready' : 'not_ready',

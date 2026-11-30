@@ -43,14 +43,13 @@ export function loadVerificationRuntimeFromEnv(
 ): VerificationServerRuntime | undefined {
   const issuerJson = env.METADUSK_OIDC_ISSUERS_JSON;
   const coverageJson = env.METADUSK_COVERAGE_REGISTRY_JSON;
-  if (issuerJson === undefined && coverageJson === undefined) return undefined;
-  if (issuerJson === undefined || coverageJson === undefined) {
-    throw new Error('Both METADUSK_OIDC_ISSUERS_JSON and METADUSK_COVERAGE_REGISTRY_JSON are required together.');
-  }
-
   const mode = env.METADUSK_ABUSE_CONTROL_MODE ?? 'distributed';
   if (mode !== 'distributed' && mode !== 'process-local-single-instance') {
     throw new Error('METADUSK_ABUSE_CONTROL_MODE must be distributed or process-local-single-instance.');
+  }
+  if (issuerJson === undefined && coverageJson === undefined) return undefined;
+  if (issuerJson === undefined || coverageJson === undefined) {
+    throw new Error('Both METADUSK_OIDC_ISSUERS_JSON and METADUSK_COVERAGE_REGISTRY_JSON are required together.');
   }
 
   const issuers = readIssuerConfigurations(parseJson(issuerJson, 'METADUSK_OIDC_ISSUERS_JSON'));

@@ -240,7 +240,17 @@ test('production permits process-local abuse controls only with an explicit sing
   let server;
   try {
     server = createVerificationServer(runtime);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
+      body: 'ignored',
+    });
+    assert.equal(response.status, 400, 'request must pass the production abuse-control gate and reach body validation');
   } finally {
+    if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous.nodeEnv;
     if (previous.endpoint === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
@@ -249,18 +259,5 @@ test('production permits process-local abuse controls only with an explicit sing
     else process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = previous.secret;
     if (previous.mode === undefined) delete process.env.METADUSK_ABUSE_CONTROL_MODE;
     else process.env.METADUSK_ABUSE_CONTROL_MODE = previous.mode;
-  }
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
-      body: 'ignored',
-    });
-    assert.equal(response.status, 400, 'request must pass the production abuse-control gate and reach body validation');
-  } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
 });
