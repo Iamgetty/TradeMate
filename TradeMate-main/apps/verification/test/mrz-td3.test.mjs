@@ -72,7 +72,7 @@ test('rejects a future birth date even with checksum-valid MRZ fields', () => {
   second[43] = mrzCheck(
     second.slice(0, 10).join('') + second.slice(13, 20).join('') + second.slice(21, 43).join(''),
   );
-  const parsed = parseTd3PassportMrz(lines[0] + '\\n' + second.join(''), new Date('2026-11-29T00:00:00Z'));
+  const parsed = parseTd3PassportMrz(lines[0] + '\n' + second.join(''), new Date('2026-11-29T00:00:00Z'));
   assert.ok(parsed);
   assert.ok(Object.values(parsed.checks).every(Boolean));
   assert.equal(parsed.birthDateCalendarValid, false);
