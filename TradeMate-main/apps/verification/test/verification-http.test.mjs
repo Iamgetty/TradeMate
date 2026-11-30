@@ -103,14 +103,7 @@ test('rejects a signed identity without the requested product grant', async () =
 });
 
 test('executes an authorized request and returns no submitted identity evidence', async () => {
-  let providerCalled = false;
-    await withServer(runtime({
-      distributedAbuseControl: {
-        async consumeRequest() { return { allowed: true, retryAfterSeconds: 0 }; },
-        async acquireExecution() { return { async release() {} }; },
-      },
-      providerAdapters: [{ ...adapter, async verify() { providerCalled = true; throw new Error('must not execute'); } }],
-    }), async (base) => {
+  await withServer(runtime(), async (base) => {
     const response = await fetch(`${base}/v1/products/kyc/verifications`, {
       method: 'POST', headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
       body: JSON.stringify(evidenceRequest),
