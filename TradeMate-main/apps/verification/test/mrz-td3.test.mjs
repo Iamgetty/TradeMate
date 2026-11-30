@@ -49,6 +49,20 @@ test('marks a checksum-valid passport expired using the supplied reference date'
   assert.equal(parsed.valid, false);
 });
 
+test('rejects implausibly distant future expiry centuries', () => {
+  const lines = validSample.split('\\n');
+  const second = lines[1].split('');
+  second.splice(21, 6, ...'991231');
+  second[27] = mrzCheck(second.slice(21, 27).join(''));
+  second[43] = mrzCheck(
+    second.slice(0, 10).join('') + second.slice(13, 20).join('') + second.slice(21, 43).join(''),
+  );
+  const parsed = parseTd3PassportMrz(lines[0] + '\\n' + second.join(''), new Date('2026-11-29T00:00:00Z'));
+  assert.ok(parsed);
+  assert.equal(parsed.expiryDateCalendarValid, false);
+  assert.equal(parsed.valid, false);
+});
+
 test('rejects invalid calendar expiry dates', () => {
   const invalidCalendar = validSample.replace('120415', '321399');
   const parsed = parseTd3PassportMrz(invalidCalendar, new Date('2026-11-29T00:00:00Z'));
