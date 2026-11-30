@@ -24,7 +24,7 @@
 
 ## 3. Edge and runtime abuse controls
 
-- [ ] No approved stateless shared tenant rate-limit/fleet-wide concurrency backend exists yet. The prior SQLite-backed Durable Object design was removed because it violates the no-persistence requirement; production remains blocked until a compliant alternative is qualified.
+- [ ] No approved shared tenant rate-limit/fleet-wide concurrency backend exists. The PR still contains an unapproved SQLite-backed Cloudflare Durable Object prototype and Wrangler manifest; these have **not** been removed, deployed or configured. SQLite-backed Durable Object storage conflicts with the current no-persistence rule. See `docs/verification-platform/architecture-decision-abuse-controls.md`; production remains blocked pending an explicit owner decision.
 - [ ] Evaluate stateless edge protections (IP/network limits, TLS, WAF and origin restriction) without deploying or enabling persistent shared state. These edge protections alone do not satisfy authenticated tenant quotas or fleet-wide concurrency.
 - [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools. The service now has process-local in-flight ceilings (32 global / two per tenant by default); these do not replace distributed edge/gateway controls.
 - [ ] Enforce request-body, evidence-count, per-file and aggregate byte limits at the edge and again in the service.
