@@ -243,6 +243,13 @@ async function createVerification(
     return;
   }
 
+  const abortController = new AbortController();
+  const abortOnRequest = () => abortController.abort();
+  const abortOnResponseClose = () => { if (!response.writableEnded) abortController.abort(); };
+  request.once('aborted', abortOnRequest);
+  response.once('close', abortOnResponseClose);
+  if (request.aborted || response.destroyed) abortController.abort();
+
   try {
   let body: unknown;
   try {
@@ -268,6 +275,7 @@ async function createVerification(
       adapters: runtime.providerAdapters,
       ...(runtime.nativeVerificationStages ? { nativeVerificationStages: runtime.nativeVerificationStages } : {}),
       ...(runtime.nativeEngineQualifications ? { nativeEngineQualifications: runtime.nativeEngineQualifications } : {}),
+      signal: abortController.signal,
     });
     sendJson(response, 200, { apiVersion: API_VERSION, verification: result, requestId: id });
   } catch (error) {
@@ -292,6 +300,8 @@ async function createVerification(
     clearSensitiveRequest(body);
   }
   } finally {
+    request.removeListener('aborted', abortOnRequest);
+    response.removeListener('close', abortOnResponseClose);
     releaseConcurrency();
     if (distributedLease) await distributedLease.release().catch(() => undefined);
   }
@@ -414,6 +424,7 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
   const concurrencyLimiter = effectiveRuntime?.concurrencyLimiter ?? new StatelessTenantConcurrencyLimiter();
   const server = createNodeServer((request, response) => {
     void route(request, response, effectiveRuntime, rateLimiter, concurrencyLimiter).catch(() => {
+      if (request.aborted || response.destroyed) return;
       discardRequestBody(request);
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
