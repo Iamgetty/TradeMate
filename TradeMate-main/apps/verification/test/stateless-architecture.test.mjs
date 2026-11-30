@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const sourceRoot = fileURLToPath(new URL('../src/', import.meta.url));
 const forbiddenStorageImports = /(?:from|require\s*\()\s*['"](?:pg|postgres|mysql2?|redis|ioredis|sqlite3|better-sqlite3|@aws-sdk\/client-(?:s3|dynamodb|sqs|kinesis)|@google-cloud\/storage|@azure\/storage-blob)(?:\/[^'"]*)?['"]/;
-const forbiddenWriteImports = /import\s*\{[^}]*\b(?:writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|mkdir|mkdirSync)\b[^}]*\}\s*from\s*['"]node:fs(?:\/promises)?['"]/s;
-const forbiddenWriteCalls = /\b(?:writeFileSync|appendFileSync|createWriteStream)\s*\(/;
+const forbiddenWriteImports = /import\s*\{[^}]*\b(?:writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|mkdir|mkdirSync|rm|rmSync|unlink|unlinkSync|rename|renameSync)\b[^}]*\}\s*from\s*['"]node:fs(?:\/promises)?['"]/s;
+const forbiddenWriteCalls = /\b(?:writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|mkdir|mkdirSync|rm|rmSync|unlink|unlinkSync|rename|renameSync)\s*\(/;
 
 async function listTypeScriptFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
