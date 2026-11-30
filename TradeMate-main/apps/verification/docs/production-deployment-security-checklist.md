@@ -76,7 +76,7 @@
 - [ ] Because Docker is not installed, choose and approve a native systemd deployment profile before staging. Do not share the existing 2 GiB host with Metadusk until the 768 MiB CI limit, existing service/runner usage and required operational headroom have been validated together. No new instance or paid compute is approved by this checklist.
 - [ ] Use least-privilege IAM roles and workload identity; no long-lived access keys in images, repository files or CI logs.
 - [ ] Store only operational secrets in an approved secret manager. Identity evidence and provider payloads are never secrets to be archived there.
-- [x] Pin both verification Docker build stages to the official Node 24.22.1 Bookworm-slim multi-architecture image index digest; CI rebuild qualification must pass on the pinned digest before release.
+- [x] Pin both verification Docker build stages to the official Node 24.22.1 Trixie-slim multi-architecture image index digest; CI rebuild qualification must pass on the pinned digest before release.
 - [x] Generate SPDX 2.3 dependency SBOMs for the verification service, SDK and CLI in CI and upload them as a 14-day CI artifact. Latest successful artifact: `metadusk-dependency-sboms` from run `46438411150` (head `e38f5843e5add179b406cc1434621a0d6220ba93`). These are dependency inventories, not image SBOMs.
 - [ ] Add container-image vulnerability scanning and image SBOM generation; sign and verify release artifacts with a protected release identity.
 - [x] CI runs the service as non-root with a read-only filesystem, 32 MiB noexec/nosuid tmpfs, 768 MiB hard memory ceiling with swap disabled, one CPU, 128-PID limit, all Linux capabilities dropped, no-new-privileges and core dumps disabled. The service Node heap is capped at 256 MiB; the OCR child heap is independently capped at 256 MiB.
@@ -125,7 +125,7 @@ The following engineering documents define the remaining procedures and acceptan
 
 - [x] Dependency SBOMs for verification service, SDK and CLI generated as SPDX 2.3 and uploaded with 14-day retention (workflow run 46438411150).
 - [x] Verification Docker build stages pinned to the Node 24.22.1 Bookworm-slim image index digest; the pinned image passed a hardened CI container build/smoke run (workflow run 46451439956).
-- [ ] Container image SPDX SBOM and HIGH/CRITICAL OS/library vulnerability scan successfully completed on the exact pinned image.
+- [ ] Container image SPDX SBOM and HIGH/CRITICAL OS/library vulnerability scan successfully completed on the exact pinned image. Initial Bookworm image scan (run 46452288189) failed with 40 HIGH and one CRITICAL finding; the Dockerfile has since moved to a pinned Trixie base and removed npm/Corepack from the runtime image. Re-scan the revised image and remediate all exploitable/fixable findings; do not suppress findings to make CI green.
 - [ ] GitHub build provenance attestation successfully created for the exact scanned image archive and independently verified.
 - [ ] Production image digest, deployment manifest and release SBOM tied together by a protected release process. No image has been published by these CI jobs.
 
