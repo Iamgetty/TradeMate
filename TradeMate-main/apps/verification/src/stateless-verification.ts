@@ -63,6 +63,17 @@ export async function executeStatelessVerification(
       throw new TypeError('The request clock is invalid.');
     }
 
+    // Resolve the country/product approval gate before either provider-backed or
+    // native execution. Native local engines must never bypass legal, privacy,
+    // security, operations and country-route approvals.
+    const route = resolveCountryCoverage(registry, adapters, {
+      countryCode: request.countryCode,
+      productId: options.productId,
+      subjectType: request.subject.type === 'individual' ? 'person' : 'business',
+      assuranceLevel: 'standard',
+      now: createdAt,
+    });
+
     const verificationId = randomUUID();
 
     // Native multi-stage path is opt-in through runtime injection. It currently
@@ -78,20 +89,12 @@ export async function executeStatelessVerification(
         status: 'completed',
         outcome: aggregateNativeOutcome(checks.map(item => item.outcome)),
         countryCode: request.countryCode,
-        policyVersion: 'native-pipeline-v1',
+        policyVersion: route.coverage.policyVersion,
         createdAt: createdAt.toISOString(),
         updatedAt: completedAt.toISOString(),
         checks,
       };
     }
-
-    const route = resolveCountryCoverage(registry, adapters, {
-      countryCode: request.countryCode,
-      productId: options.productId,
-      subjectType: request.subject.type === 'individual' ? 'person' : 'business',
-      assuranceLevel: 'standard',
-      now: createdAt,
-    });
 
     const adapter = adapters.find((candidate) => candidate.adapterKey === route.adapter.adapterKey);
     if (!adapter) throw new Error('The approved provider adapter is unavailable.');
