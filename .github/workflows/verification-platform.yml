@@ -242,7 +242,6 @@ jobs:
             --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
             --memory 768m --memory-swap 768m --cpus 1 --pids-limit 128 \
             --security-opt no-new-privileges --cap-drop ALL --ulimit core=0:0 \
-            --env METADUSK_PARSER_ALLOW_INLINE_CHILD=true \
             metadusk-identity:smoke
       - name: Validate health, catalogue, and disabled verification fail-closed without network access
         run: |
@@ -297,7 +296,7 @@ jobs:
             });
             Promise.all([probe('127.0.0.1'),probe('::1')]).then(()=>process.exit(0)).catch(()=>process.exit(1));
           "
-          docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" metadusk-identity-smoke /nodejs/bin/node --input-type=module -e "
+          docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" --env METADUSK_PARSER_ALLOW_INLINE_CHILD=true metadusk-identity-smoke /nodejs/bin/node --input-type=module -e "
             import { validateEvidenceInIsolatedProcess } from '/app/apps/verification/dist/evidence-validation-process.js';
             const valid=await validateEvidenceInIsolatedProcess([{type:'selfie',mediaType:'image/png',data:process.env.METADUSK_SYNTHETIC_PNG}]);
             if(!valid) process.exit(1);
