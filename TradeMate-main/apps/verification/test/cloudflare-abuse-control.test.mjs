@@ -192,6 +192,18 @@ test('Cloudflare Worker rejects malformed, mismatched and oversized bodies befor
   });
   assert.equal((await worker.fetch(oversizedDeclared, env)).status, 400);
 
+  let declaredBodyCancelled = false;
+  const oversizedDeclaredStream = new Request('https://worker.example.test/v1/consume', {
+    method: 'POST',
+    headers: { 'content-length': '2049' },
+    body: new ReadableStream({
+      cancel() { declaredBodyCancelled = true; },
+    }),
+    duplex: 'half',
+  });
+  assert.equal((await worker.fetch(oversizedDeclaredStream, env)).status, 400);
+  assert.equal(declaredBodyCancelled, true);
+
   const oversizedStream = new Request('https://worker.example.test/v1/consume', {
     method: 'POST', body: 'x'.repeat(2049),
   });
