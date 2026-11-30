@@ -258,6 +258,75 @@ test('refreshes for a newly rotated key after the unknown-kid cooldown', async (
   assert.equal(calls, 2, 'one refresh should discover the rotated signing key');
 });
 
+test('invalidates a compromised issuer key immediately within this process', async () => {
+  const rotated = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rotatedJwk = { ...rotated.publicKey.export({ format: 'jwk' }), kid: 'key-2', use: 'sig', alg: 'RS256' };
+  let keys = [publicJwk];
+  let calls = 0;
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ keys }), { status: 200 });
+    },
+  });
+
+  const compromisedToken = token();
+  await instance.validate(compromisedToken);
+  keys = [rotatedJwk];
+  assert.equal(instance.invalidateIssuer(issuer), true);
+  assert.equal(instance.invalidateIssuer('https://untrusted.example/'), false);
+  await assert.rejects(() => instance.validate(compromisedToken), OidcTokenValidationError);
+
+  const header = encode({ alg: 'RS256', typ: 'JWT', kid: 'key-2' });
+  const claims = encode({
+    iss: issuer, sub: 'opaque-user-subject', aud: audience,
+    iat: Math.floor(now / 1000) - 5, exp: Math.floor(now / 1000) + 300,
+  });
+  const input = header + '.' + claims;
+  const rotatedToken = input + '.' + sign('RSA-SHA256', Buffer.from(input), rotated.privateKey).toString('base64url');
+  const identity = await instance.validate(rotatedToken);
+  assert.equal(identity.subject, 'opaque-user-subject');
+  assert.equal(calls, 2);
+});
+
+test('an in-flight stale JWKS response cannot restore keys after emergency invalidation', async () => {
+  const rotated = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rotatedJwk = { ...rotated.publicKey.export({ format: 'jwk' }), kid: 'key-2', use: 'sig', alg: 'RS256' };
+  let releaseFirst;
+  let calls = 0;
+  const firstResponse = new Promise(resolve => { releaseFirst = resolve; });
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => {
+      calls += 1;
+      if (calls === 1) return firstResponse;
+      return new Response(JSON.stringify({ keys: [rotatedJwk] }), { status: 200 });
+    },
+  });
+
+  const staleValidation = instance.validate(token());
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 1);
+  assert.equal(instance.invalidateIssuer(issuer), true);
+
+  const header = encode({ alg: 'RS256', typ: 'JWT', kid: 'key-2' });
+  const claims = encode({
+    iss: issuer, sub: 'opaque-user-subject', aud: audience,
+    iat: Math.floor(now / 1000) - 5, exp: Math.floor(now / 1000) + 300,
+  });
+  const input = header + '.' + claims;
+  const rotatedToken = input + '.' + sign('RSA-SHA256', Buffer.from(input), rotated.privateKey).toString('base64url');
+  assert.equal((await instance.validate(rotatedToken)).subject, 'opaque-user-subject');
+
+  releaseFirst(new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 }));
+  await assert.rejects(staleValidation, OidcTokenInfrastructureError);
+  assert.equal((await instance.validate(rotatedToken)).subject, 'opaque-user-subject');
+  assert.equal(calls, 2);
+});
+
 test('bounds configured issuers and JWKS cache lifetime', () => {
   const issuerConfig = { issuer, audience, jwksUri: 'https://login.example.test/jwks' };
   assert.throws(() => new OidcTokenValidator({ issuers: Array.from({ length: 65 }, (_, i) => ({ ...issuerConfig, issuer: issuer + i })) }));
