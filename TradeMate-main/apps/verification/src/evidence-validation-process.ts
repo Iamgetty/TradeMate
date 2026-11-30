@@ -7,6 +7,8 @@ const MAX_PARSER_INPUT_BYTES = 14 * 1024 * 1024;
 const MAX_PARSER_OUTPUT_BYTES = 8;
 const PARSER_TIMEOUT_MS = 3_000;
 const MAX_ACTIVE_PARSER_PROCESSES = 2;
+const PARSER_CPU_SECONDS = 2;
+const PARSER_MAX_OPEN_FILES = 64;
 let activeParserProcesses = 0;
 
 export class EvidenceParserUnavailableError extends Error {
@@ -54,14 +56,24 @@ export function validateEvidenceInIsolatedProcess(
       // prlimit execs Node in-place, so the tracked PID remains the parser PID.
       // If the Linux limit utility is unavailable, spawn fails closed rather
       // than silently falling back to an unconstrained parser process.
-      // The small native launcher applies hard rlimits and no-new-privileges,
-      // then execs Node in place. This keeps the parser usable in a distroless
-      // runtime without shipping a package manager or general-purpose shell tools.
-      child = spawn('/app/evidence-parser-launcher', [
-        process.execPath,
-        '--max-old-space-size=128',
-        childPath,
-      ], {
+      // Production uses the tiny native launcher. Local tests/development
+      // retain the equivalent prlimit invocation; a configured launcher never
+      // falls back if it is missing, so production fails closed.
+      const nativeLauncher = process.env.METADUSK_PARSER_LAUNCHER;
+      const command = nativeLauncher || 'prlimit';
+      const args = nativeLauncher
+        ? [process.execPath, '--max-old-space-size=128', childPath]
+        : [
+            `--cpu=${PARSER_CPU_SECONDS}:${PARSER_CPU_SECONDS}`,
+            `--nofile=${PARSER_MAX_OPEN_FILES}:${PARSER_MAX_OPEN_FILES}`,
+            '--fsize=0:0',
+            '--core=0:0',
+            '--',
+            process.execPath,
+            '--max-old-space-size=128',
+            childPath,
+          ];
+      child = spawn(command, args, {
         cwd: '/tmp',
         env: { LANG: 'C', TZ: 'UTC' },
         stdio: ['pipe', 'pipe', 'ignore'],
