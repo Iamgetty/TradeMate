@@ -59,7 +59,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 | PII leakage through logs/errors | Generic errors; response excludes evidence, subject and provider references; console canary test covers request/provider secrets | Extend canary coverage to deployment middleware, structured logs, traces, metrics labels and provider-specific telemetry before production |
 | Persistence by provider | Provider contract requires stateless/no-log behavior | Obtain contractual no-retention commitments and verify each provider's subprocessors, region and retention settings |
 | Memory remnants | Buffers and references cleared where practical | Managed runtimes cannot guarantee physical erasure; minimize copies/lifetime and document host/snapshot risks |
-| Denial of service | Bounded body and token sizes; JWKS timeout; bounded process-local tenant rate limiter | Add edge/gateway limits, concurrency limits, backpressure and operational alerts; process-local quotas are not shared across replicas and can reset on restart |
+| Denial of service | Bounded body and token sizes; JWKS timeout; bounded process-local tenant request and in-flight concurrency limiters | Add distributed edge/gateway quotas and fleet-wide concurrency controls, backpressure and operational alerts; process-local controls are not shared across replicas and reset on restart |
 | Provider or jurisdiction misconfiguration | Fail-closed live coverage and approval gates | No live provider/country is currently approved; require legal, privacy, security and operational sign-off |
 
 ## Release blockers
