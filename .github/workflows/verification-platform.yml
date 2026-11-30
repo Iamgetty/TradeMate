@@ -242,6 +242,7 @@ jobs:
             --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
             --memory 768m --memory-swap 768m --cpus 1 --pids-limit 128 \
             --security-opt no-new-privileges --cap-drop ALL --ulimit core=0:0 \
+            --env METADUSK_PARSER_ALLOW_INLINE_CHILD=true \
             metadusk-identity:smoke
       - name: Validate health, catalogue, and disabled verification fail-closed without network access
         run: |
