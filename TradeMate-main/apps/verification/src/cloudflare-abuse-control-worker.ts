@@ -7,6 +7,7 @@ interface DurableObjectTransaction {
 interface DurableObjectStorage extends DurableObjectTransaction {
   transaction<T>(callback: (txn: DurableObjectTransaction) => Promise<T>): Promise<T>;
   setAlarm(scheduledTime: number): Promise<void>;
+  getAlarm(): Promise<number | null>;
 }
 interface DurableObjectState { storage: DurableObjectStorage }
 interface DurableObjectNamespace { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } }

@@ -26,8 +26,8 @@ export class CloudflareDistributedAbuseControl implements DistributedAbuseContro
   constructor(options: CloudflareAbuseControlOptions) {
     let endpoint: URL;
     try { endpoint = new URL(options.endpoint); } catch { throw new TypeError('A valid Cloudflare abuse-control endpoint is required.'); }
-    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash ||
-        options.hmacSecret.length < 32 || options.hmacSecret.length > 512) {
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.pathname !== '/' || endpoint.search || endpoint.hash ||
+        typeof options.hmacSecret !== 'string' || options.hmacSecret.length < 32 || options.hmacSecret.length > 512) {
       throw new TypeError('Cloudflare abuse control requires an HTTPS origin and a 32-512 character HMAC secret.');
     }
     this.endpoint = new URL(endpoint.origin);
@@ -91,8 +91,8 @@ export class CloudflareDistributedAbuseControl implements DistributedAbuseContro
     return {
       release: async () => {
         if (released) return;
-        released = true;
         await this.call('/v1/release', { leaseId: result.leaseId });
+        released = true;
       },
     };
   }

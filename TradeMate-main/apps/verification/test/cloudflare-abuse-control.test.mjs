@@ -25,6 +25,7 @@ test('Cloudflare client enforces HTTPS, signs bounded calls and returns idempote
   assert.ok(calls.every(call => call.init.method === 'POST' && call.init.cache === 'no-store'));
   assert.ok(calls.every(call => call.init.headers['x-metadusk-signature']));
   assert.throws(() => new CloudflareDistributedAbuseControl({ endpoint: 'http://abuse.example.test', hmacSecret: secret }));
+  assert.throws(() => new CloudflareDistributedAbuseControl({ endpoint: 'https://abuse.example.test/path', hmacSecret: secret }));
 });
 
 test('Cloudflare client fails closed on malformed decisions and transport errors', async () => {
@@ -98,4 +99,21 @@ test('Durable Object atomically enforces global/per-tenant leases and releases i
   assert.ok(leaseId);
   assert.deepEqual(await (await callDo(instance, '/v1/release', { leaseId })).json(), { released: true });
   assert.deepEqual(await (await callDo(instance, '/v1/release', { leaseId })).json(), { released: true });
+});
+
+test('failed lease release remains retryable until the backend confirms it', async () => {
+  let releaseCalls = 0;
+  const client = new CloudflareDistributedAbuseControl({
+    endpoint: 'https://abuse.example.test', hmacSecret: secret,
+    fetcher: async url => {
+      if (url.pathname.endsWith('/acquire')) return response({ leaseId: '123e4567-e89b-12d3-a456-426614174000' });
+      releaseCalls += 1;
+      return releaseCalls === 1 ? response({ error: 'temporarily unavailable' }, 503) : response({ released: true });
+    },
+  });
+  const lease = await client.acquireExecution('tenant-a', 'kyc');
+  await assert.rejects(() => lease.release());
+  await lease.release();
+  await lease.release();
+  assert.equal(releaseCalls, 2);
 });
