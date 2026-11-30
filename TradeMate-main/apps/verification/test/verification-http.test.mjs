@@ -282,6 +282,75 @@ test('rejects excess in-flight work per authenticated tenant and releases the sl
   });
 });
 
+test('uses injected distributed tenant controls and releases a lease after verification', async () => {
+  let rateCalls = 0;
+  let acquireCalls = 0;
+  let releaseCalls = 0;
+  const distributedAbuseControl = {
+    async consumeRequest(tenantId, productId) {
+      rateCalls += 1;
+      assert.equal(tenantId, identity.tenantId);
+      assert.equal(productId, 'kyc');
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+    async acquireExecution(tenantId, productId) {
+      acquireCalls += 1;
+      assert.equal(tenantId, identity.tenantId);
+      assert.equal(productId, 'kyc');
+      return { async release() { releaseCalls += 1; } };
+    },
+  };
+  await withServer(runtime({ distributedAbuseControl }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x".repeat(20), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 200);
+  });
+  assert.equal(rateCalls, 1);
+  assert.equal(acquireCalls, 1);
+  assert.equal(releaseCalls, 1);
+});
+
+test('rejects a distributed rate decision before processing and never leases denied work', async () => {
+  let acquired = false;
+  const distributedAbuseControl = {
+    async consumeRequest() { return { allowed: false, retryAfterSeconds: 17 }; },
+    async acquireExecution() { acquired = true; return { async release() {} }; },
+  };
+  await withServer(runtime({ distributedAbuseControl }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x".repeat(20), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('retry-after'), '17');
+    assert.equal((await response.json()).error.code, 'distributed_rate_limit_exceeded');
+  });
+  assert.equal(acquired, false);
+});
+
+test('fails closed in production when shared abuse controls are not configured', async () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await withServer(runtime(), async (base) => {
+      const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + 'x".repeat(20), 'content-type': 'application/json' },
+        body: JSON.stringify(evidenceRequest),
+      });
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).error.code, 'distributed_abuse_control_unavailable');
+    });
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
 test('does not write submitted identity markers or provider exception details to console output', async () => {
   const markers = ['identity-canary-7d91f', 'provider-secret-canary-4ac20'];
   const output = [];
