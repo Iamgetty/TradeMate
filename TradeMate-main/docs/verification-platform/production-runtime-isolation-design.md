@@ -19,7 +19,7 @@ The API and evidence parser must not share a network namespace.
 4. **Lifecycle:** parser process is disposable. No queue, spool directory, restart journal, crash dump, core file, request capture or persistent IPC buffer. On shutdown, reject new work, abort in-flight work, kill parser children and wait for exit.
 5. **Failure:** if isolation primitive, cgroup, seccomp, read-only filesystem, process ceiling or memory ceiling is unavailable, parser startup fails closed and verification stays disabled.
 
-The current implementation launches a child using prlimit; it does **not** yet establish a separate network namespace or cgroup for that child. A service container's network-none setting is not a production topology because the API itself needs approved issuer/provider connectivity. Do not mark this requirement complete until the independent parser boundary exists and has been tested.
+The current implementation uses a small statically linked launcher in the distroless runtime. It applies RLIMIT_CPU=2s, RLIMIT_NOFILE=64, RLIMIT_FSIZE=0, RLIMIT_CORE=0, PR_SET_NO_NEW_PRIVS and PR_SET_DUMPABLE=0 before execing the parser Node process. The parent retains a 3-second wall-clock kill deadline and the parser's 128 MiB V8 heap ceiling. CI now exercises these settings and a synthetic PNG parse in the hardened container. This is stronger local process hardening, but the child still shares the API network namespace and cgroup; it has no independent RSS/PID cgroup or seccomp profile. A service container's network-none setting is not a production topology because the API itself needs approved issuer/provider connectivity. Do not mark the independent parser boundary complete until it exists and is tested.
 
 ## Linux/systemd qualification target
 
