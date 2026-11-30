@@ -54,6 +54,10 @@ test('selects a later approved adapter when the first lacks the requested kind',
   second.adapterKey = 'second';
   second.key = 'second';
   second.capabilities = { countryCodes: ['NG'], verificationKinds: ['government_id'] };
+  second.verify = async () => ({
+    check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+    checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'second' },
+  });
   const registry = structuredClone(coverage);
   registry.entries[0].approvedAdapterKeys = ['first', 'second'];
   const result = await executeStatelessVerification({
