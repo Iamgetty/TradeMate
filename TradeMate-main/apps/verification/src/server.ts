@@ -35,7 +35,7 @@ export interface VerificationServerRuntime {
   nativeEngineQualifications?: readonly EngineQualificationRecord[];
   /** Process-local controls only; this mode makes no fleet-wide quota or replay-prevention guarantee. */
   abuseControlMode?: 'process-local-single-instance';
-    /** Optional process-local in-flight limiter; it is never shared across processes. */
+  /** Optional process-local in-flight limiter; it is never shared across processes. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
 }
 
@@ -327,10 +327,14 @@ async function route(
   }
   if (url.pathname === '/health/verification-ready') {
     const liveRoutes = countReadyCoverageRoutes(runtime);
-    const ready = Boolean(runtime && liveRoutes > 0);
+    const ready = process.env.NODE_ENV !== 'production' && Boolean(runtime && liveRoutes > 0);
     sendJson(response, ready ? 200 : 503, {
       status: ready ? 'ready' : 'not_ready',
-      checks: { runtime: runtime ? 'configured' : 'disabled', approvedLiveRoutes: liveRoutes },
+      checks: {
+        runtime: runtime ? 'configured' : 'disabled',
+        approvedLiveRoutes: liveRoutes,
+        releasePolicy: process.env.NODE_ENV === 'production' ? 'blocked_no_persistence' : 'not_applicable',
+      },
       requestId: id,
     }, method === 'HEAD');
     return;
