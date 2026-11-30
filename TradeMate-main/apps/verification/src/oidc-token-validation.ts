@@ -197,7 +197,7 @@ export class OidcTokenValidator {
         chunks.push(Buffer.from(value));
       }
       const payload = Buffer.concat(chunks, totalBytes);
-      try { document = JSON.parse(payload.toString('utf8')) as JwkSet; }
+      try { document = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload)) as JwkSet; }
       finally { payload.fill(0); }
     } catch {
       throw new OidcTokenInfrastructureError();
