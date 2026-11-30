@@ -33,6 +33,17 @@ After OIDC validation and signed-claim authorization:
 
 A multi-instance tenant-wide quota and fleet-wide concurrency ceiling are still release blockers. The chosen gateway must enforce them using authenticated tenant context or an equivalent trusted identity signal. It must not trust a client-supplied tenant header. The design must be reviewed to ensure counters are transient operational metadata and do not become a durable identity or verification record.
 
+### Code-level shared-control boundary
+
+The verification service now exposes an injected `DistributedAbuseControl` contract (`apps/verification/src/distributed-abuse-control.ts`) with two operations:
+
+- `consumeRequest(tenantId, productId)`: an atomic shared rate-limit decision returning a bounded retry delay.
+- `acquireExecution(tenantId, productId)`: an atomic global/per-tenant concurrency reservation returning a lease with idempotent release.
+
+The HTTP route derives the keys only from the validated signed token, applies the distributed request decision, acquires a lease before reading evidence, and releases it on all completed/error paths. Distributed-store errors fail closed with 503; denial returns 429. In production, the route returns 503 unless a shared control implementation is injected. Process-local rate and concurrency controls remain in place as a second defensive layer.
+
+This is an interface and enforcement seam—not a deployed distributed counter. The backing implementation must be chosen and jointly approved. Cloudflare edge rules may provide IP/route throttling, while tenant claims require trusted JWT validation and atomic shared state or a suitable gateway design. AWS gateway/WAF counters are also not automatically equivalent to authenticated tenant claims or a global concurrency lease. Do not treat either provider's default IP limits as fulfilling tenant/global limits. The backing adapter must document atomicity, TTL/lease recovery, failover behavior, clock semantics, eviction and privacy retention before activation.
+
 ### 3. Provider execution limits
 
 - Require each provider adapter to have explicit per-call timeout and maximum response size.
