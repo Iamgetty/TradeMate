@@ -10,7 +10,7 @@ The service-local `wrangler.jsonc` is the source of truth for the Worker:
 - Entry point: `src/cloudflare-abuse-control-worker.ts`
 - Durable Object binding: `ABUSE_CONTROL`
 - Exported class: `MetaduskAbuseControlDurableObject`
-- Storage lifecycle: SQLite-backed Durable Object
+- Storage lifecycle: SQLite-backed Durable Object, created by the explicit `v1` `new_sqlite_classes` migration
 - Worker development URL enabled; preview URLs and observability disabled
 - No account ID, custom domain, route, secret or environment-specific value is committed
 
