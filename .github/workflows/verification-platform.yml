@@ -74,6 +74,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24.22.1
+      - name: Install CLI dependencies
+        working-directory: TradeMate-main/packages/verification-cli
+        run: npm ci --no-audit --no-fund
       - name: Run CLI tests
         working-directory: TradeMate-main/packages/verification-cli
         run: npm test
@@ -90,7 +93,7 @@ jobs:
           node-version: 24.22.1
       - name: Install SDK dependencies
         working-directory: TradeMate-main/packages/verification-sdk
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Build and test SDK
         working-directory: TradeMate-main/packages/verification-sdk
         run: npm test
