@@ -137,10 +137,9 @@ export class MetaduskAbuseControlDurableObject {
         const existing = await txn.get<RateRecord>(key);
         const current = existing && existing.expiresAt > now ? existing : { windowStart: now, count: 0, expiresAt: now + WINDOW_MS };
         if (!existing) {
-          const all = await txn.list<RateRecord>({ prefix: 'rate:' });
-          for (const [staleKey, record] of all) if (record.expiresAt <= now) await txn.delete(staleKey);
-          const fresh = await txn.list<RateRecord>({ prefix: 'rate:' });
-          if (fresh.size >= MAX_RATE_KEYS) return { saturated: true as const };
+          const rateCount = await txn.get<number>('counter:rates') ?? 0;
+          if (rateCount >= MAX_RATE_KEYS) return { saturated: true as const };
+          await txn.put('counter:rates', rateCount + 1);
         }
         current.count += 1;
         await txn.put(key, current);
@@ -197,7 +196,18 @@ export class MetaduskAbuseControlDurableObject {
         if (tenantCount === 0) await txn.delete(tenantKey); else await txn.put(tenantKey, tenantCount);
       }
       const rates = await txn.list<RateRecord>({ prefix: 'rate:' });
-      for (const [key, value] of rates) if (value.expiresAt <= now) await txn.delete(key);
+      let removedRates = 0;
+      for (const [key, value] of rates) {
+        if (value.expiresAt > now) continue;
+        await txn.delete(key);
+        removedRates += 1;
+      }
+      if (removedRates) {
+        const count = await txn.get<number>('counter:rates') ?? 0;
+        const remaining = Math.max(0, count - removedRates);
+        if (remaining === 0) await txn.delete('counter:rates');
+        else await txn.put('counter:rates', remaining);
+      }
       const nonces = await txn.list<{ expiresAt: number }>({ prefix: 'nonce:' });
       let removedNonces = 0;
       for (const [key, value] of nonces) {
