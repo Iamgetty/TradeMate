@@ -1,0 +1,1 @@
+/* Homepage shortcuts now render directly through the same mkTile() component used by Explore. This legacy patcher is intentionally inert so it cannot alter Explore marketplace cards or replace homepage content after render. */

@@ -1,0 +1,42 @@
+name: Cloudflare frontend compatibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "TradeMate-main/apps/web/**"
+      - "infra/aws/staging/**"
+      - ".github/workflows/cloudflare-compatibility.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-compatibility-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vinext-compatibility:
+    name: Non-destructive vinext compatibility scan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: TradeMate-main/apps/web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.1
+      - name: Install existing frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Scan Next.js application for vinext compatibility
+        run: npx --yes vinext@1.4.0 check
+
+# This workflow only reports compatibility. It does not run vinext init,
+# change package.json/lockfiles/configuration, build a Worker, or deploy.
+# Keep the existing Next.js build and runtime as the source of truth until
+# a separate staging migration passes build, route, auth, and browser tests.

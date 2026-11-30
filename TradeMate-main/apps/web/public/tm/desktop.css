@@ -1,0 +1,320 @@
+/* TradeMate — desktop web stylesheet (loaded by app.js on desktop browsers). */
+@media (min-width:900px){
+:root{--dk-side:264px;--dk-bg:var(--sbbg,#0a0f16);--dk-line:var(--line,#1b232d);--dk-card:var(--s1,var(--s1));--dk-pad:56px}
+html.tm-desktop body{background:var(--bg)}
+
+/* ---- sidebar ---- */
+.tm-desktop .sbar{display:flex!important;flex-direction:column;gap:0;position:fixed;left:0;top:0;bottom:0;width:var(--dk-side);z-index:6;transform:none!important;box-shadow:none!important;padding:22px 16px 16px;background:var(--dk-bg);border-right:1px solid var(--dk-line);overflow-y:auto;scrollbar-width:none}
+.tm-desktop .sbar::-webkit-scrollbar{display:none}
+.tm-desktop .shandle,.tm-desktop .sscrim,.tm-desktop .mw-bar{display:none!important}
+.tm-desktop .dk-brand{display:flex;align-items:center;gap:12px;padding:0 10px 18px}
+.tm-desktop .dk-brand img{width:42px;height:42px;object-fit:contain;flex:none;display:block}
+.tm-desktop .dk-brand span{font:800 21px/1 'Bricolage Grotesque','Hanken Grotesk',system-ui,sans-serif;letter-spacing:-.02em;color:var(--txt)}
+.tm-desktop .dk-grp{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-top:1px solid var(--dk-line)}
+.tm-desktop .dk-brand+.dk-grp{border-top:0;padding-top:0}
+.tm-desktop .dk-lab{padding:4px 12px 8px;font:500 10px 'DM Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}
+.tm-desktop .sbar .dk-grp button{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;width:100%;height:40px;padding:0 12px;border-radius:11px;border:1px solid transparent;background:none;color:color-mix(in srgb,var(--txt) 80%,transparent);font:600 14px 'Hanken Grotesk',system-ui,sans-serif;text-align:left;transition:background .15s,color .15s}
+.tm-desktop .sbar .dk-grp button svg{width:18px;height:18px;flex:none;color:var(--mut)}
+.tm-desktop .sbar .dk-grp button span{white-space:nowrap}
+.tm-desktop .sbar .dk-grp button:hover{background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt)}
+.tm-desktop .sbar .dk-grp button.on{background:color-mix(in srgb,var(--am) 13%,transparent);border-color:color-mix(in srgb,var(--am) 42%,transparent);color:var(--am)}
+.tm-desktop .sbar .dk-grp button.on svg{color:var(--am)}
+.tm-desktop .dk-me{display:flex!important;flex-direction:row;align-items:center;gap:12px;margin-top:auto;width:100%;padding:12px;border-radius:14px;border:1px solid var(--dk-line);background:var(--dk-card);color:var(--txt);text-align:left;flex:none}
+.tm-desktop .dk-me>svg{width:36px;height:36px;padding:8px;border-radius:50%;background:var(--s2);color:color-mix(in srgb,var(--txt) 80%,transparent);flex:none}
+.tm-desktop .dk-me span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tm-desktop .dk-me b{font:700 13.5px/1.2 'Hanken Grotesk',system-ui,sans-serif}
+.tm-desktop .dk-me small{font:500 11.5px/1.2 'Hanken Grotesk',system-ui,sans-serif;color:var(--mut)}
+.tm-desktop .dk-me.on{border-color:color-mix(in srgb,var(--am) 42%,transparent)}
+.tm-desktop .sbar button.dk-me:hover{background:var(--dk-card)}
+
+/* ---- main column ---- */
+.tm-desktop .app{inset:0 0 0 var(--dk-side);width:auto;max-width:none;margin:0;padding-bottom:40px}
+.tm-desktop .app>.view,.tm-desktop .app>.note{max-width:1240px;margin-left:auto;margin-right:auto}
+.tm-desktop .app>.view{padding:22px calc(var(--dk-pad) - 16px) 24px}
+.tm-desktop .nav,.tm-desktop .fab-plus{display:none!important}
+.tm-desktop .pgs{left:var(--dk-side)}
+.tm-desktop .pgw{max-width:760px}
+.tm-desktop .toast{left:calc(50% + var(--dk-side)/2)}
+.tm-desktop .tlfab{right:32px}
+
+/* page headings */
+.tm-desktop .dk-head{padding:12px 16px 18px}
+.tm-desktop .dk-eye{font:500 11px 'DM Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--am);margin-bottom:10px}
+.tm-desktop .dk-head h1{font:800 40px/1.05 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.03em;color:var(--txt);margin:0}
+.tm-desktop .dk-head p{margin:12px 0 0;font:500 15px/1.4 'Hanken Grotesk',sans-serif;color:var(--mut)}
+
+/* ---- home ---- */
+.tm-desktop .view:has(>.dk-head+.top){display:flex;flex-direction:column}
+.tm-desktop .view>.dk-head+.top{order:-1;display:flex;align-items:center;gap:10px;padding:0 16px 8px;margin:0}
+.tm-desktop .view>.dk-head+.top .srch{order:0;flex:0 1 680px;margin-right:auto;width:auto;height:48px;border-radius:12px;background:var(--s1);border:1px solid var(--dk-line);padding:0 16px;font-size:14px}
+.tm-desktop .view>.dk-head+.top .avb{order:9;margin-left:0}
+.tm-desktop .view>.dk-head+.top .ib,.tm-desktop .view>.dk-head+.top .avb{width:46px;height:46px;border-radius:12px;background:var(--s1);border:1px solid var(--dk-line);display:grid;place-items:center;flex:none}
+.tm-desktop .view>.dk-head+.top .avb svg,.tm-desktop .view>.dk-head+.top .ib svg{width:20px;height:20px}
+.tm-desktop .view>.dk-head+.top .ib{position:relative}
+.tm-desktop .view>.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:0 16px;margin:6px 0 22px}
+.tm-desktop .grid .opt{position:relative;flex-direction:row;display:flex;align-items:center;justify-content:flex-start;gap:12px;height:68px;padding:0 14px;border-radius:14px;background:var(--s1);border:1px solid var(--dk-line);font:700 14px 'Hanken Grotesk',sans-serif;color:var(--txt);transition:border-color .2s,background .2s}
+.tm-desktop .grid .opt:hover{border-color:color-mix(in srgb,var(--txt) 28%,transparent);background:var(--s2)}
+.tm-desktop .grid .opt .tile{width:38px;height:38px;border-radius:11px;flex:none;background:var(--s2);border:0}
+.tm-desktop .grid .opt .tile svg{width:19px;height:19px}
+.tm-desktop .grid .opt .tag{position:absolute;right:-2px;top:-9px;display:block;padding:2px 7px;border-radius:7px;background:var(--s3);color:var(--txt);font:800 9.5px 'Hanken Grotesk',sans-serif;letter-spacing:.04em}
+.tm-desktop .banner{position:relative;display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"chip orb cta" "h orb cta" "p orb cta";align-items:center;column-gap:22px;margin:0 16px 30px;min-height:150px;padding:24px 28px;border-radius:20px;background:radial-gradient(ellipse at 90% 40%,color-mix(in srgb,var(--am) 16%,transparent),transparent 60%),var(--s1);border:1px solid var(--dk-line)}
+.tm-desktop .banner .chip{grid-area:chip;align-self:end;justify-self:start;font:500 10.5px 'DM Mono',monospace;letter-spacing:.18em;color:var(--am)}
+.tm-desktop .banner h3{grid-area:h;font:800 28px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;margin:8px 0 6px}
+.tm-desktop .banner p{grid-area:p;align-self:start;font:500 14px 'Hanken Grotesk',sans-serif;color:var(--mut);margin:0}
+.tm-desktop .banner .orb{grid-area:orb;width:96px;height:96px;margin:0!important;position:relative!important;right:auto!important;top:auto!important;inset:auto!important}
+.tm-desktop .banner .orb img{width:48px;height:48px}
+.tm-desktop .banner .cta{position:relative!important;inset:auto!important;transform:none!important;grid-area:cta;border-radius:999px;padding:11px 22px;background:var(--am);color:var(--ongrad,#1b1006);font-weight:800;font-size:13.5px;box-shadow:none}
+
+/* ---- explore / markets ---- */
+
+.tm-desktop .view>.dk-head+.mk-livebar{position:relative;top:-62px;height:0;overflow:visible;display:flex;justify-content:flex-end;padding:0 16px;margin:0;z-index:2}
+.tm-desktop .view>.dk-head~.tbn{margin:4px 16px 14px}
+.tm-desktop .tbn-s{grid-template-columns:1fr auto;align-items:center;padding:28px 32px;min-height:200px;align-content:center}
+.tm-desktop .tbn h2{font-size:42px}.tm-desktop .tbn p{font-size:15px}
+.tm-desktop .mk-sec{padding:18px 16px 14px}
+.tm-desktop .mk-sec h2{font-size:24px}
+.tm-desktop .mk-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:16px!important;padding:0 16px 20px!important}
+.tm-desktop .mk-card{align-items:flex-start!important;justify-content:space-between!important;text-align:left!important;aspect-ratio:auto!important;min-height:170px!important;padding:24px!important;border-radius:18px!important;background:var(--dk-card);border:1px solid var(--dk-line)}
+.tm-desktop .mk-ico{width:46px!important;height:46px!important;border-radius:13px!important;margin:0!important;display:grid;place-items:center;background:var(--s2)!important;color:var(--txt)!important}
+.tm-desktop .mk-ico svg{width:22px!important;height:22px!important}
+.tm-desktop .mk-card:hover .mk-ico,.tm-desktop .mk-card:focus-visible .mk-ico{background:var(--s3)!important;color:var(--txt)!important;transform:none!important}
+.tm-desktop .mk-name{font:800 24px/1.1 'Bricolage Grotesque',sans-serif!important;letter-spacing:-.02em;color:var(--txt);max-width:100%}
+/* Slightly roomier Explore category and marketplace shortcuts */
+.tm-desktop .mk-card{min-height:180px!important;padding:26px!important}
+.tm-desktop .mk-ico{width:50px!important;height:50px!important}
+.tm-desktop .mk-ico svg{width:24px!important;height:24px!important}
+.tm-desktop .mk-name{font-size:25px!important}
+}
+
+/* ---- theme-aware overrides (light / purple / dark) ---- */
+html[data-theme] .grid .opt .tile,html[data-theme] .grid .opt .tile.hl{width:38px!important;height:38px!important;border-radius:11px!important;background:var(--s2)!important;color:var(--txt)!important;box-shadow:none!important;border:0!important}
+html[data-theme] .grid .opt .tile svg,html[data-theme] .grid .opt .tile svg *,html[data-theme] .grid .opt .tile.hl svg,html[data-theme] .grid .opt .tile.hl svg *{stroke:var(--txt)!important;color:var(--txt)!important}
+html[data-theme] .grid .opt .tile svg{width:19px;height:19px}
+html[data-theme] .grid .opt{color:var(--txt)!important}
+html[data-theme] .sbar .dk-grp button{color:color-mix(in srgb,var(--txt) 78%,transparent)!important;background:none!important;box-shadow:none!important}
+html[data-theme] .sbar .dk-grp button svg{color:var(--mut)!important}
+html[data-theme] .sbar .dk-grp button.on{background:color-mix(in srgb,var(--am) 13%,transparent)!important;border-color:color-mix(in srgb,var(--am) 42%,transparent)!important;color:var(--am)!important}
+html[data-theme] .sbar .dk-grp button.on svg{color:var(--am)!important}
+html[data-theme] .sbar .dk-me,html[data-theme] .sbar .dk-me.on{background:var(--s1)!important;color:var(--txt)!important;box-shadow:none!important}
+html[data-theme] .sbar .dk-me.on{border-color:var(--am)!important}
+html[data-theme] .sbar .dk-me small{color:var(--mut)!important}
+html[data-theme] .nav button{color:var(--mut)!important}
+html[data-theme] .nav button.on{color:var(--am)!important}
+html[data-theme] .nav button.plus svg{background:var(--grad)!important;color:var(--ongrad,#1b1006)!important}
+
+@media (min-width:900px){
+/* ---- shared page components (same look on every page and theme) ---- */
+/* Portfolio */
+.view .wtabs{display:flex;gap:4px;margin:14px 16px 4px;padding:4px;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
+.view .wtabs button{flex:1 1 0!important;padding:0!important;text-align:center;min-width:0;height:38px;border-radius:10px;border:0;background:none;color:var(--mut);font:700 14px 'Hanken Grotesk',system-ui,sans-serif}
+.view .wtabs button.on{background:var(--s3);color:var(--txt)}
+.view .wval{margin:14px 16px 0;padding:0!important}
+.view .wval small{font:600 13px 'Hanken Grotesk',sans-serif;color:var(--mut)}
+.view .wval b{display:block;font:800 36px/1.1 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.02em;color:var(--txt);margin:8px 0 4px}
+.view .wval span{font:600 14px 'Hanken Grotesk',sans-serif;color:var(--mut)}
+.view .acts{display:flex;gap:10px;margin:16px 16px 6px;padding:0!important}
+.view .acts .btn{flex:1;height:44px;border-radius:999px;font:800 14px 'Hanken Grotesk',sans-serif}
+.view .pf{display:flex;align-items:center;justify-content:space-between;margin:22px 16px 10px;padding:0!important;font:800 20px 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.02em;color:var(--txt)}
+.view .pfr{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 32px);margin:0 16px 10px;padding:12px 14px;border-radius:16px;background:var(--s1);border:1px solid var(--line);color:var(--txt);font:700 15px 'Hanken Grotesk',sans-serif;text-align:left}
+.view .pfr span{display:flex;align-items:center;gap:12px}
+.view .pfr span>svg{width:40px!important;height:40px!important;padding:10px;border-radius:12px;background:var(--s2);color:var(--txt)!important;flex:none;box-sizing:border-box}
+.view .pfr em{display:flex;align-items:center;gap:6px;font:600 14px 'Hanken Grotesk',sans-serif;font-style:normal;color:var(--mut)}
+.view .pfr em svg{width:16px;height:16px}
+.view>.fine{margin:12px 16px;font:500 12.5px/1.45 'Hanken Grotesk',sans-serif;color:var(--mut)}
+/* Feed / Notifications / filter tabs share one pill style */
+.view>.sub{display:flex;align-items:center;gap:6px;padding:2px 16px 10px;overflow-x:auto;scrollbar-width:none}.view>.sub::-webkit-scrollbar{display:none}
+.view>.sub button{flex:none;height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--mut);font:700 12.5px 'Hanken Grotesk',sans-serif;white-space:nowrap}
+.view>.sub button.on{background:color-mix(in srgb,var(--am) 14%,transparent);border-color:color-mix(in srgb,var(--am) 45%,transparent);color:var(--am)}
+.view>.empty{margin:8px 16px;border-radius:18px}
+/* NFT hub header matches the other page headers */
+.nft-topline{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;height:auto!important;padding:14px 0 6px!important;margin-bottom:6px!important}
+.nft-hub{padding:0 8px!important}
+.nft-topline .nft-back{position:static!important;transform:none!important}
+.nft-topline .nft-back{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--s1);color:var(--txt);display:grid;place-items:center;flex:none}
+.nft-topline>b{position:static!important;transform:none!important;flex:1;text-align:left!important;font:500 11px 'DM Mono',monospace;letter-spacing:.2em;text-transform:uppercase;line-height:1.3;color:var(--am)}
+.nft-topline .nft-top-chain{margin-left:auto;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--s1);border:1px solid var(--line);font:700 12px 'Hanken Grotesk',sans-serif;color:var(--txt)}
+}
+@media (min-width:900px){
+html[data-theme] .view>.sub button.on{background:color-mix(in srgb,var(--am) 14%,transparent)!important;border-color:color-mix(in srgb,var(--am) 45%,transparent)!important;color:var(--am)!important;box-shadow:none!important}
+html[data-theme] .view>.sub button{background:var(--s1)!important;border:1px solid var(--line)!important;color:var(--mut)!important;box-shadow:none!important}
+html[data-theme] .seg button.on{background:var(--s3)!important;color:var(--txt)!important;box-shadow:none!important}
+html[data-theme] .nft-toolbar-select,html[data-theme] .nft-toolbar-select select{background:var(--s1)!important;color:var(--txt)!important;border-color:var(--line)!important}
+}
+@media (min-width:900px){
+.view .acts,.view .wtabs{max-width:520px}
+.view .acts{margin-right:auto}.view .wtabs{margin-right:auto}
+.view .cw,.view .pfr,.view .pf{max-width:760px}
+.view .pfr{width:calc(100% - 32px)}
+}
+
+/* ===== desktop: sub-pages, services, notifications, feed ===== */
+@media (min-width:900px){
+/* All services + any grid of service tiles inside a page */
+.tm-desktop .pgs .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:4px 16px 0!important;margin:0 0 6px}
+.tm-desktop .pgs .grid .optw{position:relative;display:block;min-width:0}
+.tm-desktop .pgs .grid .opt{width:100%;min-width:0;white-space:normal;text-align:left}
+.tm-desktop .pgs .grid .opt.is-on{border-color:color-mix(in srgb,var(--txt) 45%,transparent)}
+.tm-desktop .pgs .grid .pinb{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--s3);color:var(--txt);border:1px solid var(--line);z-index:2}
+.tm-desktop .pgs .grid .pinb.on{background:var(--am);color:var(--ongrad,#1b1006);border-color:transparent}
+.tm-desktop .pgs .grid .pinb svg{width:14px;height:14px}
+/* Home: no "More" tile on desktop (the sidebar already has it) */
+.tm-desktop .view>.grid .optw:has([data-f="More"]),.tm-desktop .view>.grid .opt[data-f="More"],.tm-desktop .view>.grid .opt[data-pg="more"]{display:none!important}
+
+/* Sub-pages read like normal desktop pages: no back / X */
+.tm-desktop .pgs{left:var(--dk-side)}
+.tm-desktop .pgw{max-width:1000px;margin:0;padding:0 40px 60px}
+.tm-desktop .pgs[data-id="profile"] .pgw{max-width:820px;margin:0 auto;padding:0}
+.tm-desktop .ph{position:static;display:flex;align-items:center;gap:12px;padding:30px 16px 16px;background:none;border:0;height:auto}
+.tm-desktop .ph h2{flex:1;margin:0;text-align:left;font:800 34px/1.05 'Bricolage Grotesque','Hanken Grotesk',sans-serif;letter-spacing:-.03em;color:var(--txt)}
+.tm-desktop .ph .rt[data-closeall],.tm-desktop .ph [data-closeall]{display:none!important}
+.tm-desktop .pgs:not([data-deep]) .ph .bk2{display:none!important}
+.tm-desktop .pgs[data-id="profile"] .ph{padding:18px 16px 8px;position:relative;left:auto;right:auto;z-index:3;background:none}
+.tm-desktop .pgs[data-id="profile"] .ph .rts{margin-left:auto}
+.tm-desktop .ph>.srch{max-width:640px}
+
+/* Notifications: clean rows, no icon tiles */
+.tm-desktop .ncard,.view .ncard,.pgs .ncard{display:flex;align-items:flex-start;gap:12px;width:calc(100% - 32px);margin:0 16px 10px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--s1);text-align:left}
+.tm-desktop .ncard b{font:700 14.5px 'Hanken Grotesk',sans-serif;color:var(--txt)}
+.tm-desktop .ncard small{font:500 13px/1.45 'Hanken Grotesk',sans-serif}
+
+/* Feed timeline: centred column like X / Facebook */
+.tm-desktop .view:has([data-feed-type]){max-width:720px;margin-left:auto;margin-right:auto}
+.tm-desktop .view:has([data-feed-type]) .dk-head{padding-left:4px;padding-right:4px}
+.tm-desktop .view:has([data-feed-type])>.sub{padding:0 4px 10px}
+.tm-desktop .feed-post{margin:12px 0!important;padding:18px 20px!important;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
+.tm-desktop .fp-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.tm-desktop .fp-av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;font:800 18px 'Bricolage Grotesque',sans-serif;color:#1b1006}
+.tm-desktop .fp-who{min-width:0;display:flex;flex-direction:column;gap:2px}
+.tm-desktop .fp-who .tl-au{font:800 15.5px 'Hanken Grotesk',sans-serif;color:var(--txt);text-align:left}
+.tm-desktop .fp-who small{font:500 12.5px 'Hanken Grotesk',sans-serif;color:var(--mut)}
+.tm-desktop .feed-post h3{font:800 20px/1.25 'Bricolage Grotesque',sans-serif;margin:6px 0 2px;letter-spacing:-.01em}
+.tm-desktop .feed-post>p,.tm-desktop .feed-post>.feed-body{font:500 15.5px/1.55 'Hanken Grotesk',sans-serif;color:var(--txt)}
+.tm-desktop .feed-post .fp-media{margin:12px 0 0!important;padding:0}
+.tm-desktop .feed-post .fp-media a{display:block;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--s2)}
+.tm-desktop .feed-post .fp-img{width:100%!important;max-width:100%!important;max-height:560px!important;height:auto;object-fit:cover!important;border-radius:0!important;display:block}
+.tm-desktop .feed-post .feed-actions{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.tm-desktop .tlfab{right:40px!important;bottom:36px!important}
+/* Profile / timeline view */
+.tm-desktop #tlView .tl-card{border-radius:18px}
+.tm-desktop #tlView .tl-card img{width:100%;max-height:560px;object-fit:cover;border-radius:14px}
+}
+@media (min-width:900px){
+.tm-desktop .feed-post .feed-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.tm-desktop .feed-post .feed-reaction-line{display:flex;align-items:center;gap:10px;margin:0}
+.tm-desktop .feed-post .feed-action-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 0 auto}
+.tm-desktop .pgs .tabs{margin-bottom:14px}
+}
+/* ===== desktop: profile / timeline overlay + dialogs (X / Facebook style) ===== */
+@media (min-width:900px){
+.tm-desktop #tlView{left:var(--dk-side);height:100vh;max-height:100vh}
+.tm-desktop #tlView .tl-in{max-width:820px;padding-bottom:80px}
+.tm-desktop #tlView .tl-cover{height:176px;margin:14px 28px 0}
+.tm-desktop #tlView .tl-rb.l{left:14px}.tm-desktop #tlView .tl-rb.r{right:14px}
+.tm-desktop #tlView .tl-tg{top:48px;right:30px}.tm-desktop #tlView .tl-tg b{font-size:24px}.tm-desktop #tlView .tl-tg:after{width:100px}
+.tm-desktop #tlView .tl-id{grid-template-columns:100px minmax(0,1fr) auto;column-gap:16px;margin:-48px 28px 0}
+.tm-desktop #tlView .tl-av{width:100px;height:100px}
+.tm-desktop #tlView .tl-id h2{padding-top:54px;font-size:26px}
+.tm-desktop #tlView .tl-hd{font-size:14px}
+.tm-desktop #tlView .tl-ea{padding:8px 16px;font-size:13px}
+.tm-desktop #tlView .tl-bio{margin:14px 28px 0;max-width:640px;font-size:14.5px}
+.tm-desktop #tlView .tl-stats{margin:16px 28px 0;max-width:460px}
+.tm-desktop #tlView .tl-stats b{font-size:20px}
+.tm-desktop #tlView .tl-pv{width:calc(100% - 56px);max-width:460px;margin:16px 28px 0}
+.tm-desktop #tlView .tl-soc{margin:16px 28px 0;justify-content:flex-start}
+.tm-desktop #tlView .tl-sec{margin:22px 28px 10px}
+.tm-desktop #tlView .tl-hls{padding:2px 28px 4px;gap:16px}
+.tm-desktop #tlView .tl-hl,.tm-desktop #tlView .tl-hl .r{width:68px}.tm-desktop #tlView .tl-hl .r{height:68px}
+.tm-desktop #tlView .tl-tabs{margin:22px 28px 0}
+.tm-desktop #tlView .tl-card{margin:12px 28px 0;padding:16px 18px;border-radius:20px}
+.tm-desktop #tlView .tl-tx{font-size:15px;line-height:1.5}
+.tm-desktop #tlView .tl-grid{margin:12px 28px 0;grid-template-columns:repeat(4,1fr);gap:8px}
+/* bottom sheets become centred dialogs */
+.tm-desktop .tl-scrim{align-items:center;padding:24px}
+.tm-desktop .tl-sheet{max-width:560px;max-height:84vh;border:1px solid var(--line);border-radius:24px;padding:22px 24px}
+.tm-desktop .tl-grab{display:none}
+}
+@media (min-width:900px){
+.tm-desktop .grid .opt{min-width:0;overflow:visible}
+.tm-desktop .view>.grid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
+.tm-desktop .grid .opt .opt-label{min-width:0;flex:1 1 auto;text-align:left;line-height:1.15;overflow-wrap:break-word;font-size:14px}
+.tm-desktop .grid .opt{padding:0 12px}
+}
+
+/* ---- Notifications (desktop) ---- */
+@media (min-width:900px){
+.tm-desktop .pgs[data-id="notif"] .pgw{max-width:960px}
+.tm-desktop .nf-all{display:inline-flex}
+.tm-desktop .nf-allb{display:none}
+.tm-desktop .pgs[data-id="notif"] .ph .nf-gear{width:36px;height:36px;border:1px solid var(--line);background:var(--s1);color:var(--txt)}
+.tm-desktop .nf-tabs{padding:4px 16px 16px;gap:8px}
+.tm-desktop .nf-tabs button{height:36px;padding:0 18px;font-size:13px}
+.tm-desktop .nf-list{gap:10px}
+.tm-desktop .nf-card{padding:12px 18px;gap:14px;border-radius:16px}
+.tm-desktop .nf-ic{width:42px;height:42px}
+.tm-desktop .nf-ic svg{width:20px;height:20px}
+.tm-desktop .nf-tx b{font-size:14.5px}
+.tm-desktop .nf-tx small{font-size:13px;-webkit-line-clamp:1}
+.tm-desktop .nf-meta{flex-direction:row;align-items:center;align-self:center;gap:14px}
+.tm-desktop .nf-meta time{font-size:12.5px}
+.tm-desktop .nf-meta svg{display:block}
+.tm-desktop .nf-card:hover .nf-meta svg{color:var(--am)}
+}
+
+/* ---- Support (desktop) ---- */
+@media (min-width:900px){
+.tm-desktop .pgs[data-id="support"] .pgw{max-width:960px}
+.tm-desktop .sp-s{height:44px;margin:4px 16px 16px}
+.tm-desktop .sp-hero{grid-template-columns:auto 1fr auto;gap:18px;padding:18px 22px;margin-bottom:22px}
+.tm-desktop .sp-art{grid-row:auto;width:72px;height:72px}
+.tm-desktop .sp-tx b{font-size:16px}
+.tm-desktop .sp-tx small{font-size:13.5px}
+.tm-desktop .sp-cta{grid-column:auto;justify-self:end;margin-top:0;height:38px;padding:0 20px;font-size:13.5px}
+.tm-desktop .sp-h{font-size:17px}
+.tm-desktop .sp-q{grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.tm-desktop .sp-qi{min-height:96px;padding:16px 10px}
+.tm-desktop .sp-qi b{font-size:13.5px}
+.tm-desktop .sp-qi small{display:block}
+.tm-desktop .sp-row{padding:12px 16px}
+.tm-desktop .sp-ri{width:38px;height:38px}
+.tm-desktop .sp-row span.t{font-size:14px}
+}
+
+
+/* Desktop Profile: the page shell fills the viewport; only .pbody scrolls. */
+@media (min-width:900px){
+  /* The base .pgs entrance animation translates the shell while .pbody scrolls.
+     Desktop Profile is a fixed frame, so it must not animate its geometry. */
+  html.tm-desktop body .pgs[data-id="profile"]{animation:none!important;transform:none!important;}
+  html.tm-desktop body .pgs[data-id="profile"]{
+    display:flex!important;
+    flex-direction:column!important;
+    overflow:hidden!important;
+  }
+  html.tm-desktop body .pgs[data-id="profile"] > .pgw{
+    flex:1 1 auto!important;
+    width:100%;
+    height:auto!important;
+    min-height:0!important;
+    display:flex!important;
+    flex-direction:column!important;
+    overflow:hidden!important;
+    padding-bottom:0!important;
+  }
+  html.tm-desktop body .pgs[data-id="profile"] .ph,
+  html.tm-desktop body .pgs[data-id="profile"] .pfoot{
+    flex:0 0 auto!important;
+  }
+  html.tm-desktop body .pgs[data-id="profile"] .pfoot{
+    margin-top:0!important;
+  }
+  html.tm-desktop body .pgs[data-id="profile"] .pbody{
+    flex:1 1 0!important;
+    min-height:0!important;
+    max-height:100%;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain;
+    scroll-behavior:auto!important;
+    -webkit-overflow-scrolling:touch;
+  }
+}
