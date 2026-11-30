@@ -189,3 +189,32 @@ test('rejects oversized or control-character JWT key identifiers before JWKS loo
     OidcTokenValidationError,
   );
 });
+
+
+test('coalesces concurrent JWKS refreshes for the same issuer', async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => {
+      calls += 1;
+      await gate;
+      return new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 });
+    },
+  });
+  const first = instance.validate(token());
+  const second = instance.validate(token());
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls, 1);
+  release();
+  await Promise.all([first, second]);
+  assert.equal(calls, 1);
+});
+
+test('bounds configured issuers and JWKS cache lifetime', () => {
+  const issuerConfig = { issuer, audience, jwksUri: 'https://login.example.test/jwks' };
+  assert.throws(() => new OidcTokenValidator({ issuers: Array.from({ length: 65 }, (_, i) => ({ ...issuerConfig, issuer: issuer + i })) }));
+  assert.throws(() => new OidcTokenValidator({ issuers: [issuerConfig], jwksCacheTtlMs: 3_600_001 }));
+});
