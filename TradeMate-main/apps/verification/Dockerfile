@@ -1,5 +1,5 @@
 # Build TypeScript and a tiny, purpose-built parser resource-limit launcher.
-FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS build
+FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
 WORKDIR /workspace/apps/verification
 RUN test "$(node --version)" = "v24.22.3"
 COPY apps/verification/package.json apps/verification/package-lock.json ./
@@ -16,7 +16,7 @@ RUN npm run build \
   && rm -rf /var/lib/apt/lists/*
 
 # Install production dependencies in a disposable build stage; npm is not shipped.
-FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS deps
+FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS deps
 WORKDIR /app/apps/verification
 RUN test "$(node --version)" = "v24.22.3"
 COPY apps/verification/package.json apps/verification/package-lock.json ./
@@ -24,12 +24,13 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
   && npm cache clean --force
 
 # Runtime contains only Node, app code, production dependencies and the rlimit launcher.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
+FROM gcr.io/distroless/nodejs24-debian12:nonroot@sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a AS runtime
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 NODE_OPTIONS=--max-old-space-size=256 METADUSK_PARSER_LAUNCHER=/app/evidence-parser-launcher
 WORKDIR /app/apps/verification
 COPY --from=deps /app/apps/verification/node_modules ./node_modules
 COPY apps/verification/package.json ./package.json
 COPY --from=build /workspace/apps/verification/dist ./dist
+COPY --from=build /usr/local/bin/node /nodejs/bin/node
 COPY --from=build /out/evidence-parser-launcher /app/evidence-parser-launcher
 COPY packages/verification-cli/catalog/products.json /app/packages/verification-cli/catalog/products.json
 USER 65532:65532
