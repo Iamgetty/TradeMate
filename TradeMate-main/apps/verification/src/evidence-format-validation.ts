@@ -34,7 +34,7 @@ function validatePng(data: Buffer): boolean {
     if (length > data.length - offset - 12) return false;
     const typeBytes = data.subarray(offset + 4, offset + 8);
     const type = typeBytes.toString('ascii');
-    if (!/^[A-Za-z]{4}$/.test(type) || typeBytes[2] !== typeBytes[2]!.toUpperCase().charCodeAt(0)) return false;
+    if (!/^[A-Za-z]{4}$/.test(type) || (typeBytes[2]! < 65 || typeBytes[2]! > 90)) return false;
     const chunkData = data.subarray(offset + 8, offset + 8 + length);
     const expectedCrc = data.readUInt32BE(offset + 8 + length);
     if (crc32(data.subarray(offset + 4, offset + 8 + length)) !== expectedCrc) return false;
