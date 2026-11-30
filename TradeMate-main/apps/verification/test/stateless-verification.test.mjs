@@ -127,6 +127,31 @@ test('native verification cannot bypass the live country/product approval gate',
   assert.ok(request.evidence.every(item => item.data === ''));
 });
 
+test('production native pipeline requires complete independent engine qualification before invoking stages', async () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  request.kind = 'face_match';
+  request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: validJpeg });
+  let stageCalls = 0;
+  const nativeVerificationStages = ['document_detection', 'document_authenticity', 'face_match', 'liveness'].map(key => ({
+    key, engineId: key + '-engine', engineVersion: '1.0.0', artifactSha256: 'a'.repeat(64),
+    async run() { stageCalls += 1; return { outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }; },
+  }));
+  const { adapter } = setup();
+  try {
+    await assert.rejects(() => executeStatelessVerification({
+      tenantId: 'tenant-1', productId: 'kyc', request,
+      registry: coverage, adapters: [adapter], nativeVerificationStages,
+      // Scope metadata alone is not independent qualification evidence.
+      nativeEngineQualifications: [], now: () => new Date(fixed),
+    }), /four distinct independently qualified stages/);
+    assert.equal(stageCalls, 0);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
 test('native verification inherits the approved country policy version', async () => {
   request.kind = 'face_match';
   request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: validJpeg });
