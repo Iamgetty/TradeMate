@@ -259,6 +259,23 @@ jobs:
         working-directory: TradeMate-main
         run: |
           docker exec -i --user node --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke node --input-type=module < apps/verification/scripts/qualify-container-runtime.mjs
+      - name: Qualify native parser launcher with synthetic evidence and OS limits
+        working-directory: TradeMate-main
+        run: |
+          synthetic_png="$(node --input-type=module -e "import { createSyntheticMrzPng } from './apps/verification/test/synthetic-mrz-png.mjs'; process.stdout.write(createSyntheticMrzPng().toString('base64'))")"
+          node_path="$(docker exec --user 65532:65532 metadusk-identity-smoke node -p 'process.execPath')"
+          docker exec --user 65532:65532 metadusk-identity-smoke /app/evidence-parser-launcher "$node_path" -e "
+            const fs=require('node:fs');
+            const limits=fs.readFileSync('/proc/self/limits','utf8');
+            const status=fs.readFileSync('/proc/self/status','utf8');
+            for (const p of [/^Max cpu time\\s+2\\s+2\\s+seconds\\s*$/m,/^Max file size\\s+0\\s+0\\s+bytes\\s*$/m,/^Max open files\\s+64\\s+64\\s+files\\s*$/m,/^Max core file size\\s+0\\s+0\\s+bytes\\s*$/m]) if(!p.test(limits)) process.exit(1);
+            if(!/^NoNewPrivs:\\s+1$/m.test(status)) process.exit(1);
+          "
+          docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" metadusk-identity-smoke node --input-type=module -e "
+            import { validateEvidenceInIsolatedProcess } from '/app/apps/verification/dist/evidence-validation-process.js';
+            const valid=await validateEvidenceInIsolatedProcess([{type:'selfie',mediaType:'image/png',data:process.env.METADUSK_SYNTHETIC_PNG}]);
+            if(!valid) process.exit(1);
+          "
       - name: Check post-load container memory headroom
         run: |
           memory_pct=$(docker stats --no-stream --format '{{.MemPerc}}' metadusk-identity-smoke | tr -d '%')
