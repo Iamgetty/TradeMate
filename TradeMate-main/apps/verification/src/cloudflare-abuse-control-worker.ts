@@ -61,7 +61,10 @@ export default {
     if (request.method !== 'POST' || !['/v1/consume', '/v1/acquire', '/v1/release'].includes(path)) return json({ error: 'not_found' }, 404);
     if (typeof env.METADUSK_ABUSE_HMAC_SECRET !== 'string' || env.METADUSK_ABUSE_HMAC_SECRET.length < 32 || env.METADUSK_ABUSE_HMAC_SECRET.length > 512) return json({ error: 'not_configured' }, 503);
     const declaredLength = request.headers.get('content-length');
-    if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 2048)) {\n      await request.body?.cancel().catch(() => undefined);\n      return json({ error: 'invalid_request' }, 400);\n    }
+    if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 2048)) {
+      await request.body?.cancel().catch(() => undefined);
+      return json({ error: 'invalid_request' }, 400);
+    }
     if (!request.body) return json({ error: 'invalid_request' }, 400);
     const reader = request.body.getReader();
     const chunks: Uint8Array[] = [];
