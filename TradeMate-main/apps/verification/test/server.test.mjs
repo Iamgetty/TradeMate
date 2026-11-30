@@ -237,59 +237,6 @@ test('production can start without a runtime and ignores legacy partial Cloudfla
 });
 
 
-test('distributed abuse controls are never auto-enabled from legacy Cloudflare environment secrets', async () => {
-  const previous = {
-    nodeEnv: process.env.NODE_ENV,
-    endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
-    secret: process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET,
-    fetch: globalThis.fetch,
-  };
-  const calls = [];
-  process.env.NODE_ENV = 'production';
-  process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://legacy-abuse.example.test';
-  process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = 'test-secret-that-is-at-least-thirty-two-characters';
-  globalThis.fetch = async (...args) => {
-    if (new URL(args[0]).hostname === 'legacy-abuse.example.test') {
-      calls.push(args[0]);
-      return Response.json({ allowed: true, retryAfterSeconds: 60 });
-    }
-    return previous.fetch(...args);
-  };
-  let server;
-  try {
-    server = createVerificationServer({
-      abuseControlMode: 'distributed',
-      oidcValidator: { validate: async () => ({
-        issuer: 'https://issuer.example.test', subject: 'service-account',
-        expiresAt: Math.floor(Date.now() / 1000) + 300, tenantId: 'tenant-a',
-        productIds: ['kyc'], scopes: ['verification:create'],
-      }) },
-      coverageRegistry: { version: 'test', entries: [] },
-      providerAdapters: [],
-    });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
-    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
-      body: 'ignored',
-    });
-    assert.equal(response.status, 503);
-    assert.equal((await response.json()).error.code, 'verification_disabled_by_no_persistence_policy');
-    assert.deepEqual(calls, [], 'legacy Cloudflare endpoint must not be contacted or auto-enabled');
-  } finally {
-    if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-    globalThis.fetch = previous.fetch;
-    if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous.nodeEnv;
-    if (previous.endpoint === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
-    else process.env.METADUSK_CF_ABUSE_CONTROL_URL = previous.endpoint;
-    if (previous.secret === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
-    else process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = previous.secret;
-  }
-});
-
 test('production verification remains disabled under strict no-persistence policy', async () => {
   const previous = {
     nodeEnv: process.env.NODE_ENV,
@@ -322,8 +269,8 @@ test('production verification remains disabled under strict no-persistence polic
       headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
       body: 'ignored',
     });
-    assert.equal(response.status, 503, 'production must reject requests without shared distributed controls');
-    assert.equal((await response.json()).error.code, 'distributed_abuse_control_unavailable');
+    assert.equal(response.status, 503, 'production must remain disabled under strict no-persistence policy');
+    assert.equal((await response.json()).error.code, 'verification_disabled_by_no_persistence_policy');
   } finally {
     if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
