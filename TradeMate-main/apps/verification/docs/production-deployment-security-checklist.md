@@ -63,6 +63,10 @@
 ## 6. AWS and Cloudflare deployment controls
 
 - [ ] Approve the target AWS account, region, network design, compute service, ingress, egress and service ownership before provisioning.
+- [x] Completed a read-only staging-host preflight on 30 November 2026: the existing EC2 host is `t3.small` (2 vCPU / 2 GiB), Amazon Linux 2023, SSM online, with TradeMate API, exchange-feed, Cloudflare Tunnel and self-hosted GitHub runner active. No Docker runtime is installed.
+- [ ] Resolve the host/runtime mismatch before any Metadusk deployment: the host currently has Node 22.23.4, while `apps/verification/package.json` requires Node >=24. Establish an approved Node 24 deployment path and resource isolation first.
+- [ ] Add CloudWatch memory/pressure monitoring and qualify peak RSS/native/WASM use under realistic and adversarial OCR/provider load. The host has no CWAgent memory metrics; the available-memory observation was a single snapshot, not a capacity guarantee.
+- [ ] Do not share the existing 2 GiB host with Metadusk until the 768 MiB CI limit, existing service/runner usage and required operational headroom have been validated together. No new instance or paid compute is approved by this checklist.
 - [ ] Use least-privilege IAM roles and workload identity; no long-lived access keys in images, repository files or CI logs.
 - [ ] Store only operational secrets in an approved secret manager. Identity evidence and provider payloads are never secrets to be archived there.
 - [ ] Pin container base images and dependencies; generate SBOMs, scan images and sign/verify release artifacts.

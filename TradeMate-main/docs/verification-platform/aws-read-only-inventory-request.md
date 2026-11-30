@@ -4,10 +4,26 @@
 
 **Account under review:** the currently connected session identifies AWS account `661406600284`.
 
-**Current blocker:** read-only discovery calls for RDS, DynamoDB, Lambda and ECS are denied by an AWS Organizations service control policy. Adding permissions to the assumed role alone will not override an explicit SCP deny. No SCP, IAM role, resource or infrastructure change is requested by this document.
+**Current blocker:** the inventory role can inspect the active eu-north-1 staging footprint, but an AWS Organizations service control policy explicitly denies EC2, ECS, RDS, Lambda and DynamoDB discovery in the other enabled regions. Adding permissions to the assumed role alone will not override an explicit SCP deny. The complete account-wide inventory therefore remains blocked. No SCP, IAM role, resource or infrastructure change is requested by this document.
+
+## Read-only inventory snapshot — 30 November 2026
+
+The connected session successfully confirmed the following in `eu-north-1`:
+
+- One running staging EC2 host: `t3.small` (2 vCPUs, 2 GiB RAM), Amazon Linux 2023, SSM-managed and online; EC2 instance/system/EBS status checks passed.
+- Root EBS volume: 20 GiB `gp3`, encrypted; approximately 15 GiB free at the time of the host check.
+- Host services: TradeMate API, exchange-feed, Cloudflare Tunnel and the self-hosted GitHub Actions runner are active. The security group exposes SSH only from one IPv4 `/32`; no public application port is open.
+- Host runtime: Node `v22.23.4` and npm `10.9.9`; Docker is not installed. Metadusk Identity declares Node `>=24`, so this host is not yet a qualified deployment target for the current service build.
+- Host memory snapshot: about 1.9 GiB total, 580 MiB used and 1.0 GiB available, with no swap. The self-hosted runner used about 448 MiB at the snapshot; the existing API about 107 MiB; exchange-feed about 86 MiB; Cloudflare Tunnel about 31 MiB. These are point-in-time values, not a capacity/load qualification.
+- CPU metrics over 24–29 November showed daily average utilization around 12–18%, with a maximum hourly value around 53%; CPU-credit balance remained high. CloudWatch has no `CWAgent` metrics for memory, so historical memory headroom cannot be established.
+- One available RDS PostgreSQL 18.1 instance was found in this region; it is private, encrypted, single-AZ, with one-day automated backup retention. It is existing TradeMate infrastructure and is **not** approved for Metadusk Identity; the identity service remains stateless.
+- ECS returned an empty cluster list in this region.
+
+The region enumeration returned 17 enabled regions. Attempts to inventory EC2, ECS, RDS, Lambda and DynamoDB in the other 16 regions were explicitly denied by the organization SCP. Those regions are **unknown**, not empty. No write, deployment, secret read or database-row read was performed.
+
+The current EC2 host must not receive the Metadusk service until a Node 24 runtime and an approved process/container isolation profile are available, memory monitoring is established, and peak/adversarial resource tests demonstrate adequate headroom. The read-only snapshot alone does not authorize installation, service creation or deployment.
 
 ## Requested inventory scope
-
 The inventory should cover every enabled region in the confirmed hosting account and report resource identifiers, region, status, encryption, network placement and backup/recovery configuration where the APIs expose them. Do not read database rows, S3 object bodies, secret values, customer records or identity evidence.
 
 ### Required read-only API permissions

@@ -16,6 +16,20 @@ The service-local `wrangler.jsonc` is the source of truth for the Worker:
 
 The binding and exported class names must remain identical. The manifest does not create the Durable Object namespace until an authorized deployment applies it.
 
+## Live Cloudflare inventory — 30 November 2026
+
+
+
+A read-only account inventory found the existing TradeMate and other account Workers, but no `metadusk-abuse-control` Worker and no Durable Object namespaces. Therefore the Metadusk Worker, SQLite namespace/migration and HMAC secret are not deployed or configured. This is confirmed absence in the connected Cloudflare account, not an inference from repository state.
+
+
+
+The Node server integration is now wired: when an approved runtime is injected, `createVerificationServer()` resolves `METADUSK_CF_ABUSE_CONTROL_URL` and `METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET` into the shared Cloudflare adapter unless an adapter is explicitly injected. A partial endpoint/secret pair fails during startup. An unconfigured runtime remains intentionally inert and returns 503 for verification requests; health/catalogue endpoints remain available for CI smoke tests.
+
+
+
+Do not add a public hostname, create a Durable Object namespace, set secrets or deploy the Worker until the approvals below are recorded.
+
 ## Required approvals before deployment
 
 1. Approve the target Cloudflare account and Worker name.
