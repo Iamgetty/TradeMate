@@ -12,6 +12,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <link rel="stylesheet" href="/tm/tm-black-dark.css?v=2" />
         <link rel="stylesheet" href="/tm/tm-uc-fixes.css?v=1" />
+        <link rel="stylesheet" href="/tm/tm-light-fixes.css?v=1" />
       </head>
       <body>
         {children}
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Script src="/tm/profile-photo-preview.js?v=1" strategy="afterInteractive" />
         <Script src="/tm/tm-landing-black.js?v=1" strategy="afterInteractive" />
         <Script src="/tm/tm-black-chrome.js?v=1" strategy="afterInteractive" />
-        <Script src="/tm/scout-mobile.js?v=1" strategy="afterInteractive" />
+        <Script src="/tm/scout-mobile.js?v=3" strategy="afterInteractive" />
       </body>
     </html>
   );
