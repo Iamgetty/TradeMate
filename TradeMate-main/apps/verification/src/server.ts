@@ -12,6 +12,7 @@ import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
 import { StatelessTenantConcurrencyLimiter } from './stateless-concurrency-limiter.js';
+import type { DistributedAbuseControl, DistributedConcurrencyLease } from './distributed-abuse-control.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
 
 const API_VERSION = 'v1';
@@ -30,6 +31,8 @@ export interface VerificationServerRuntime {
   nativeVerificationStages?: readonly NativeVerificationStage[];
   /** Optional process-local in-flight limiter; edge-wide limits remain mandatory in production. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
+  /** Required in production: atomically shared tenant rate and concurrency controls. */
+  distributedAbuseControl?: DistributedAbuseControl;
 }
 
 let cachedCatalogue: ProductCatalogue | undefined;
@@ -165,6 +168,13 @@ async function createVerification(
     throw error;
   }
 
+  const distributedAbuseControl = runtime.distributedAbuseControl;
+  if (process.env.NODE_ENV === 'production' && !distributedAbuseControl) {
+    discardRequestBody(request);
+    sendError(response, 503, 'distributed_abuse_control_unavailable', 'Verification is not configured for distributed abuse controls.', id);
+    return;
+  }
+
   const rateLimit = rateLimiter.consume(authorization.tenantId);
   if (!rateLimit.allowed) {
     response.setHeader('retry-after', String(rateLimit.retryAfterSeconds));
@@ -173,11 +183,36 @@ async function createVerification(
     return;
   }
 
+  let distributedLease: DistributedConcurrencyLease | undefined;
+  if (distributedAbuseControl) {
+    try {
+      const decision = await distributedAbuseControl.consumeRequest(authorization.tenantId, productId);
+      if (!decision.allowed) {
+        response.setHeader('retry-after', String(Math.max(1, decision.retryAfterSeconds)));
+        sendError(response, 429, 'distributed_rate_limit_exceeded', 'The tenant request limit has been reached. Retry after the indicated interval.', id);
+        request.resume();
+        return;
+      }
+      distributedLease = await distributedAbuseControl.acquireExecution(authorization.tenantId, productId);
+    } catch {
+      discardRequestBody(request);
+      sendError(response, 503, 'distributed_abuse_control_unavailable', 'Distributed abuse controls are temporarily unavailable.', id);
+      return;
+    }
+    if (!distributedLease) {
+      response.setHeader('retry-after', '1');
+      sendError(response, 429, 'distributed_concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
+      request.resume();
+      return;
+    }
+  }
+
   const releaseConcurrency = concurrencyLimiter.acquire(authorization.tenantId);
   if (!releaseConcurrency) {
     response.setHeader('retry-after', '1');
     sendError(response, 429, 'concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
     request.resume();
+    if (distributedLease) await distributedLease.release().catch(() => undefined);
     return;
   }
 
@@ -230,6 +265,7 @@ async function createVerification(
   }
   } finally {
     releaseConcurrency();
+    if (distributedLease) await distributedLease.release().catch(() => undefined);
   }
 }
 
