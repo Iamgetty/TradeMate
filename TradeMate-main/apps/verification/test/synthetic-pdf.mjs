@@ -1,25 +1,40 @@
 /**
- * Deterministic one-page PDF fixture with a valid cross-reference table.
- * Contains no personal data, scripts, forms, attachments or embedded files.
+ * Deterministic PDF fixture builder. All fixtures are synthetic and contain no
+ * personal data. Extra objects are explicit so tests can model active content,
+ * forms and embedded files without checking in opaque binary samples.
  */
-export function createSyntheticPdf({ catalogExtra = '' } = {}) {
+export function createSyntheticPdf({ catalogExtra = '', pageCount = 1, extraObjects = [] } = {}) {
+  if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 30) {
+    throw new RangeError('Synthetic PDF pageCount must be between 1 and 30.');
+  }
   let source = '%PDF-1.4\n';
   const offsets = [0];
+  const pageIds = Array.from({ length: pageCount }, (_, index) => 3 + index);
+  const contentIds = Array.from({ length: pageCount }, (_, index) => 3 + pageCount + index);
   const objects = [
     `1 0 obj\n<< /Type /Catalog /Pages 2 0 R${catalogExtra} >>\nendobj\n`,
-    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>\nendobj\n',
-    '4 0 obj\n<< /Length 0 >>\nstream\n\nendstream\nendobj\n',
+    `2 0 obj\n<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj\n`,
+    ...pageIds.map((id, index) =>
+      `${id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents ${contentIds[index]} 0 R >>\nendobj\n`),
+    ...contentIds.map(id => `${id} 0 obj\n<< /Length 0 >>\nstream\n\nendstream\nendobj\n`),
+    ...extraObjects,
   ];
+  const objectNumbers = [];
   for (const object of objects) {
+    const match = /^(\\d+) 0 obj\\n/.exec(object);
+    if (!match) throw new Error('Synthetic PDF object must begin with an indirect object header.');
+    objectNumbers.push(Number(match[1]));
     offsets.push(Buffer.byteLength(source, 'binary'));
     source += object;
   }
+  const maxObject = Math.max(...objectNumbers);
   const xrefOffset = Buffer.byteLength(source, 'binary');
-  source += 'xref\n0 5\n0000000000 65535 f \n';
-  for (const offset of offsets.slice(1)) {
-    source += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  source += `xref\n0 ${maxObject + 1}\n0000000000 65535 f \n`;
+  const byNumber = new Map(objectNumbers.map((number, index) => [number, offsets[index + 1]]));
+  for (let number = 1; number <= maxObject; number += 1) {
+    const offset = byNumber.get(number);
+    source += offset === undefined ? '0000000000 00000 f \n' : `${String(offset).padStart(10, '0')} 00000 n \n`;
   }
-  source += `trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  source += `trailer\n<< /Size ${maxObject + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
   return Buffer.from(source, 'binary');
 }

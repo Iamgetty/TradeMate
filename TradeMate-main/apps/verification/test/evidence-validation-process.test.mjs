@@ -89,6 +89,54 @@ test('rejects PDF documents containing executable open actions', async () => {
   }
 });
 
+test('rejects PDF additional JavaScript actions and interactive forms', async () => {
+  const activeAction = createSyntheticPdf({
+    catalogExtra: ' /AA << /WC << /S /JavaScript /JS (app.alert) >> >>',
+  });
+  const interactiveForm = createSyntheticPdf({
+    catalogExtra: ' /AcroForm << /Fields [5 0 R] >>',
+    extraObjects: ['5 0 obj\\n<< /FT /Tx /T (synthetic-field) /V (synthetic-value) >>\\nendobj\\n'],
+  });
+  try {
+    for (const pdf of [activeAction, interactiveForm]) {
+      assert.equal(await validateEvidenceInIsolatedProcess([
+        { type: 'government_id_front', mediaType: 'application/pdf', data: pdf.toString('base64') },
+      ]), false);
+    }
+  } finally {
+    activeAction.fill(0);
+    interactiveForm.fill(0);
+  }
+});
+
+test('rejects PDF embedded-file attachments', async () => {
+  const attachment = createSyntheticPdf({
+    catalogExtra: ' /Names << /EmbeddedFiles << /Names [(payload.bin) 5 0 R] >> >>',
+    extraObjects: [
+      '5 0 obj\\n<< /Type /Filespec /F (payload.bin) /EF << /F 6 0 R >> >>\\nendobj\\n',
+      '6 0 obj\\n<< /Type /EmbeddedFile /Length 4 >>\\nstream\\nDATA\\nendstream\\nendobj\\n',
+    ],
+  });
+  try {
+    assert.equal(await validateEvidenceInIsolatedProcess([
+      { type: 'government_id_front', mediaType: 'application/pdf', data: attachment.toString('base64') },
+    ]), false);
+  } finally {
+    attachment.fill(0);
+  }
+});
+
+test('rejects PDF documents above the page-count ceiling', async () => {
+  const tooManyPages = createSyntheticPdf({ pageCount: 21 });
+  try {
+    assert.equal(await validateEvidenceInIsolatedProcess([
+      { type: 'government_id_front', mediaType: 'application/pdf', data: tooManyPages.toString('base64') },
+    ]), false);
+  } finally {
+    tooManyPages.fill(0);
+  }
+});
+
 test('does not block the API event loop while a container is parsed', async () => {
   let eventLoopContinued = false;
   const parsing = validateEvidenceInIsolatedProcess([
