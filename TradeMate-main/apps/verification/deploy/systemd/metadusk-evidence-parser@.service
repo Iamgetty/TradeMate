@@ -25,6 +25,7 @@ RestrictNamespaces=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+TemporaryFileSystem=/run:ro
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
