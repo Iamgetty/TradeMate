@@ -23,6 +23,11 @@ const PRODUCT_KINDS: Readonly<Record<string, readonly string[]>> = Object.freeze
   biometric: ['face_match', 'liveness'],
 });
 
+/** Whether a verification kind is part of a product's implemented request contract. */
+export function isVerificationKindSupportedByProduct(productId: string, kind: string): boolean {
+  return PRODUCT_KINDS[productId]?.includes(kind) ?? false;
+}
+
 function plainRecord(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
