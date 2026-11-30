@@ -82,8 +82,11 @@ function clearStageOutput(
       if (typeof descriptor.value === 'string') {
         if (descriptor.writable) Reflect.set(value, key, '');
       } else if (Array.isArray(descriptor.value)) {
-        for (const item of descriptor.value) clearStageOutput(item, seen, depth + 1, budget);
-        if (descriptor.value.every(item => typeof item === 'string')) descriptor.value.fill('');
+        for (let index = 0; index < descriptor.value.length; index += 1) {
+          const item = descriptor.value[index];
+          if (typeof item === 'string') descriptor.value[index] = '';
+          else clearStageOutput(item, seen, depth + 1, budget);
+        }
         descriptor.value.length = 0;
       } else {
         clearStageOutput(descriptor.value, seen, depth + 1, budget);
