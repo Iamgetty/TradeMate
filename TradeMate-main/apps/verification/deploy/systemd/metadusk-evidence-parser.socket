@@ -2,7 +2,6 @@
 # This socket is AF_UNIX; it does not expose a TCP/UDP listener.
 [Unit]
 Description=Metadusk Identity isolated evidence parser socket
-Before=metadusk-identity.service
 
 [Socket]
 ListenStream=/run/metadusk-evidence-parser/parser.sock
