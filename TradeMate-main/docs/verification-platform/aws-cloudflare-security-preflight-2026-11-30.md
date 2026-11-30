@@ -27,7 +27,7 @@
 1. Obtain an explicitly approved, isolated AWS account/role or isolated workload identity. Never reuse the shared TradeMate instance profile.
 2. Approve an egress allowlist for exact issuer/JWKS and contracted provider endpoints; block cloud metadata and arbitrary destinations from the parser. The API and parser must have separate network boundaries.
 3. Confirm organization-level CloudTrail coverage and safe configuration-change audit controls. Do not send identity request content or provider payloads to audit systems.
-4. Design memory/CPU/PID/pressure monitoring that does not record identity data, evidence, tokens, subject references or provider payloads. Retained aggregate operational telemetry requires a separate privacy review under the no-persistence rule.
+4. Do not add retained CloudWatch/Cloudflare metrics, logs, traces or analytics under Option A. Qualify memory/CPU/PID/pressure with synthetic, non-retained load tests and ephemeral process inspection only; expose only minimal live health/readiness signals that contain no request-derived data.
 5. Verify Cloudflare cache bypass, TLS, origin authentication, request-size enforcement, WAF/body logging and diagnostic settings on a Metadusk-specific hostname before any route is created. Ensure no request/response body, sensitive header or identity metadata is retained.
 6. Keep Metadusk verification disabled and do not install Docker, change systemd, modify IAM, change security groups, alter Cloudflare settings, create routes, provision resources or activate secrets without separate explicit approval.
 
