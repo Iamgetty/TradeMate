@@ -6,6 +6,7 @@ import type { ProviderAdapter } from './provider-adapter.js';
 import { validateCreateVerificationRequest } from './request-validation.js';
 import { aggregateNativeOutcome, executeNativeVerificationPipeline, type NativeVerificationStage } from './native-verification-pipeline.js';
 import { assertEngineQualificationScope, type EngineQualificationRecord } from './engine-qualification.js';
+import { clearSensitiveMemory } from './sensitive-memory.js';
 
 export interface StatelessVerificationOptions {
   /** Must come from a separately validated, trusted authorization context. */
@@ -30,22 +31,7 @@ export interface StatelessVerificationOptions {
  * after execution. Provider adapters must not log or persist submitted data.
  */
 function clearRequestReferences(value: unknown): void {
-  if (!value || typeof value !== 'object') return;
-  try {
-    if ('subject' in value && value.subject && typeof value.subject === 'object' &&
-        'reference' in value.subject && typeof value.subject.reference === 'string') {
-      (value.subject as { reference: string }).reference = '';
-    }
-  } catch { /* Best-effort clearing for caller-owned or frozen objects. */ }
-  if ('evidence' in value && Array.isArray(value.evidence)) {
-    for (const item of value.evidence) {
-      try {
-        if (item && typeof item === 'object' && 'data' in item && typeof item.data === 'string') {
-          (item as { data: string }).data = '';
-        }
-      } catch { /* Best-effort clearing for caller-owned or frozen objects. */ }
-    }
-  }
+  clearSensitiveMemory(value);
 }
 
 export async function executeStatelessVerification(
