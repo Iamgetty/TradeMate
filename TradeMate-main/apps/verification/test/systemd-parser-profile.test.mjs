@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const socketUnit = readFileSync(new URL('../deploy/systemd/metadusk-evidence-parser.socket', import.meta.url), 'utf8');
 const serviceUnit = readFileSync(new URL('../deploy/systemd/metadusk-evidence-parser@.service', import.meta.url), 'utf8');
+const journalProfile = readFileSync(new URL('../deploy/systemd/60-metadusk-no-persistence-journald.conf.example', import.meta.url), 'utf8');
 
 function section(source, name) {
   const start = source.indexOf(`[${name}]`);
@@ -61,4 +62,14 @@ test('production parser API requires the isolated socket and only permits inline
   assert.ok(source.includes("process.env.NODE_ENV === 'production'"));
   assert.ok(source.includes("METADUSK_PARSER_ALLOW_INLINE_CHILD !== 'true'"));
   assert.ok(source.includes('validateEvidenceViaSocket'));
+});
+
+test('dedicated-host journal profile disables storage and all configured forwarding', () => {
+  for (const directive of [
+    'Storage=none',
+    'ForwardToSyslog=no',
+    'ForwardToKMsg=no',
+    'ForwardToConsole=no',
+    'ForwardToWall=no',
+  ]) assert.ok(journalProfile.includes(directive), 'missing journal directive: ' + directive);
 });
