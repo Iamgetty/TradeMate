@@ -69,12 +69,13 @@ export async function executeStatelessVerification(
     // Resolve the country/product approval gate before either provider-backed or
     // native execution. Native local engines must never bypass legal, privacy,
     // security, operations and country-route approvals.
+    const usesNativePipeline = options.productId === 'kyc' && request.kind === 'face_match' && Boolean(options.nativeVerificationStages);
     const route = resolveCountryCoverage(registry, adapters, {
       countryCode: request.countryCode,
       productId: options.productId,
       subjectType: request.subject.type === 'individual' ? 'person' : 'business',
       assuranceLevel: 'standard',
-      verificationKind: request.kind,
+      verificationKind: usesNativePipeline ? undefined : request.kind,
       now: createdAt,
     });
 
