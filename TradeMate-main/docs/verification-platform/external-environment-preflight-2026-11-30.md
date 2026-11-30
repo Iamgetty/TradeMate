@@ -37,7 +37,8 @@ The accepted privacy requirement remains strict no-persistence (Option A). Ident
 - PR #351 head at the time of inspection: `fd3da8c06c6fceab863b3205aff13afb003b4e9d`.
 - All 12 check runs associated with that head completed successfully, including browser/API acceptance, migration integration, SAST/SCA/secrets scanning, API/web/Workers builds, AWS container builds, MT5/exchange-feed tests, PostgreSQL 16/18 role/RLS checks, CloudFormation lint, and the Vinext compatibility scan.
 - The PR was open and GitHub reported it mergeable. It had no submitted independent reviews.
-- The repository rulesets API returned an empty list. Reading classic branch protection returned HTTP 403 because the connected GitHub integration lacks access to that endpoint; classic branch protection therefore remains unverified from this connection.
+- The repository rulesets API returned an empty list, and the GitHub branch endpoint reports `main.protected=false`. The detailed classic branch-protection endpoint returned HTTP 403 because the connected GitHub integration lacks access to that endpoint. The repository tree contains no `CODEOWNERS` file. Therefore `main` is currently unprotected and there is no CODEOWNERS-based reviewer requirement.
+- PR #351 has no submitted independent reviews or requested reviewers.
 - Private vulnerability reporting status was not verified through the available GitHub integration.
 
 ## Required next steps
