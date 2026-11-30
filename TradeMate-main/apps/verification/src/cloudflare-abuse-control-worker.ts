@@ -65,6 +65,7 @@ export default {
     if (!request.body) return json({ error: 'invalid_request' }, 400);
     const reader = request.body.getReader();
     const chunks: Uint8Array[] = [];
+    const clearChunks = () => chunks.forEach(chunk => chunk.fill(0));
     let bodyLength = 0;
     try {
       while (true) {
@@ -72,18 +73,27 @@ export default {
         if (done) break;
         bodyLength += value.byteLength;
         if (bodyLength > 2048) {
-          await reader.cancel();
+          value.fill(0);
+          clearChunks();
+          await reader.cancel().catch(() => undefined);
           return json({ error: 'invalid_request' }, 400);
         }
         chunks.push(value);
       }
     } catch {
+      clearChunks();
       return json({ error: 'invalid_request' }, 400);
     } finally {
       reader.releaseLock();
     }
-    if (declaredLength !== null && Number(declaredLength) !== bodyLength) return json({ error: 'invalid_request' }, 400);
-    if (bodyLength < 2) return json({ error: 'invalid_request' }, 400);
+    if (declaredLength !== null && Number(declaredLength) !== bodyLength) {
+      clearChunks();
+      return json({ error: 'invalid_request' }, 400);
+    }
+    if (bodyLength < 2) {
+      clearChunks();
+      return json({ error: 'invalid_request' }, 400);
+    }
     const bytes = new Uint8Array(bodyLength);
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
