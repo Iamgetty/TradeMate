@@ -171,7 +171,10 @@ export async function executeNativeVerificationPipeline(
       const stage = stages.find(item => item.key === key)!;
       let raw: NativeVerificationStageResult;
       try {
-        raw = await runWithTimeout(stageSignal => stage.run(request, stageSignal), stageTimeoutMs, clearStageOutput, signal);
+        raw = await runWithTimeout(stageSignal => {
+          if (stageSignal.aborted) throw new OperationAbortedError();
+          return stage.run(request, stageSignal);
+        }, stageTimeoutMs, clearStageOutput, signal);
       } catch (error) {
         if (error instanceof OperationAbortedError) throw error;
         throw new NativeStageExecutionError();
