@@ -69,7 +69,7 @@ test('direct Tesseract worker configuration uses pinned local assets and no remo
       }, { text: true });
       const normalized = (result.data.text ?? '').replace(/\r/g, '').split('\n')
         .map(line => line.replace(/\s/g, '').toUpperCase()).filter(Boolean).join('\n');
-      assert.equal(normalized, expected);
+      assert.equal(normalized, expected, `Synthetic-only OCR diagnostic: ${JSON.stringify(normalized)}`);
     } finally {
       image.fill(0);
     }
