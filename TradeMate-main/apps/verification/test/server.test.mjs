@@ -127,19 +127,30 @@ test('HEAD requests are bodyless across all public routes and error responses', 
 });
 
 
-test('production startup refuses an unconfigured runtime instead of reporting false readiness', () => {
-  const previous = process.env.NODE_ENV;
+test('production can start without a runtime but rejects partial Cloudflare configuration', () => {
+  const previous = {
+    nodeEnv: process.env.NODE_ENV,
+    endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
+    secret: process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET,
+  };
   process.env.NODE_ENV = 'production';
+  delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
+  delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
   try {
-    assert.throws(() => createVerificationServer(), /fully configured verification runtime/);
+    assert.doesNotThrow(() => createVerificationServer());
+    process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://abuse.example.test';
     assert.throws(() => createVerificationServer({
       oidcValidator: { validate: async () => { throw new Error('not used'); } },
       coverageRegistry: { version: 'test', entries: [] },
       providerAdapters: [],
-    }), /Cloudflare distributed abuse controls/);
+    }), /configuration is incomplete/);
   } finally {
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
+    if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous.nodeEnv;
+    if (previous.endpoint === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_URL;
+    else process.env.METADUSK_CF_ABUSE_CONTROL_URL = previous.endpoint;
+    if (previous.secret === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
+    else process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = previous.secret;
   }
 });
 
