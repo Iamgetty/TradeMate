@@ -7,6 +7,8 @@ const MAX_PARSER_INPUT_BYTES = 14 * 1024 * 1024;
 const MAX_PARSER_OUTPUT_BYTES = 8;
 const PARSER_TIMEOUT_MS = 3_000;
 const MAX_ACTIVE_PARSER_PROCESSES = 2;
+const PARSER_CPU_SECONDS = 2;
+const PARSER_MAX_OPEN_FILES = 64;
 let activeParserProcesses = 0;
 
 export class EvidenceParserUnavailableError extends Error {
@@ -20,7 +22,9 @@ export class EvidenceParserUnavailableError extends Error {
  * Run structural evidence checks in a disposable OS process. Only media type
  * and base64 evidence bytes cross IPC; subject, consent and tenant context do not.
  * This is process isolation and a hard deadline, not a complete OS sandbox:
- * deployment cgroups must still constrain CPU, RSS and native allocations.
+ * Linux prlimit additionally caps CPU time, open descriptors, file growth and
+ * core dumps. Deployment cgroups must still constrain RSS, total CPU and PIDs;
+ * this process must also run without network access and with a read-only root.
  */
 export function validateEvidenceInIsolatedProcess(
   evidence: readonly VerificationEvidence[],
@@ -49,7 +53,21 @@ export function validateEvidenceInIsolatedProcess(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(process.execPath, ['--max-old-space-size=128', childPath], {
+      // prlimit execs Node in-place, so the tracked PID remains the parser PID.
+      // If the Linux limit utility is unavailable, spawn fails closed rather
+      // than silently falling back to an unconstrained parser process.
+      child = spawn('prlimit', [
+        `--cpu=${PARSER_CPU_SECONDS}:${PARSER_CPU_SECONDS}`,
+        `--nofile=${PARSER_MAX_OPEN_FILES}:${PARSER_MAX_OPEN_FILES}`,
+        '--fsize=0:0',
+        '--core=0:0',
+        '--',
+        process.execPath,
+        '--max-old-space-size=128',
+        childPath,
+      ], {
+        cwd: '/tmp',
+        env: { LANG: 'C', TZ: 'UTC' },
         stdio: ['pipe', 'pipe', 'ignore'],
         windowsHide: true,
       });
