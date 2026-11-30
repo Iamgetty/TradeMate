@@ -332,6 +332,43 @@ test('rejects a distributed rate decision before processing and never leases den
   assert.equal(acquired, false);
 });
 
+test('releases distributed execution leases when verification fails', async () => {
+  let released = 0;
+  const distributedAbuseControl = {
+    async consumeRequest() { return { allowed: true, retryAfterSeconds: 0 }; },
+    async acquireExecution() { return { async release() { released += 1; } }; },
+  };
+  const failingAdapter = { ...adapter, async verify() { throw new Error('synthetic provider failure'); } };
+  await withServer(runtime({ distributedAbuseControl, providerAdapters: [failingAdapter] }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 502);
+  });
+  assert.equal(released, 1);
+});
+
+test('fails closed when the distributed abuse-control backend errors', async () => {
+  let providerCalled = false;
+  const distributedAbuseControl = {
+    async consumeRequest() { throw new Error('synthetic backend outage'); },
+    async acquireExecution() { return { async release() {} }; },
+  };
+  const noCallAdapter = { ...adapter, async verify() { providerCalled = true; throw new Error('must not call provider'); } };
+  await withServer(runtime({ distributedAbuseControl, providerAdapters: [noCallAdapter] }), async (base) => {
+    const response = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, 'distributed_abuse_control_unavailable');
+  });
+  assert.equal(providerCalled, false);
+});
+
 test('fails closed in production when shared abuse controls are not configured', async () => {
   const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
