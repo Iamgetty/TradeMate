@@ -22,6 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Script src="/tm/remove-default-market.js?v=2" strategy="afterInteractive" />
         <Script src="/tm/profile-photo-preview.js?v=1" strategy="afterInteractive" />
         <Script src="/tm/tm-landing-black.js?v=1" strategy="afterInteractive" />
+        <Script src="/tm/tm-black-chrome.js?v=1" strategy="afterInteractive" />
       </body>
     </html>
   );
