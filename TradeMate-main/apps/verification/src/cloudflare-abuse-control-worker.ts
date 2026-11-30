@@ -58,6 +58,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (request.method !== 'POST' || !['/v1/consume', '/v1/acquire', '/v1/release'].includes(path)) return json({ error: 'not_found' }, 404);
+    if (typeof env.METADUSK_ABUSE_HMAC_SECRET !== 'string' || env.METADUSK_ABUSE_HMAC_SECRET.length < 32 || env.METADUSK_ABUSE_HMAC_SECRET.length > 512) return json({ error: 'not_configured' }, 503);
     const length = Number(request.headers.get('content-length') ?? '0');
     if (!Number.isSafeInteger(length) || length < 2 || length > 2048) return json({ error: 'invalid_request' }, 400);
     const body = await request.text();

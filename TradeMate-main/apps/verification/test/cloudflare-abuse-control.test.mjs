@@ -118,3 +118,61 @@ test('failed lease release remains retryable until the backend confirms it', asy
   await lease.release();
   assert.equal(releaseCalls, 2);
 });
+
+import { createHash, createHmac } from 'node:crypto';
+import worker from '../dist/cloudflare-abuse-control-worker.js';
+
+test('Cloudflare Worker authenticates signed requests before forwarding to the Durable Object', async () => {
+  const calls = [];
+  const env = {
+    METADUSK_ABUSE_HMAC_SECRET: secret,
+    ABUSE_CONTROL: {
+      idFromName: name => name,
+      get: id => ({
+        fetch: async request => {
+          calls.push({ id, path: new URL(request.url).pathname, body: await request.json() });
+          return response({ allowed: true, retryAfterSeconds: 60 });
+        },
+      }),
+    },
+  };
+  const path = '/v1/consume';
+  const body = JSON.stringify({ tenantId: 'tenant-a', productId: 'kyc' });
+  const timestamp = String(Date.now());
+  const nonce = '22222222-2222-4222-8222-222222222222';
+  const digest = createHash('sha256').update(body).digest('hex');
+  const signature = createHmac('sha256', secret).update(`${timestamp}\n${nonce}\n${path}\n${digest}`).digest('base64url');
+  const request = new Request(`https://worker.example.test${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-metadusk-timestamp': timestamp,
+      'x-metadusk-nonce': nonce,
+      'x-metadusk-signature': signature,
+    },
+    body,
+  });
+  const accepted = await worker.fetch(request, env);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(calls, [{ id: 'metadusk-global-abuse-control-v1', path, body: { tenantId: 'tenant-a', productId: 'kyc' } }]);
+
+  const invalid = new Request(`https://worker.example.test${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-metadusk-timestamp': timestamp,
+      'x-metadusk-nonce': '33333333-3333-4333-8333-333333333333',
+      'x-metadusk-signature': 'A'.repeat(43),
+    },
+    body,
+  });
+  assert.equal((await worker.fetch(invalid, env)).status, 401);
+  assert.equal(calls.length, 1);
+});
+
+test('Cloudflare Worker fails closed when the HMAC secret is missing or weak', async () => {
+  const responseValue = await worker.fetch(new Request('https://worker.example.test/v1/consume', {
+    method: 'POST', headers: { 'content-length': '2' }, body: '{}',
+  }), { METADUSK_ABUSE_HMAC_SECRET: 'weak', ABUSE_CONTROL: { idFromName: () => 'x', get: () => ({ fetch: async () => response({}) }) } });
+  assert.equal(responseValue.status, 503);
+});
