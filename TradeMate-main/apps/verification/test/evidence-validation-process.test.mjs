@@ -40,3 +40,28 @@ test('kills a parser child that exceeds its hard deadline', async () => {
     EvidenceParserUnavailableError,
   );
 });
+
+test('bounds simultaneous parser child processes instead of queuing unbounded work', async () => {
+  const request = [{ type: 'selfie', mediaType: 'image/png', data: validPng }];
+  const results = await Promise.allSettled([
+    validateEvidenceInIsolatedProcess(request),
+    validateEvidenceInIsolatedProcess(request),
+    validateEvidenceInIsolatedProcess(request),
+  ]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 2);
+  const rejected = results.find(result => result.status === 'rejected');
+  assert.equal(rejected.reason instanceof EvidenceParserUnavailableError, true);
+});
+
+test('does not block the API event loop while a container is parsed', async () => {
+  let eventLoopContinued = false;
+  const parsing = validateEvidenceInIsolatedProcess([
+    { type: 'selfie', mediaType: 'image/png', data: validPng },
+  ]);
+  await new Promise(resolve => setImmediate(() => {
+    eventLoopContinued = true;
+    resolve();
+  }));
+  assert.equal(eventLoopContinued, true);
+  assert.equal(await parsing, true);
+});
