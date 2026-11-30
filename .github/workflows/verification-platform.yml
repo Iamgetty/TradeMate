@@ -9,7 +9,6 @@ on:
       - 'TradeMate-main/packages/verification-sdk/**'
       - 'TradeMate-main/docs/verification-platform/**'
       - '.github/workflows/verification-platform.yml'
-      - '.github/workflows/verification-lockfile.yml'
   push:
     branches: [feat/standalone-verification-platform]
     paths:
