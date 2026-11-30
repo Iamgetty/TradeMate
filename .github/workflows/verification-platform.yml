@@ -242,7 +242,7 @@ jobs:
             if docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
             sleep 2
           done
-          docker exec --user node metadusk-identity-smoke node -e "
+          docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "
             const base='http://127.0.0.1:8080';
             const run=async()=>{
               const ready=await fetch(base+'/health/ready');
@@ -258,7 +258,7 @@ jobs:
       - name: Qualify bounded runtime under synthetic concurrency in isolated network namespace
         working-directory: TradeMate-main
         run: |
-          docker exec -i --user node --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke node --input-type=module < apps/verification/scripts/qualify-container-runtime.mjs
+          docker exec -i --user 65532:65532 --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke /nodejs/bin/node --input-type=module < apps/verification/scripts/qualify-container-runtime.mjs
       - name: Qualify native parser launcher with synthetic evidence and OS limits
         working-directory: TradeMate-main
         run: |
