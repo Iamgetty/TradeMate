@@ -54,7 +54,6 @@ function validateEvidenceViaSocket(
       return;
     }
     const connectedSocket = socket;
-    connectedSocket.setNoDelay(true);
     connectedSocket.on('data', (chunk: Buffer) => {
       if (settled) {
         chunk.fill(0);
