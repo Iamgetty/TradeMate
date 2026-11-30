@@ -72,6 +72,12 @@ Use one separate record for every engine, product, country/document scope and pr
 - Rollback, kill-switch and incident-response exercise:
 - Independent review findings and remediation:
 
+## Machine-enforced production gate
+
+The service production startup gate requires a record for each of the four native stages, matched to the injected stage's engine ID, engine version and exact artifact SHA-256. It requires commercial-use approval, a current independent evaluation, lawful representative corpus provenance, legal/privacy approval, approved operating-point reference, country/product/evidence scope, positive and negative sample counts, stage-specific metrics and owner-approved thresholds. OCR accuracy metrics must meet or exceed their approved minima; false-accept/false-reject, false-match/non-match and APCER/BPCER metrics must not exceed their approved maxima. Requests outside the recorded scope or after expiry fail closed.
+
+This gate validates the presence and internal consistency of qualification metadata. It does not authenticate external report links, independently assess evaluator quality, choose safe thresholds or replace legal/security review.
+
 ## Qualification decision
 
 - Decision: **not evaluated / not qualified / qualified with restrictions**

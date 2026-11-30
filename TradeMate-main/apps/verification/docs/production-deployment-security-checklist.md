@@ -24,11 +24,14 @@
 
 ## 3. Edge and runtime abuse controls
 
-- [ ] Configure gateway-wide distributed rate limits per tenant and route. The in-process limiter is defense-in-depth only and resets on process restart.
+- [x] Implemented a Cloudflare Durable Object shared backend and HMAC-authenticated Node adapter for atomic tenant/product rate windows and global/per-tenant leases; it is not deployed or configured.
+- [ ] Deploy/configure the approved Cloudflare Worker/DO binding, service HMAC secret, edge limits and origin protections; load-test multi-instance races, replay, outage and lease recovery. The in-process limiter is defense-in-depth only and resets on process restart.
 - [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools. The service now has process-local in-flight ceilings (32 global / two per tenant by default); these do not replace distributed edge/gateway controls.
 - [ ] Enforce request-body, evidence-count, per-file and aggregate byte limits at the edge and again in the service.
 - [ ] Reject unsupported media types and malformed encodings before expensive parsing or provider calls.
 - [ ] Add upstream timeouts, bounded retries only where safe, circuit breaking and provider-specific concurrency controls. Never retry identity checks blindly where it could create duplicate processing or charges.
+- [x] Run production passport OCR in a dedicated child OS process with bounded evidence-only IPC, capped stdout, discarded stderr, a 12-second parent deadline/SIGKILL and a 256 MiB V8 heap ceiling. This is not a full decoder sandbox or per-process CPU/native-memory limit.
+- [ ] Add/verify container/cgroup resource limits for parser-specific CPU/native-memory, complete format decoding, malformed/polyglot/decompression-bomb tests and adversarial process-kill/load tests.
 - [ ] Confirm worker/process termination and memory-pressure behavior under adversarial and peak-load tests.
 - [ ] Add abuse alerts using aggregate counters only; prohibit identity attributes, evidence, token values and provider payloads as metric dimensions.
 - [ ] Validate that 4xx/5xx responses, access logs, WAF events and edge diagnostics do not capture request bodies or sensitive headers.
@@ -52,6 +55,8 @@
 - [ ] Qualify face match using approved biometric metrics, including false match/non-match rates, subgroup analysis, operating thresholds and manual-review policy.
 - [ ] Qualify presentation-attack detection/liveness using bona fide and attack presentation classes, attack instruments, APCER/BPCER and independent evaluation where required.
 - [ ] Validate image quality, device/camera variation, lighting, pose, occlusion, age range and supported document coverage.
+- [x] Implemented a production startup/request-scope gate binding each stage to its engine version, exact artifact digest, commercial-license evidence, independent evaluation, lawful corpus provenance, approved metric thresholds, sample counts, legal/privacy approval, country/product/evidence scope and expiry.
+- [ ] Independently verify the referenced reports/approvals, qualify actual authenticity/face-match/liveness engines and complete representative evaluation; the code gate does not itself certify the evidence.
 - [ ] Do not mark any engine production-ready based solely on unit tests, synthetic-only benchmark results or a single synthetic OCR fixture.
 - [ ] Obtain legal/privacy review for biometric processing and any cross-border processing before enabling the relevant product.
 
