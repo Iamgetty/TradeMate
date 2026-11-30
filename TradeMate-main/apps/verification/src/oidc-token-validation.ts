@@ -26,6 +26,8 @@ const JWKS_MAX_KID_LENGTH = 128;
 const JWKS_MAX_MODULUS_LENGTH = 2_048;
 const JWKS_MAX_EXPONENT_LENGTH = 16;
 const MIN_RSA_MODULUS_BITS = 2_048;
+const MAX_CONFIGURED_ISSUERS = 64;
+const MAX_JWKS_CACHE_TTL_MS = 3_600_000;
 function decode(segment: string): Buffer {
   if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new OidcTokenValidationError();
   return Buffer.from(segment, 'base64url');
@@ -52,9 +54,10 @@ export class OidcTokenValidator {
   private readonly skew: number;
   private readonly maxTokenLifetimeSeconds: number;
   private readonly cache = new Map<string, { expiresAt: number; keys: JwkSet['keys'] }>();
+  private readonly refreshes = new Map<string, Promise<{ expiresAt: number; keys: JwkSet['keys'] }>>();
 
   constructor(options: OidcTokenValidatorOptions) {
-    if (!Array.isArray(options.issuers) || options.issuers.length === 0)
+    if (!Array.isArray(options.issuers) || options.issuers.length === 0 || options.issuers.length > MAX_CONFIGURED_ISSUERS)
       throw new Error('At least one explicit OIDC issuer configuration is required.');
     for (const item of options.issuers) {
       if (!item.issuer || !item.audience || !secureUrl(item.issuer) || !secureUrl(item.jwksUri) || this.configurations.has(item.issuer))
@@ -66,7 +69,7 @@ export class OidcTokenValidator {
     this.cacheTtlMs = options.jwksCacheTtlMs ?? 300_000;
     this.skew = options.clockSkewSeconds ?? 60;
     this.maxTokenLifetimeSeconds = options.maxTokenLifetimeSeconds ?? 3_600;
-    if (!Number.isInteger(this.cacheTtlMs) || this.cacheTtlMs < 1_000 ||
+    if (!Number.isInteger(this.cacheTtlMs) || this.cacheTtlMs < 1_000 || this.cacheTtlMs > MAX_JWKS_CACHE_TTL_MS ||
         !Number.isInteger(this.skew) || this.skew < 0 || this.skew > 300 ||
         !Number.isInteger(this.maxTokenLifetimeSeconds) || this.maxTokenLifetimeSeconds < 60 || this.maxTokenLifetimeSeconds > 86_400)
       throw new Error('OIDC validator cache, clock-skew or token-lifetime configuration is invalid.');
@@ -138,7 +141,17 @@ export class OidcTokenValidator {
     return matches[0]!;
   }
 
+  /** Coalesce concurrent JWKS refreshes per allowlisted issuer to prevent request bursts. */
   private async refresh(config: OidcIssuerConfiguration): Promise<{ expiresAt: number; keys: JwkSet['keys'] }> {
+    const pending = this.refreshes.get(config.issuer);
+    if (pending) return pending;
+    const operation = this.fetchAndCache(config);
+    this.refreshes.set(config.issuer, operation);
+    try { return await operation; }
+    finally { if (this.refreshes.get(config.issuer) === operation) this.refreshes.delete(config.issuer); }
+  }
+
+  private async fetchAndCache(config: OidcIssuerConfiguration): Promise<{ expiresAt: number; keys: JwkSet['keys'] }> {
     let response: Response;
     try {
       response = await this.fetcher(config.jwksUri, {
