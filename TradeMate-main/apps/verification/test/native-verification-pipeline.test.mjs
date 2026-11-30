@@ -188,12 +188,20 @@ test('cancels native stages when the caller disconnects', async () => {
 test('scrubs late native stage output after a timeout', async () => {
   const request = makeRequest();
   let resolveStage;
+  const mixedArrayWrites = [];
+  const mixedMetadata = new Proxy(
+    ['late-array-secret', { nested: 'late-nested-array-secret' }, 'late-array-secret-two'],
+    { set(target, property, value, receiver) {
+      if (/^\\d+$/.test(String(property))) mixedArrayWrites.push([String(property), value]);
+      return Reflect.set(target, property, value, receiver);
+    } },
+  );
   const lateResult = {
     outcome: 'verified',
     reasonCodes: ['DOCUMENT_VALID'],
     rawPayload: {
       sensitiveValue: 'late-native-sensitive-output',
-      mixedMetadata: ['late-array-secret', { nested: 'late-nested-array-secret' }, 'late-array-secret-two'],
+      mixedMetadata,
     },
   };
   lateResult.rawPayload.self = lateResult.rawPayload;
@@ -209,6 +217,7 @@ test('scrubs late native stage output after a timeout', async () => {
   resolveStage(lateResult);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(lateResult.rawPayload.sensitiveValue, '');
+  assert.deepEqual(mixedArrayWrites, [['0', ''], ['2', '']]);
   assert.deepEqual(lateResult.rawPayload.mixedMetadata, []);
   assert.deepEqual(lateResult.reasonCodes, []);
 });
