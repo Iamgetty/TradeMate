@@ -5,7 +5,7 @@ import { executeProviderCheck } from './provider-execution.js';
 import type { ProviderAdapter } from './provider-adapter.js';
 import { validateCreateVerificationRequest } from './request-validation.js';
 import { aggregateNativeOutcome, executeNativeVerificationPipeline, type NativeVerificationStage } from './native-verification-pipeline.js';
-import { assertEngineQualificationScope, type EngineQualificationRecord } from './engine-qualification.js';
+import { assertEngineQualificationScope, assertProductionEngineQualifications, type EngineQualificationRecord } from './engine-qualification.js';
 import { clearSensitiveMemory } from './sensitive-memory.js';
 
 export interface StatelessVerificationOptions {
@@ -71,8 +71,13 @@ export async function executeStatelessVerification(
     // uses the bundled local passport MRZ OCR stage when explicitly injected; authenticity, face-match and liveness engines must still be supplied.
     if (options.productId === 'kyc' && request.kind === 'face_match' && options.nativeVerificationStages) {
       if (process.env.NODE_ENV === 'production') {
-        assertEngineQualificationScope(options.nativeEngineQualifications ?? [], request.countryCode, options.productId,
-          request.evidence.map(item => item.type));
+        const qualifications = options.nativeEngineQualifications ?? [];
+        // Validate the complete evidence package and approved operating point
+        // before the per-request jurisdiction/product/evidence scope check.
+        // Scope-only metadata must never be sufficient to enable a biometric engine.
+        assertProductionEngineQualifications(options.nativeVerificationStages, qualifications, createdAt);
+        assertEngineQualificationScope(qualifications, request.countryCode, options.productId,
+          request.evidence.map(item => item.type), createdAt);
       }
       const checks = await executeNativeVerificationPipeline(request, options.nativeVerificationStages, now, undefined, options.signal);
       const completedAt = now();
