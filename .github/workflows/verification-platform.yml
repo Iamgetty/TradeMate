@@ -280,10 +280,13 @@ jobs:
           "
           docker exec --user 65532:65532 metadusk-identity-smoke /app/evidence-parser-launcher "$node_path" -e "
             const net=require('node:net');
-            const socket=net.createConnection({host:'127.0.0.1',port:9});
-            socket.once('error',error=>process.exit(error.code==='EPERM'?0:1));
-            socket.once('connect',()=>process.exit(1));
-            setTimeout(()=>process.exit(1),250);
+            const probe=(host)=>new Promise((resolve,reject)=>{
+              const socket=net.createConnection({host,port:9});
+              socket.once('error',error=>error.code==='EPERM'?resolve():reject(new Error(host+' returned '+error.code)));
+              socket.once('connect',()=>reject(new Error(host+' unexpectedly connected')));
+              setTimeout(()=>reject(new Error(host+' probe timed out')),250).unref();
+            });
+            Promise.all([probe('127.0.0.1'),probe('::1')]).then(()=>process.exit(0)).catch(()=>process.exit(1));
           "
           docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" metadusk-identity-smoke /nodejs/bin/node --input-type=module -e "
             import { validateEvidenceInIsolatedProcess } from '/app/apps/verification/dist/evidence-validation-process.js';
