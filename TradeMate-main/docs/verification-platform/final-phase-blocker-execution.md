@@ -118,3 +118,21 @@ After explicit creation authorization:
 This work may continue on the feature branch with documentation, synthetic tests and read-only inspection. Do not merge, create a repository, provision paid resources, install software on a host, modify live AWS/Cloudflare settings, change DNS/IAM/secrets, publish packages, activate providers or enable production routing without the corresponding explicit owner approval.
 
 **Current release status: BLOCKED. No production readiness claim is made.**
+
+## Live execution update — 2026-11-30 20:46 UTC
+
+### Completed since the previous ledger snapshot
+
+- [x] Verified the fifth workflow, **Verification platform validation** run 46508516752, against head 5e04685f8b4ba3ed31dc1abcff6af529ee97e570; it completed successfully. The four PR-triggered workflows on that same SHA also completed successfully: TradeMate CI 46508521883, Cloudflare compatibility 46508521837, AWS template validation 46508521804, and PostgreSQL compatibility 46508521731.
+- [x] Updated the PR #351 description so its CI section accurately reports all five successful runs for SHA 5e04685f8b4ba3ed31dc1abcff6af529ee97e570.
+- [x] Performed another read-only Cloudflare account check. Worker script inventory returned persona-inspector, trademate and trademate-staging; no named Metadusk Identity Worker appeared. The trademate and trademate-staging script-settings endpoints returned logpush=false, tail_consumers=null and observability=null. Workers observability destinations, metrics exports and account Logpush jobs returned empty lists. This does not establish zero platform/zone telemetry retention.
+- [x] Recorded the above Cloudflare findings and AWS access limitation in the external environment preflight addendum.
+
+### Still blocked / newly confirmed limitation
+
+- [ ] **AWS inventory and telemetry review:** a fresh cross-region read-only attempt could enumerate 17 enabled regions, but ec2:DescribeInstances and logs:DescribeLogGroups were explicitly denied by an AWS Organizations service control policy in the inspected regions. The connected AWS session cannot refresh a complete inventory or verify current log-group retention. This is an access limitation, not proof of absence.
+- [ ] **Cloudflare no-retention:** API settings are only partial evidence. Effective Worker Logs, trace, invocation metadata, platform metrics, zone analytics, support and internal telemetry behavior remains unresolved.
+- [ ] **Latest-head CI:** the five successful runs above apply to SHA 5e04685f8b4ba3ed31dc1abcff6af529ee97e570. This ledger update and the external preflight addendum create a newer documentation commit; CI for the new head must be checked separately and must not inherit the previous green status.
+- [ ] All production runtime, parser assurance, independent reviewer/governance, real identity engines, provider/jurisdiction, issuer operations, independent assurance and standalone repository extraction gates remain open.
+
+**Release status remains BLOCKED.** No AWS or Cloudflare configuration was changed, no host was provisioned, no repository was created, and no production route was enabled.
