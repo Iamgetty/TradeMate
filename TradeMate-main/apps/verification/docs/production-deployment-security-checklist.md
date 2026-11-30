@@ -24,8 +24,8 @@
 
 ## 3. Edge and runtime abuse controls
 
-- [x] Implemented a Cloudflare Durable Object shared backend and HMAC-authenticated Node adapter for atomic tenant/product rate windows and global/per-tenant leases; it is not deployed or configured.
-- [ ] Deploy/configure the approved Cloudflare Worker/DO binding, service HMAC secret, edge limits and origin protections; load-test multi-instance races, replay, outage and lease recovery. The in-process limiter is defense-in-depth only and resets on process restart.
+- [ ] No approved stateless shared tenant rate-limit/fleet-wide concurrency backend exists yet. The prior SQLite-backed Durable Object design was removed because it violates the no-persistence requirement; production remains blocked until a compliant alternative is qualified.
+- [ ] Evaluate stateless edge protections (IP/network limits, TLS, WAF and origin restriction) without deploying or enabling persistent shared state. These edge protections alone do not satisfy authenticated tenant quotas or fleet-wide concurrency.
 - [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools. The service now has process-local in-flight ceilings (32 global / two per tenant by default); these do not replace distributed edge/gateway controls.
 - [ ] Enforce request-body, evidence-count, per-file and aggregate byte limits at the edge and again in the service.
 - [ ] Reject unsupported media types and malformed encodings before expensive parsing or provider calls.
