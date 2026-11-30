@@ -46,10 +46,12 @@ import { MetaduskAbuseControlDurableObject } from '../dist/cloudflare-abuse-cont
 class MemoryStorage {
   values = new Map();
   alarmAt;
+  listCalls = 0;
   async get(key) { return this.values.get(key); }
   async put(key, value) { this.values.set(key, structuredClone(value)); }
   async delete(key) { return this.values.delete(key); }
   async list({ prefix = '' } = {}) {
+    this.listCalls += 1;
     return new Map([...this.values.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => [key, structuredClone(value)]));
   }
   async transaction(callback) {
@@ -201,4 +203,24 @@ test('Cloudflare Worker fails closed when the HMAC secret is missing or weak', a
     method: 'POST', headers: { 'content-length': '2' }, body: '{}',
   }), { METADUSK_ABUSE_HMAC_SECRET: 'weak', ABUSE_CONTROL: { idFromName: () => 'x', get: () => ({ fetch: async () => response({}) }) } });
   assert.equal(responseValue.status, 503);
+});
+
+
+test('Durable Object bounds replay records and avoids storage scans on each request', async () => {
+  const { instance, storage } = makeDo();
+  storage.values.set('counter:nonces', 50_000);
+  const blocked = await callDo(instance, '/v1/acquire', { tenantId: 'tenant-a', productId: 'kyc' });
+  assert.equal(blocked.status, 503);
+  assert.equal(storage.values.has('nonce:00000000-0000-4000-8000-000000000001'), false);
+  assert.equal(storage.listCalls, 0);
+  assert.ok(storage.alarmAt > Date.now());
+});
+
+test('Durable Object alarm removes expired replay records and reconciles the nonce counter', async () => {
+  const { instance, storage } = makeDo();
+  storage.values.set('nonce:44444444-4444-4444-8444-444444444444', { expiresAt: 0 });
+  storage.values.set('counter:nonces', 1);
+  await instance.alarm();
+  assert.equal(storage.values.has('nonce:44444444-4444-4444-8444-444444444444'), false);
+  assert.equal(storage.values.has('counter:nonces'), false);
 });
