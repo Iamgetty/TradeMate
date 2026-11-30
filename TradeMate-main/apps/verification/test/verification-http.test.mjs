@@ -291,11 +291,18 @@ test('rejects excess in-flight work per authenticated tenant and releases the sl
   });
 });
 
-test('production verification remains disabled under no-persistence policy even if shared controls are injected', async () => {
+test('production verification remains disabled under no-persistence policy even if a shared control is injected', async () => {
   const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = 'production';
+  let providerCalled = false;
   try {
-    await withServer(runtime(), async (base) => {
+    await withServer(runtime({
+      distributedAbuseControl: {
+        async consumeRequest() { return { allowed: true, retryAfterSeconds: 0 }; },
+        async acquireExecution() { return { async release() {} }; },
+      },
+      providerAdapters: [{ ...adapter, async verify() { providerCalled = true; throw new Error('must not execute'); } }],
+    }), async (base) => {
       const response = await fetch(`${base}/v1/products/kyc/verifications`, {
         method: 'POST',
         headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
