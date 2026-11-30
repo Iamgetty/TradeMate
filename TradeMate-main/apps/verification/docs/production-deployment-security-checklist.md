@@ -29,7 +29,8 @@
 - [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools. The service now has process-local in-flight ceilings (32 global / two per tenant by default); these do not replace distributed edge/gateway controls.
 - [ ] Enforce request-body, evidence-count, per-file and aggregate byte limits at the edge and again in the service.
 - [ ] Reject unsupported media types and malformed encodings before expensive parsing or provider calls.
-- [ ] Add upstream timeouts, bounded retries only where safe, circuit breaking and provider-specific concurrency controls. Never retry identity checks blindly where it could create duplicate processing or charges.
+- [x] Enforce a 20-second provider-check deadline and 12-second per-native-stage deadline using AbortSignal; late provider/native results are best-effort scrubbed. Adapters must honor cancellation because a timed-out promise cannot forcibly stop non-cooperative third-party code.
+- [ ] Add bounded retries only where safe, circuit breaking and provider-specific concurrency controls. Never retry identity checks blindly where it could create duplicate processing or charges.
 - [x] Run production passport OCR in a dedicated child OS process with bounded evidence-only IPC, capped stdout, discarded stderr, a 12-second parent deadline/SIGKILL and a 256 MiB V8 heap ceiling. This is not a full decoder sandbox or per-process CPU/native-memory limit.
 - [ ] Add/verify container/cgroup resource limits for parser-specific CPU/native-memory, complete format decoding, malformed/polyglot/decompression-bomb tests and adversarial process-kill/load tests.
 - [ ] Confirm worker/process termination and memory-pressure behavior under adversarial and peak-load tests.
