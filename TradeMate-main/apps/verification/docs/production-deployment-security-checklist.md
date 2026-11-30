@@ -88,15 +88,17 @@
 - [ ] Separate staging and production accounts/credentials and prevent staging tokens/providers from authorizing production routes.
 - [ ] Do not deploy through Render. No Render resources or deployment path are part of this plan.
 
-## 7. Observability, incident response and operational readiness
+## 7. No-persistence operations and incident readiness
 
-- [ ] Emit only request correlation IDs that are random and non-identifying, tenant-safe aggregate counters, status classes and latency measurements.
-- [ ] Prove with canary tests that subject references, document bytes, MRZ text, tokens, provider secrets and raw provider errors never appear in logs/traces.
-- [ ] Define service SLOs, availability/latency/error alerts, provider outage alerts and safe degradation behavior.
-- [ ] Prepare incident procedures for issuer compromise, provider breach, suspected data retention, evidence leakage, abuse, regional outage and security vulnerability.
-- [ ] Define a kill switch that disables a provider/country/product route without storing or querying identity records.
-- [ ] Test deployment rollback, image rollback and config rollback without relying on identity data backups.
-- [ ] Complete independent security review and resolve all critical/high findings before launch.
+The accepted Option A policy prohibits retained logs, traces, metrics, analytics, request correlation records, audit/history records, durable counters, crash/error reporting, backups and operational event stores. Do not add observability products or edge rate-limit counters that retain identity-linked or request-derived state.
+
+- [ ] Verify at every layer that request bodies, evidence bytes, MRZ/OCR text, bearer tokens, tenant/subject identifiers and provider responses are not captured in logs, traces, metrics labels, analytics, WAF diagnostics, crash dumps or support tooling.
+- [ ] Keep only bounded process-local concurrency/rate controls in volatile memory; they reset on restart and are not fleet-wide quotas. Do not add a database, cache, queue, Durable Object, durable nonce, idempotency store or retained counter to improve these controls.
+- [ ] Document the resulting operational limitation: there is no request-level forensic history, durable replay prevention, per-request tracing, retained SLO series or guaranteed fleet-wide abuse counter. Do not claim those capabilities.
+- [ ] Test live health/readiness and fail-closed behavior without recording request or identity data. Any platform-level health signal must be reviewed to ensure it does not retain identity-derived information.
+- [ ] Prepare incident procedures that rely on controlled configuration changes, issuer/provider notifications and external evidence supplied without customer identity data. Do not create incident records containing tokens, identity evidence, subject references or provider payloads.
+- [ ] Test kill-switch, deployment rollback and image rollback using synthetic fixtures only; no identity-data backup or replay path is permitted.
+- [ ] Obtain independent security review of the no-persistence boundary and the operational trade-offs before production approval.
 
 ## 8. Go/no-go record
 
