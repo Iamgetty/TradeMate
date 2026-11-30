@@ -279,6 +279,7 @@ jobs:
             if(!/^NoNewPrivs:\\s+1$/m.test(status) || !/^Seccomp:\\s+2$/m.test(status) || !/^Seccomp_filters:\\s+[1-9][0-9]*$/m.test(status)) process.exit(1);
             if(process.env.LANG!=='C' || process.env.TZ!=='UTC' || Object.keys(process.env).some(key=>!['LANG','TZ'].includes(key))) process.exit(1);
           "
+          echo "parser rlimits, seccomp and environment verified"
           docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "
             const {spawn}=require('node:child_process');
             const child=spawn('/app/evidence-parser-launcher',[process.execPath,'-e',\"const fs=require('node:fs');try{if(fs.fstatSync(3).isFIFO())process.exit(1)}catch{}process.exit(0)\"],{stdio:['ignore','ignore','ignore','pipe']});
@@ -286,6 +287,7 @@ jobs:
             child.once('error',()=>process.exit(1));
             child.once('close',code=>process.exit(code===0?0:1));
           "
+          echo "inherited descriptor closure verified"
           docker exec --user 65532:65532 metadusk-identity-smoke /app/evidence-parser-launcher "$node_path" -e "
             const net=require('node:net');
             const probe=(host)=>new Promise((resolve,reject)=>{
@@ -296,11 +298,13 @@ jobs:
             });
             Promise.all([probe('127.0.0.1'),probe('::1')]).then(()=>process.exit(0)).catch(()=>process.exit(1));
           "
+          echo "IPv4 and IPv6 network denial verified"
           docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" --env METADUSK_PARSER_ALLOW_INLINE_CHILD=true metadusk-identity-smoke /nodejs/bin/node --input-type=module -e "
             import { validateEvidenceInIsolatedProcess } from '/app/apps/verification/dist/evidence-validation-process.js';
             const valid=await validateEvidenceInIsolatedProcess([{type:'selfie',mediaType:'image/png',data:process.env.METADUSK_SYNTHETIC_PNG}]);
             if(!valid) process.exit(1);
           "
+          echo "synthetic evidence parser passed"
       - name: Check post-load container memory headroom
         run: |
           memory_pct=$(docker stats --no-stream --format '{{.MemPerc}}' metadusk-identity-smoke | tr -d '%')
