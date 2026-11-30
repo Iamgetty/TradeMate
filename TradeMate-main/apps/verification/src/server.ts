@@ -7,6 +7,7 @@ import { OidcTokenValidator, OidcTokenInfrastructureError, OidcTokenValidationEr
 import { authorizeStatelessVerification, StatelessAuthorizationError } from './stateless-authorization.js';
 import { executeStatelessVerification } from './stateless-verification.js';
 import { VerificationRequestValidationError, isVerificationKindSupportedByProduct } from './request-validation.js';
+import { EvidenceParserUnavailableError } from './evidence-validation-process.js';
 import { CoverageUnavailableError, isCoverageReviewCurrent, validateCoverageRegistry, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { loadVerificationRuntimeFromEnv } from './runtime-config.js';
 import { ProviderExecutionError } from './provider-execution.js';
@@ -280,6 +281,10 @@ async function createVerification(
     });
     sendJson(response, 200, { apiVersion: API_VERSION, verification: result, requestId: id });
   } catch (error) {
+    if (error instanceof EvidenceParserUnavailableError) {
+      sendError(response, 503, 'evidence_validation_unavailable', error.message, id);
+      return;
+    }
     if (error instanceof VerificationRequestValidationError) {
       sendError(response, 400, 'invalid_verification_request', error.message, id);
       return;
