@@ -36,7 +36,7 @@ jobs:
           cosign-release: v3.1.4
       - name: Verify pinned Distroless runtime signature
         run: |
-          cosign verify "gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121" \
+          cosign verify "gcr.io/distroless/nodejs24-debian12:nonroot@sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a" \
             --certificate-oidc-issuer https://accounts.google.com \
             --certificate-identity keyless@distroless.iam.gserviceaccount.com
       - name: Build verification image without publishing
