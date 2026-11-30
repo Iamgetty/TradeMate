@@ -55,6 +55,26 @@ test('bounds simultaneous parser child processes instead of queuing unbounded wo
   assert.equal(rejected.reason instanceof EvidenceParserUnavailableError, true);
 });
 
+
+test('does not release parser capacity until aborted child processes have exited', async () => {
+  const request = [{ type: 'selfie', mediaType: 'image/png', data: validPng }];
+  const firstController = new AbortController();
+  const secondController = new AbortController();
+  const first = validateEvidenceInIsolatedProcess(request, firstController.signal);
+  const second = validateEvidenceInIsolatedProcess(request, secondController.signal);
+
+  firstController.abort();
+  secondController.abort();
+
+  await assert.rejects(
+    validateEvidenceInIsolatedProcess(request),
+    EvidenceParserUnavailableError,
+  );
+  await Promise.allSettled([first, second]);
+
+  assert.equal(await validateEvidenceInIsolatedProcess(request), true);
+});
+
 test('does not block the API event loop while a container is parsed', async () => {
   let eventLoopContinued = false;
   const parsing = validateEvidenceInIsolatedProcess([
