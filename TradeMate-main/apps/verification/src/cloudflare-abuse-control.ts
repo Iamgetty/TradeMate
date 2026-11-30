@@ -27,6 +27,9 @@ async function readBoundedResponseBody(response: Response, maxBytes: number): Pr
       }
       chunks.push(value);
     }
+  } catch (error) {
+    chunks.forEach(chunk => chunk.fill(0));
+    throw error;
   } finally {
     reader.releaseLock();
   }
