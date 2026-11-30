@@ -34,11 +34,12 @@ export interface ProviderAdapter {
    * truncated, polyglot, unsupported or policy-incompatible content. Signature
    * sniffing in the generic HTTP layer is only an early filter, not validation.
    */
-  validateEvidence(request: CreateVerificationRequest): Promise<void>;
+  validateEvidence(request: CreateVerificationRequest, signal?: AbortSignal): Promise<void>;
 
   verify(
     request: CreateVerificationRequest,
     context: ProviderVerificationContext,
+    signal?: AbortSignal,
   ): Promise<VerificationCheckResult>;
 }
 
@@ -48,7 +49,10 @@ export interface ProviderAdapter {
  * Implementations must return normalized/redacted results and must not persist,
  * log, trace, cache or retain raw identity documents, biometrics, national
  * identifiers, credentials or provider payloads. Do not retain request or
- * response object references after verify() settles. The service clears
+ * response object references after verify() settles. Implementations must honor
+ * the supplied AbortSignal for both validation and verification; a timeout is
+ * enforced by the service, but an adapter that ignores cancellation may continue
+ * its own underlying work. The service clears
  * writable references as defense-in-depth; that is not a substitute for this
  * adapter contract or a provider's contractual no-retention commitment.
  */

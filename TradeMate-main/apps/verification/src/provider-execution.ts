@@ -1,5 +1,8 @@
 import { ALLOWED_OUTCOMES, type CreateVerificationRequest, type VerificationCheckResult } from './contracts.js';
 import { assertAdapterSupports, ProviderEvidenceValidationError, type ProviderAdapter, type ProviderVerificationContext } from './provider-adapter.js';
+import { runWithTimeout } from './operation-timeout.js';
+
+export const DEFAULT_PROVIDER_CHECK_TIMEOUT_MS = 20_000;
 
 export class ProviderExecutionError extends Error {
   constructor() {
@@ -85,13 +88,17 @@ export async function executeProviderCheck(
   adapter: ProviderAdapter,
   request: CreateVerificationRequest,
   context: ProviderVerificationContext,
+  timeoutMs = DEFAULT_PROVIDER_CHECK_TIMEOUT_MS,
 ): Promise<VerificationCheckResult> {
   assertAdapterSupports(adapter, request.countryCode, request.kind);
 
   let providerResult: unknown;
   try {
-    await adapter.validateEvidence(request);
-    providerResult = await adapter.verify(request, context);
+    providerResult = await runWithTimeout(async (signal) => {
+      await adapter.validateEvidence(request, signal);
+      if (signal.aborted) throw new ProviderExecutionError();
+      return adapter.verify(request, context, signal);
+    }, timeoutMs, clearProviderOutput);
     const result = providerResult as VerificationCheckResult;
 
     if (

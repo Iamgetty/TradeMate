@@ -136,3 +136,24 @@ test('requires a stage-specific negative signal before accepting not_verified', 
     assert.equal(results[stageKeys.indexOf(key)].outcome, 'not_verified');
   }
 });
+
+
+test('aborts a native stage that exceeds its bounded execution deadline', async () => {
+  const request = makeRequest();
+  let signal;
+  const stages = makeStages();
+  stages[0] = {
+    key: 'document_detection',
+    async run(_request, abortSignal) {
+      signal = abortSignal;
+      return new Promise(() => {});
+    },
+  };
+  await assert.rejects(
+    executeNativeVerificationPipeline(request, stages, () => new Date(), 5),
+    NativeStageExecutionError,
+  );
+  assert.equal(signal.aborted, true);
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(item => item.data === ''));
+});

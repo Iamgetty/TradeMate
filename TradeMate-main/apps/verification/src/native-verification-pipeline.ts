@@ -1,4 +1,5 @@
 import type { CreateVerificationRequest, VerificationOutcome, VerificationKind, VerificationCheckResult } from './contracts.js';
+import { runWithTimeout } from './operation-timeout.js';
 
 export type NativeVerificationStageKey = 'document_detection' | 'document_authenticity' | 'face_match' | 'liveness';
 
@@ -15,7 +16,7 @@ export interface NativeVerificationStage {
   /** SHA-256 of the exact model/runtime artifact qualified for production. */
   readonly artifactSha256?: string;
   /** Stage implementations must process evidence transiently and must not log, retain, or persist it. */
-  run(request: CreateVerificationRequest): Promise<NativeVerificationStageResult>;
+  run(request: CreateVerificationRequest, signal?: AbortSignal): Promise<NativeVerificationStageResult>;
 }
 
 const STAGE_TO_CHECK: Readonly<Record<NativeVerificationStageKey, VerificationKind>> = {
@@ -36,6 +37,8 @@ const ALLOWED_REASON_CODES = new Set([
   'DATA_MISMATCH', 'MANUAL_REVIEW_REQUIRED', 'SOURCE_UNAVAILABLE', 'CONSENT_REQUIRED',
 ]);
 
+export const DEFAULT_NATIVE_STAGE_TIMEOUT_MS = 12_000;
+
 export class NativePipelineConfigurationError extends Error {
   constructor() {
     super('The native verification pipeline is not fully configured.');
@@ -54,6 +57,36 @@ function clearRequest(request: CreateVerificationRequest): void {
   try { request.subject.reference = ''; } catch { /* best effort */ }
   for (const evidence of request.evidence) {
     try { evidence.data = ''; } catch { /* best effort */ }
+  }
+}
+
+function clearStageOutput(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  try {
+    if (ArrayBuffer.isView(value)) {
+      new Uint8Array(value.buffer, value.byteOffset, value.byteLength).fill(0);
+      return;
+    }
+    if (value instanceof ArrayBuffer) {
+      new Uint8Array(value).fill(0);
+      return;
+    }
+    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+      if (!('value' in descriptor)) continue;
+      if (typeof descriptor.value === 'string') {
+        if (descriptor.writable) Reflect.set(value, key, '');
+      } else if (Array.isArray(descriptor.value)) {
+        for (let index = 0; index < descriptor.value.length; index += 1) {
+          if (typeof descriptor.value[index] === 'string') descriptor.value[index] = '';
+          else clearStageOutput(descriptor.value[index]);
+        }
+        descriptor.value.length = 0;
+      } else {
+        clearStageOutput(descriptor.value);
+      }
+    }
+  } catch {
+    // Stage-owned objects may be frozen or non-mutable.
   }
 }
 
@@ -114,6 +147,7 @@ export async function executeNativeVerificationPipeline(
   request: CreateVerificationRequest,
   stages: readonly NativeVerificationStage[],
   now: () => Date = () => new Date(),
+  stageTimeoutMs = DEFAULT_NATIVE_STAGE_TIMEOUT_MS,
 ): Promise<VerificationCheckResult[]> {
   const required: NativeVerificationStageKey[] = ['document_detection', 'document_authenticity', 'face_match', 'liveness'];
   try {
@@ -129,7 +163,11 @@ export async function executeNativeVerificationPipeline(
     for (const key of required) {
       const stage = stages.find(item => item.key === key)!;
       let raw: NativeVerificationStageResult;
-      try { raw = await stage.run(request); } catch { throw new NativeStageExecutionError(); }
+      try {
+        raw = await runWithTimeout(signal => stage.run(request, signal), stageTimeoutMs, clearStageOutput);
+      } catch {
+        throw new NativeStageExecutionError();
+      }
       const normalized = normalizeStageResult(key, raw);
       const checkedAt = now();
       if (!(checkedAt instanceof Date) || !Number.isFinite(checkedAt.getTime())) throw new NativeStageExecutionError();

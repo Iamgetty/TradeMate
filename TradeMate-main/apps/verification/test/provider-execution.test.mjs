@@ -180,3 +180,33 @@ test('does not retain caller-owned request data in normalized provider result', 
   assert.equal(serialized.includes('private-id-canary'), false);
   assert.equal(serialized.includes('provider-token-canary'), false);
 });
+
+
+test('aborts provider work when the bounded execution deadline expires', async () => {
+  let signal;
+  const adapter = {
+    ...mockAdapter(),
+    async verify(_request, _context, abortSignal) {
+      signal = abortSignal;
+      return new Promise(() => {});
+    },
+  };
+  await assert.rejects(executeProviderCheck(adapter, request, context, 5), ProviderExecutionError);
+  assert.equal(signal.aborted, true);
+});
+
+test('scrubs provider output that resolves after its execution deadline', async () => {
+  let resolveVerify;
+  const retained = {
+    ...structuredClone(validResult),
+    rawPayload: { identityValue: 'late-sensitive-output' },
+  };
+  const adapter = {
+    ...mockAdapter(),
+    verify() { return new Promise(resolve => { resolveVerify = resolve; }); },
+  };
+  await assert.rejects(executeProviderCheck(adapter, request, context, 5), ProviderExecutionError);
+  resolveVerify(retained);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(retained.rawPayload.identityValue, '');
+});
