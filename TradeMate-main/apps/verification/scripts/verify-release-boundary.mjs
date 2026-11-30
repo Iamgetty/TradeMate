@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,20 @@ function validatePackage(relativePath, expectedName, requiredFiles, allowedPath)
   const manifest = JSON.parse(execFileSync('node', ['-e',
     "process.stdout.write(require('node:fs').readFileSync('package.json','utf8'))",
   ], { cwd: directory, encoding: 'utf8' }));
+  const lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
+  const lockRoot = lock.packages?.[''];
+  if (lock.lockfileVersion !== 3 || lock.name !== expectedName || lock.version !== manifest.version ||
+      lockRoot?.name !== expectedName || lockRoot?.version !== manifest.version) {
+    throw new Error(`Missing or inconsistent npm lockfile: ${expectedName}`);
+  }
+  for (const [path, dependency] of Object.entries(lock.packages)) {
+    if (!path.startsWith('node_modules/')) continue;
+    if (!dependency || typeof dependency !== 'object' ||
+        (dependency.resolved && !dependency.resolved.startsWith('https://registry.npmjs.org/')) ||
+        (dependency.integrity && !/^sha(?:256|384|512)-/.test(dependency.integrity))) {
+      throw new Error(`Unpinned or untrusted package-lock entry: ${expectedName}/${path}`);
+    }
+  }
   if (manifest.name !== expectedName || manifest.private !== true || manifest.license !== 'UNLICENSED' ||
       !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(manifest.version) ||
       manifest.publishConfig || !Array.isArray(manifest.files)) {
