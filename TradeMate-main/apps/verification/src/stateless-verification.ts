@@ -40,6 +40,14 @@ export async function executeStatelessVerification(
   const now = options.now ?? (() => new Date());
   let request: CreateVerificationRequest | undefined;
   try {
+    // Reject unqualified production engines before parsing submitted evidence.
+    // This keeps the production gate deterministic and prevents parser availability
+    // from masking a missing independent engine qualification decision.
+    if (process.env.NODE_ENV === 'production' && options.productId === 'kyc' &&
+        options.request?.kind === 'face_match' && options.nativeVerificationStages) {
+      assertProductionEngineQualifications(options.nativeVerificationStages,
+        options.nativeEngineQualifications ?? [], now());
+    }
     request = await validateCreateVerificationRequest(options.request, now(), options.productId, options.signal);
     const { tenantId, registry, adapters } = options;
     if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
@@ -72,10 +80,8 @@ export async function executeStatelessVerification(
     if (options.productId === 'kyc' && request.kind === 'face_match' && options.nativeVerificationStages) {
       if (process.env.NODE_ENV === 'production') {
         const qualifications = options.nativeEngineQualifications ?? [];
-        // Validate the complete evidence package and approved operating point
-        // before the per-request jurisdiction/product/evidence scope check.
         // Scope-only metadata must never be sufficient to enable a biometric engine.
-        assertProductionEngineQualifications(options.nativeVerificationStages, qualifications, createdAt);
+        // The full qualification gate ran before evidence parsing above.
         assertEngineQualificationScope(qualifications, request.countryCode, options.productId,
           request.evidence.map(item => item.type), createdAt);
       }
