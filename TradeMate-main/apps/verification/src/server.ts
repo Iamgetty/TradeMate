@@ -14,6 +14,7 @@ import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
 import { StatelessTenantConcurrencyLimiter } from './stateless-concurrency-limiter.js';
 import type { DistributedAbuseControl, DistributedConcurrencyLease } from './distributed-abuse-control.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
+import { assertProductionEngineQualifications, type EngineQualificationRecord } from './engine-qualification.js';
 
 const API_VERSION = 'v1';
 const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -29,6 +30,8 @@ export interface VerificationServerRuntime {
   providerAdapters: readonly (ApprovedProviderAdapter & ProviderAdapter)[];
   /** Optional native local engines; implementations must be vetted and no-retention. */
   nativeVerificationStages?: readonly NativeVerificationStage[];
+  /** Owner/security-approved, independently evaluated engine records; mandatory when native engines run in production. */
+  nativeEngineQualifications?: readonly EngineQualificationRecord[];
   /** Optional process-local in-flight limiter; edge-wide limits remain mandatory in production. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
   /** Required in production: atomically shared tenant rate and concurrency controls. */
@@ -353,6 +356,9 @@ async function route(
 }
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
+  if (process.env.NODE_ENV === 'production' && runtime?.nativeVerificationStages) {
+    assertProductionEngineQualifications(runtime.nativeVerificationStages, runtime.nativeEngineQualifications ?? []);
+  }
   const rateLimiter = new StatelessTenantRateLimiter();
   const concurrencyLimiter = runtime?.concurrencyLimiter ?? new StatelessTenantConcurrencyLimiter();
   const server = createNodeServer((request, response) => {

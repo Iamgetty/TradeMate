@@ -9,6 +9,9 @@ export interface NativeVerificationStageResult {
 
 export interface NativeVerificationStage {
   readonly key: NativeVerificationStageKey;
+  /** Required in production and matched against an independently approved qualification record. */
+  readonly engineId?: string;
+  readonly engineVersion?: string;
   /** Stage implementations must process evidence transiently and must not log, retain, or persist it. */
   run(request: CreateVerificationRequest): Promise<NativeVerificationStageResult>;
 }
