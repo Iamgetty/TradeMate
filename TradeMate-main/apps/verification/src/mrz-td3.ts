@@ -43,19 +43,27 @@ function parseNames(raw: string): { surname: string; givenNames: string } {
 }
 
 function isCalendarDateValid(raw: string, referenceDate: Date): boolean {
-  if (!/^\d{6}$/.test(raw)) return false;
+  if (!/^\\d{6}$/.test(raw)) return false;
   const yy = Number(raw.slice(0, 2));
   const month = Number(raw.slice(2, 4));
   const day = Number(raw.slice(4, 6));
   const currentYear = referenceDate.getUTCFullYear();
   const century = Math.floor(currentYear / 100) * 100;
   const oldestAllowedYear = currentYear - 120;
-  return [century - 100 + yy, century + yy, century + 100 + yy].some(year => {
-    if (year < oldestAllowedYear || year > currentYear) return false;
-    const date = new Date(Date.UTC(year, month - 1, day));
-    const referenceDay = Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate());
-    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day && date.getTime() <= referenceDay;
-  });
+  const referenceDay = Date.UTC(currentYear, referenceDate.getUTCMonth(), referenceDate.getUTCDate());
+  let closest: Date | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const year of [century - 100 + yy, century + yy, century + 100 + yy]) {
+    if (year < oldestAllowedYear || year > currentYear + 1) continue;
+    const candidate = new Date(Date.UTC(year, month - 1, day));
+    if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) continue;
+    const distance = Math.abs(candidate.getTime() - referenceDay);
+    if (distance < bestDistance) {
+      closest = candidate;
+      bestDistance = distance;
+    }
+  }
+  return closest !== null && closest.getTime() <= referenceDay;
 }
 
 /** Resolve a YYMMDD expiry date to the closest valid century near the reference year. */
