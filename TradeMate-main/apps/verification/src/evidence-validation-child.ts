@@ -1,5 +1,25 @@
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { readFileSync } from 'node:fs';
 import { hasValidImageContainer } from './evidence-format-validation.js';
+
+function hasRequiredProcessLimits(): boolean {
+  try {
+    const limits = readFileSync('/proc/self/limits', 'utf8');
+    return [
+      /^Max cpu time\\s+2\\s+2\\s+seconds$/m,
+      /^Max file size\\s+0\\s+0\\s+bytes$/m,
+      /^Max open files\\s+64\\s+64\\s+files$/m,
+      /^Max core file size\\s+0\\s+0\\s+bytes$/m,
+    ].every((pattern) => pattern.test(limits));
+  } catch {
+    return false;
+  }
+}
+
+if (!hasRequiredProcessLimits()) {
+  process.stderr.write('');
+  process.exit(1);
+}
 
 const MAX_INPUT_BYTES = 14 * 1024 * 1024;
 const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
