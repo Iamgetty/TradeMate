@@ -73,6 +73,7 @@ int main(int argc, char **argv) {
     return 70;
   }
 
-  execv(argv[1], &argv[1]);
+  char *const clean_environment[] = { "LANG=C", "TZ=UTC", NULL };
+  execve(argv[1], &argv[1], clean_environment);
   return errno == ENOENT ? 127 : 126;
 }
