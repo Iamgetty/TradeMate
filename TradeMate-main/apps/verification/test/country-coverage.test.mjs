@@ -68,6 +68,34 @@ test('rejects malformed runtime approval and capability metadata', () => {
   assert.throws(() => validateCoverageRegistry({ version: 123, entries: [] }));
 });
 
+test('routes only to an approved adapter that supports the exact requested verification kind', () => {
+  const unsupported = {
+    ...adapter,
+    adapterKey: 'adapter-unsupported',
+    capabilities: { countryCodes: ['NG'], verificationKinds: ['business_registry'] },
+  };
+  const supported = {
+    ...adapter,
+    adapterKey: 'adapter-supported',
+    capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
+  };
+  const coverageWithBoth = {
+    ...live,
+    approvedAdapterKeys: ['adapter-unsupported', 'adapter-supported'],
+  };
+  const result = resolveCountryCoverage({ version: '1', entries: [coverageWithBoth] }, [unsupported, supported], {
+    countryCode: 'NG', productId: 'kyc', subjectType: 'person',
+    assuranceLevel: 'standard', verificationKind: 'government_id', now,
+  });
+  assert.equal(result.adapter.adapterKey, 'adapter-supported');
+  assert.throws(() => resolveCountryCoverage({ version: '1', entries: [live] }, [{
+    ...adapter, capabilities: { countryCodes: ['NG'], verificationKinds: ['business_registry'] },
+  }], {
+    countryCode: 'NG', productId: 'kyc', subjectType: 'person',
+    assuranceLevel: 'standard', verificationKind: 'government_id', now,
+  }), CoverageUnavailableError);
+});
+
 test('registry rejects duplicate country/product records', () => {
   assert.throws(() => validateCoverageRegistry({ version: '1', entries: [live, live] }));
 });
