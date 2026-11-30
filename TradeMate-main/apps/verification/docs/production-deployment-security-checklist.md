@@ -110,3 +110,34 @@ Production launch requires all of the following, recorded and explicitly approve
 - [ ] Explicit deployment authorization for the target AWS and Cloudflare environments.
 
 **Current release posture:** engineering foundation only. No production issuer, provider, route, model qualification or infrastructure deployment is implied by this checklist. Until all applicable gates are checked and approved, keep verification execution disabled in production.
+
+
+## 9. Security work packages and evidence references
+
+The following engineering documents define the remaining procedures and acceptance criteria. They do not represent completed exercises or approvals.
+
+- Production parser/API network separation, cgroup v2 limits, seccomp, systemd restrictions, IPC, and qualification evidence: `docs/verification-platform/production-runtime-isolation-design.md`.
+- Issuer onboarding, signing-key rotation and compromise response: `docs/verification-platform/issuer-key-security-runbook.md`.
+- Provider contracts, no-retention review, adapter contract tests and route activation: `docs/verification-platform/provider-adapter-security-qualification.md`.
+- Independent penetration testing, document authenticity, face-match, liveness/PAD and operational exercises: `docs/verification-platform/independent-assurance-plan.md`.
+
+### Supply-chain evidence status
+
+- [x] Dependency SBOMs for verification service, SDK and CLI generated as SPDX 2.3 and uploaded with 14-day retention (workflow run 46438411150).
+- [x] Verification Docker build stages pinned to the Node 24.22.1 Bookworm-slim image index digest; the pinned image passed a hardened CI container build/smoke run (workflow run 46451439956).
+- [ ] Container image SPDX SBOM and HIGH/CRITICAL OS/library vulnerability scan successfully completed on the exact pinned image.
+- [ ] GitHub build provenance attestation successfully created for the exact scanned image archive and independently verified.
+- [ ] Production image digest, deployment manifest and release SBOM tied together by a protected release process. No image has been published by these CI jobs.
+
+### Production controls still not qualified
+
+- [ ] Separate parser network namespace and cgroup from API; no-network, seccomp and filesystem isolation verified on the selected AWS runtime.
+- [ ] AWS API egress allowlist, metadata-service denial, DNS rebinding and redirect tests.
+- [ ] Edge body-size/framing and sensitive-header/body non-capture qualification without introducing retained counters or telemetry.
+- [ ] Issuer rotation and compromise exercises with a real approved issuer in a non-production environment.
+- [ ] Provider-specific contracts, no-retention guarantees, legal/privacy approvals and synthetic sandbox contract tests.
+- [ ] Independent document authenticity, face-match and liveness/PAD evaluation for each enabled product/country/document scope.
+- [ ] Independent penetration test, remediation retest and security sign-off.
+- [ ] Operational incident, outage, rollback and no-persistence exercises.
+
+Do not check an item merely because its design, code gate or CI job exists. Check only after the required evidence has been reviewed and accepted.
