@@ -53,3 +53,15 @@ The accepted privacy requirement remains strict no-persistence (Option A). Ident
 ## Release decision
 
 **Not production-ready. Not approved for deployment.** CI success qualifies the checked commit in CI only. It does not qualify the production runtime, establish strict no-retention, or authorize merging or deployment.
+
+## Live PR follow-up — 2026-11-30
+
+This addendum supersedes the stale PR-head and CODEOWNERS statements above where they conflict with the current branch snapshot.
+
+- Current PR #351 head inspected: `66512d7ece564dd7d765c90540e3e140d25c08c5`.
+- Current-head GitHub Actions runs inspected: TradeMate CI `46507617726`, Cloudflare frontend compatibility `46507617846`, AWS infrastructure template validation `46507617581`, and PostgreSQL security compatibility `46507617592`. All four runs completed successfully. TradeMate CI's eight jobs all completed successfully, including browser/API acceptance, database migration integration, SAST/SCA/secret scanning, AWS container builds, Cloudflare Workers build/runtime, MT5/exchange-feed tests and API TypeScript build.
+- The feature branch now contains `.github/CODEOWNERS`. It assigns all listed sensitive paths to `@Iamgetty` only. This is a CODEOWNERS file, but it does **not** provide independent review; a second qualified owner/reviewer and enforceable required CODEOWNERS review remain outstanding.
+- The prior preflight found `main.protected=false` and no repository rulesets. The connected GitHub integration cannot read the detailed branch-protection endpoint (HTTP 403), and this follow-up did not change repository governance. Treat branch protection, ruleset enforcement and private vulnerability reporting as **unverified/not completed**, not as configured.
+- No AWS or Cloudflare configuration was changed. No host was provisioned, no parser profile was installed, no issuer/provider was activated, and no production route was enabled.
+
+The four successful workflows qualify this inspected commit in CI only. They do not resolve the AWS EC2 basic-metric retention conflict, Cloudflare telemetry uncertainty, production runtime qualification, independent review, provider/legal approval or external assurance. Strict no-persistence Option A remains the controlling release constraint.
