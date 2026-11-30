@@ -58,6 +58,8 @@ Persistence-oriented tenant provisioning, API-key lifecycle, verification accept
 
 The active runtime now includes an authenticated POST verification route, a signed-claim tenant/product/scope gate, bounded evidence request validation, and an in-memory verification executor. The route returns 503 unless an explicit OIDC validator, approved coverage registry and provider adapter runtime is supplied. No live provider, approved production country route or production issuer configuration is currently established.
 
+Authenticated verification requests also use process-local defense-in-depth limits: 60 requests per 60 seconds per tenant, plus at most 32 in-flight executions globally and two per tenant by default. Capacity is held only during request processing and released on every exit path. These controls are per process, reset on restart and do not replace distributed Cloudflare/AWS gateway rate limits or fleet-wide concurrency controls.
+
 Verification requests accept bounded base64 evidence in memory only: maximum four evidence items, 5 MiB each and 10 MiB total; the HTTP body is capped at 14 MiB. The initial request contract covers KYC (government ID, face match and liveness), KYB (business registration/ownership) and biometric checks. Other catalogue products remain proposals without request/provider implementations. Responses use `Cache-Control: no-store`; request-body buffers are cleared where practical and evidence references are discarded after execution. Request bodies, authorization headers, identity values and raw provider responses must never be logged. Managed runtimes do not guarantee physical memory erasure.
 
 
