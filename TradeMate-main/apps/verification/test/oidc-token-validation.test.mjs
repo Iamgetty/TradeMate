@@ -165,6 +165,16 @@ test('rejects JWKS documents larger than the bounded response limit', async () =
   await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
 });
 
+test('rejects JWKS responses containing private RSA key material', async () => {
+  const privateJwk = { ...publicJwk, d: privateKey.export({ format: 'jwk' }).d };
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(JSON.stringify({ keys: [privateJwk] }), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(token()), OidcTokenInfrastructureError);
+});
+
 test('rejects signing keys with oversized key identifiers or RSA parameters', async () => {
   const oversizedKid = { ...publicJwk, kid: 'k'.repeat(129) };
   const oversizedModulus = { ...publicJwk, n: 'A'.repeat(2_049) };
