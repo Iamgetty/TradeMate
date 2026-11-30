@@ -191,7 +191,10 @@ test('scrubs late native stage output after a timeout', async () => {
   const lateResult = {
     outcome: 'verified',
     reasonCodes: ['DOCUMENT_VALID'],
-    rawPayload: { sensitiveValue: 'late-native-sensitive-output' },
+    rawPayload: {
+      sensitiveValue: 'late-native-sensitive-output',
+      mixedMetadata: ['late-array-secret', { nested: 'late-nested-array-secret' }, 'late-array-secret-two'],
+    },
   };
   lateResult.rawPayload.self = lateResult.rawPayload;
   const stages = makeStages();
@@ -206,5 +209,6 @@ test('scrubs late native stage output after a timeout', async () => {
   resolveStage(lateResult);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(lateResult.rawPayload.sensitiveValue, '');
+  assert.deepEqual(lateResult.rawPayload.mixedMetadata, []);
   assert.deepEqual(lateResult.reasonCodes, []);
 });
