@@ -6,8 +6,10 @@ import {
 } from '../dist/evidence-validation-process.js';
 import { OperationAbortedError } from '../dist/operation-timeout.js';
 import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
+import { createSyntheticPdf } from './synthetic-pdf.mjs';
 
 const validPng = createSyntheticMrzPng().toString('base64');
+const validPdf = createSyntheticPdf().toString('base64');
 
 test('validates PNG containers in a disposable child process', async () => {
   const valid = await validateEvidenceInIsolatedProcess([
@@ -64,4 +66,16 @@ test('does not block the API event loop while a container is parsed', async () =
   }));
   assert.equal(eventLoopContinued, true);
   assert.equal(await parsing, true);
+});
+
+test('fully parses bounded PDF documents in the disposable child process', async () => {
+  const valid = await validateEvidenceInIsolatedProcess([
+    { type: 'government_id_front', mediaType: 'application/pdf', data: validPdf },
+  ]);
+  assert.equal(valid, true);
+
+  const truncated = await validateEvidenceInIsolatedProcess([
+    { type: 'government_id_front', mediaType: 'application/pdf', data: validPdf.slice(0, -24) },
+  ]);
+  assert.equal(truncated, false);
 });
