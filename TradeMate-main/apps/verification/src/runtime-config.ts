@@ -3,6 +3,7 @@ import { validateCoverageRegistry, type CountryCoverageRegistry } from './countr
 import type { VerificationServerRuntime } from './server.js';
 
 function parseJson(value: string, label: string): unknown {
+  if (typeof value !== 'string' || value.length > 1_048_576) throw new Error(`${label} exceeds the configuration size limit.`);
   try { return JSON.parse(value) as unknown; }
   catch { throw new Error(`${label} must contain valid JSON.`); }
 }
@@ -12,10 +13,14 @@ function readIssuerConfigurations(value: unknown): OidcIssuerConfiguration[] {
     throw new Error('METADUSK_OIDC_ISSUERS_JSON must be an array containing 1 to 32 issuer configurations.');
   }
   return value.map((item) => {
-    if (!item || typeof item !== 'object') throw new Error('An OIDC issuer configuration is invalid.');
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('An OIDC issuer configuration is invalid.');
     const candidate = item as Record<string, unknown>;
-    if (typeof candidate.issuer !== 'string' || typeof candidate.audience !== 'string' ||
-        typeof candidate.jwksUri !== 'string' || !candidate.issuer || !candidate.audience || !candidate.jwksUri) {
+    if (Object.keys(candidate).some(key => !['issuer', 'audience', 'jwksUri'].includes(key)) ||
+        typeof candidate.issuer !== 'string' || typeof candidate.audience !== 'string' ||
+        typeof candidate.jwksUri !== 'string' || !candidate.issuer || !candidate.audience || !candidate.jwksUri ||
+        candidate.issuer.length > 512 || candidate.audience.length > 256 || candidate.jwksUri.length > 2_048 ||
+        candidate.issuer.trim() !== candidate.issuer || candidate.audience.trim() !== candidate.audience ||
+        candidate.jwksUri.trim() !== candidate.jwksUri || /[\u0000-\u0020\u007f]/.test(candidate.audience)) {
       throw new Error('Each OIDC issuer requires issuer, audience and jwksUri strings.');
     }
     return { issuer: candidate.issuer, audience: candidate.audience, jwksUri: candidate.jwksUri };
