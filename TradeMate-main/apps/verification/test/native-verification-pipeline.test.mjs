@@ -112,3 +112,27 @@ test('does not accept a positive signal belonging to a different stage', async (
     NativeStageExecutionError,
   );
 });
+
+test('requires a stage-specific negative signal before accepting not_verified', async () => {
+  const negatives = {
+    document_detection: 'DOCUMENT_INVALID',
+    document_authenticity: 'DOCUMENT_AUTHENTICITY_FAILED',
+    face_match: 'FACE_MISMATCH',
+    liveness: 'LIVENESS_FAILED',
+  };
+  for (const key of stageKeys) {
+    const stages = makeStages();
+    stages[stageKeys.indexOf(key)] = {
+      key,
+      run: async () => ({ outcome: 'not_verified', reasonCodes: ['SOURCE_UNAVAILABLE'] }),
+    };
+    await assert.rejects(() => executeNativeVerificationPipeline(makeRequest(), stages), NativeStageExecutionError);
+    const valid = makeStages();
+    valid[stageKeys.indexOf(key)] = {
+      key,
+      run: async () => ({ outcome: 'not_verified', reasonCodes: [negatives[key]] }),
+    };
+    const results = await executeNativeVerificationPipeline(makeRequest(), valid);
+    assert.equal(results[stageKeys.indexOf(key)].outcome, 'not_verified');
+  }
+});

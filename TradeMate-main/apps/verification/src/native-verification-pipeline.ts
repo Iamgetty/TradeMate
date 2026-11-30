@@ -55,6 +55,13 @@ function clearRequest(request: CreateVerificationRequest): void {
   }
 }
 
+const REQUIRED_FAILURE_SIGNAL: Readonly<Record<NativeVerificationStageKey, readonly string[]>> = {
+  document_detection: ['DOCUMENT_INVALID', 'DOCUMENT_EXPIRED', 'DOCUMENT_UNREADABLE'],
+  document_authenticity: ['DOCUMENT_AUTHENTICITY_FAILED'],
+  face_match: ['IDENTITY_MISMATCH', 'FACE_MISMATCH'],
+  liveness: ['LIVENESS_FAILED'],
+};
+
 const FAILURE_REASON_CODES = new Set([
   'DOCUMENT_INVALID', 'DOCUMENT_EXPIRED', 'DOCUMENT_UNREADABLE', 'DOCUMENT_AUTHENTICITY_FAILED',
   'IDENTITY_MISMATCH', 'FACE_MISMATCH', 'LIVENESS_FAILED',
@@ -68,17 +75,20 @@ function normalizeStageResult(key: NativeVerificationStageKey, result: NativeVer
   }
   const reasonCodes = [...new Set(result.reasonCodes)];
   // An engine cannot claim success while simultaneously reporting a negative signal.
+  const requiredPositiveSignal: Record<NativeVerificationStageKey, string> = {
+    document_detection: 'DOCUMENT_VALID',
+    document_authenticity: 'DOCUMENT_AUTHENTICITY_CONFIRMED',
+    face_match: 'FACE_MATCH',
+    liveness: 'LIVENESS_CONFIRMED',
+  };
+  const hasPositiveSignal = reasonCodes.includes(requiredPositiveSignal[key]);
+  const hasFailureSignal = REQUIRED_FAILURE_SIGNAL[key].some(code => reasonCodes.includes(code));
   if (result.outcome === 'verified') {
-    const requiredPositiveSignal: Record<NativeVerificationStageKey, string> = {
-      document_detection: 'DOCUMENT_VALID',
-      document_authenticity: 'DOCUMENT_AUTHENTICITY_CONFIRMED',
-      face_match: 'FACE_MATCH',
-      liveness: 'LIVENESS_CONFIRMED',
-    };
-    if (reasonCodes.some(code => FAILURE_REASON_CODES.has(code)) ||
-        !reasonCodes.includes(requiredPositiveSignal[key])) {
+    if (reasonCodes.some(code => FAILURE_REASON_CODES.has(code)) || !hasPositiveSignal) {
       throw new NativeStageExecutionError();
     }
+  } else if (result.outcome === 'not_verified') {
+    if (hasPositiveSignal || !hasFailureSignal) throw new NativeStageExecutionError();
   }
   return { outcome: result.outcome, reasonCodes };
 }
