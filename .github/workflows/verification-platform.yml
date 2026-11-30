@@ -95,3 +95,32 @@ jobs:
       - name: Build and test SDK
         working-directory: TradeMate-main/packages/verification-sdk
         run: npm test
+
+  verification-container-smoke:
+    name: Hardened container build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build API image without publishing
+        run: docker build --file apps/verification/Dockerfile --tag metadusk-identity:smoke .
+        working-directory: TradeMate-main
+      - name: Start read-only, non-root container
+        run: |
+          docker run --detach --rm --name metadusk-identity-smoke \
+            --publish 127.0.0.1:18080:8080 \
+            --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+            --memory 512m --cpus 1 \
+            metadusk-identity:smoke
+      - name: Validate health, catalogue, and disabled verification fail-closed
+        run: |
+          trap 'docker stop metadusk-identity-smoke >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18080/health/live >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:18080/health/ready >/dev/null
+          curl --fail --silent http://127.0.0.1:18080/v1/products | grep -q '"products"'
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --request POST http://127.0.0.1:18080/v1/products/kyc/verifications)
+          test "$status" = "503"
