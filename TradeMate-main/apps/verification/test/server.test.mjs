@@ -293,7 +293,7 @@ test('production rejects process-local abuse controls without a shared distribut
     if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
     const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${'a'.repeat(40)}, 'content-type': 'text/plain' },
+      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
       body: 'ignored',
     });
     assert.equal(response.status, 503, 'production must reject requests without shared distributed controls');
