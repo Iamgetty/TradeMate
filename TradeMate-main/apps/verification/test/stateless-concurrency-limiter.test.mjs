@@ -21,7 +21,9 @@ test('releases capacity and makes release callbacks idempotent', () => {
   assert.equal(limiter.acquire('tenant-b'), undefined);
   release();
   release();
-  assert.equal(typeof limiter.acquire('tenant-b'), 'function');
+  const releaseB = limiter.acquire('tenant-b');
+  assert.equal(typeof releaseB, 'function');
+  releaseB();
   assert.equal(typeof limiter.acquire('tenant-a'), 'function');
 });
 
