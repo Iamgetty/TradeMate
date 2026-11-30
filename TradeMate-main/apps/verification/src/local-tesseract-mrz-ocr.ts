@@ -402,8 +402,8 @@ export function createIsolatedLocalTesseractMrzExtractor(
         typeof evidence.data !== 'string' || evidence.data.length === 0 ||
         evidence.data.length > MAX_BASE64_LENGTH ||
         !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(evidence.data)) return null;
-    const payload = JSON.stringify({ mediaType: evidence.mediaType, data: evidence.data });
-    if (Buffer.byteLength(payload, 'utf8') > MAX_CHILD_INPUT_BYTES) return null;
+    const payload = Buffer.from(JSON.stringify({ mediaType: evidence.mediaType, data: evidence.data }), 'utf8');
+    if (payload.length > MAX_CHILD_INPUT_BYTES) { payload.fill(0); return null; }
     return await new Promise<string | null>(resolveResult => {
       let settled = false;
       let output = '';
@@ -422,6 +422,7 @@ export function createIsolatedLocalTesseractMrzExtractor(
         if (settled) return;
         settled = true;
         clearTimeout(deadline);
+        if (kill) payload.fill(0);
         if (kill && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
         resolveResult(value);
       };
@@ -435,15 +436,15 @@ export function createIsolatedLocalTesseractMrzExtractor(
         output += chunk.toString('utf8');
       });
       child.on('error', () => finish(null, true));
-      child.on('exit', code => {
+      child.on('close', code => {
         if (code !== 0 || output.length === 0) { finish(null); return; }
         try {
           const parsed = JSON.parse(output) as { text?: unknown };
           finish(typeof parsed.text === 'string' && parsed.text.length <= MAX_OCR_TEXT_LENGTH ? parsed.text : null);
         } catch { finish(null); }
       });
-      child.stdin.on('error', () => finish(null, true));
-      child.stdin.end(payload, 'utf8');
+      child.stdin.on('error', () => { payload.fill(0); finish(null, true); });
+      child.stdin.end(payload, () => payload.fill(0));
     });
   };
 }

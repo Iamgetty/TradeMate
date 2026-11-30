@@ -34,12 +34,15 @@ async function main(): Promise<void> {
       return;
     }
     const assets: LocalOcrRuntimeAssets = { manifestPath, manifestSha256 };
+    let imageData = parsed.data;
     const request = {
-      evidence: [{ type: 'government_id_front', mediaType: parsed.mediaType, data: parsed.data }],
+      evidence: [{ type: 'government_id_front', mediaType: parsed.mediaType, data: imageData }],
     };
     const extractor = createLocalTesseractMrzExtractor(undefined, { runtimeAssets: assets });
     const text = await extractor(request as never);
     if (request.evidence[0]) request.evidence[0].data = '';
+    parsed.data = '';
+    imageData = '';
     process.stdout.write(JSON.stringify({ text: typeof text === 'string' && text.length <= MAX_OUTPUT_TEXT ? text : null }));
   } catch {
     process.stdout.write(JSON.stringify({ text: null }));

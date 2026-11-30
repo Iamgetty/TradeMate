@@ -66,7 +66,8 @@
 - [ ] Use least-privilege IAM roles and workload identity; no long-lived access keys in images, repository files or CI logs.
 - [ ] Store only operational secrets in an approved secret manager. Identity evidence and provider payloads are never secrets to be archived there.
 - [ ] Pin container base images and dependencies; generate SBOMs, scan images and sign/verify release artifacts.
-- [ ] Run the service as non-root with read-only filesystem where practical, bounded writable temp space, resource limits and no persistent evidence volume.
+- [x] CI runs the service as non-root with a read-only filesystem, 32 MiB noexec/nosuid tmpfs, 768 MiB hard memory ceiling with swap disabled, one CPU, 128-PID limit, all Linux capabilities dropped, no-new-privileges and core dumps disabled. The service Node heap is capped at 256 MiB; the OCR child heap is independently capped at 256 MiB.
+- [ ] Apply equivalent or stricter cgroup/container resource limits in the selected AWS runtime and validate peak RSS, native/WASM memory and kill/recovery behavior under adversarial load. CI limits do not automatically configure production.
 - [ ] Build and smoke-test the non-publishing service container in CI with a non-root user, read-only filesystem, bounded tmpfs, CPU/memory limits, health/readiness and catalogue checks; verify the unconfigured verification endpoint fails closed. The Dockerfile and smoke job are engineering artifacts only, not a deployment.
 - [ ] Restrict outbound traffic to approved issuer/JWKS and contracted provider endpoints; review DNS, TLS and egress allowlists.
 - [ ] Use Cloudflare only for approved edge controls (TLS, WAF/rate limits, request-size limits and routing); do not enable body capture, caching or analytics that collect identity payloads.
