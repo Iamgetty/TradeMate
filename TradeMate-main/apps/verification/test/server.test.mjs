@@ -17,7 +17,7 @@ test('configures bounded HTTP header, body and keep-alive deadlines', () => {
   assert.equal(server.headersTimeout, 10_000);
   assert.equal(server.requestTimeout, 30_000);
   assert.equal(server.keepAliveTimeout, 5_000);
-  server.close();
+  // The server is intentionally not listened on in this configuration-only test.
 });
 
 test('liveness and readiness endpoints respond independently', async () => {
