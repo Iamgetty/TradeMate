@@ -45,7 +45,7 @@ The executable now composes its OIDC validator and country coverage registry fro
 
 Both must be supplied together. Invalid or partial configuration stops startup. The bootstrap deliberately registers **zero provider adapters**; configuration alone cannot approve a provider or make a country route live. The `/health/verification-ready` endpoint returns 503 until at least one fully approved live coverage entry is backed by an enabled, compatible adapter. The ordinary `/health/ready` endpoint continues to report process/catalogue readiness separately.
 
-The `process-local-single-instance` abuse-control mode is for development and tests only. Production verification requests require an injected shared distributed control implementation; process-local controls alone are rejected with 503. No approved shared implementation currently exists because persistent counter/lease storage violates the stateless architecture.
+The `process-local-single-instance` setting selects bounded process-local defense-in-depth controls only; it does not enforce or verify a single-instance topology. It is for development and tests only. Under the accepted strict no-persistence decision, every production verification POST returns HTTP 503 with `verification_disabled_by_no_persistence_policy`, even if issuer, coverage, adapters or an external shared-control object are supplied. Production verification readiness also remains 503.
 
 No database, cache, queue, object storage, log store, Durable Object or other persistent operational state is introduced by this bootstrap.
 
@@ -58,7 +58,7 @@ No database, cache, queue, object storage, log store, Durable Object or other pe
 | GET | `/health/ready` | Readiness, including catalogue availability |
 | GET | `/v1/products` | Discover separately selectable products |
 | GET | `/v1/products/:product/versions` | Discover releases for one product |
-| POST | `/v1/products/:product/verifications` | Authenticated transient verification request/response; disabled unless an explicit issuer, coverage registry and approved adapter runtime is injected |
+| POST | `/v1/products/:product/verifications` | Authenticated transient verification request/response; production is disabled by the strict no-persistence release gate |
 
 Tenant provisioning, persistent API-key create/revoke, durable verification acceptance, outbox delivery and repository-backed authorization are not part of the approved runtime.
 
@@ -70,18 +70,20 @@ The server-side TypeScript package `@metadusk/identity-sdk` provides product dis
 
 Persistence-oriented tenant provisioning, API-key lifecycle, verification acceptance, repository contracts and outbox modules have been removed from the service package. The active build contains no persistence adapter or database integration.
 
-The active runtime now includes an authenticated POST verification route, a signed-claim tenant/product/scope gate, bounded evidence request validation, and an in-memory verification executor. The route returns 503 unless an explicit OIDC validator, approved coverage registry and provider adapter runtime is supplied. No live provider, approved production country route or production issuer configuration is currently established.
+The active runtime includes an authenticated POST verification route, a signed-claim tenant/product/scope gate, bounded evidence request validation and an in-memory verification executor. In non-production environments the route requires an explicit OIDC validator, approved coverage registry and provider adapter runtime. In production it always returns 503 under the accepted no-persistence policy. No live provider, approved production country route or production issuer configuration is currently established.
 
-Authenticated verification requests also use process-local defense-in-depth limits: 60 requests per 60 seconds per tenant, plus at most 32 in-flight executions globally and two per tenant by default. Capacity is held only during request processing and released on every exit path. These controls are per process, reset on restart and do not replace distributed tenant quotas or fleet-wide concurrency controls. Production rejects process-local controls alone.
+Authenticated verification requests also use process-local defense-in-depth limits: 60 requests per 60 seconds per tenant, plus at most 32 in-flight executions globally and two per tenant by default. Capacity is held only during request processing and released on every exit path. These controls are per process, reset on restart and do not provide distributed tenant quotas, fleet-wide concurrency or durable replay prevention. Production verification remains disabled rather than pretending these controls provide those guarantees.
 
 Verification requests accept bounded base64 evidence in memory only: maximum four evidence items, 5 MiB each and 10 MiB total; the HTTP body is capped at 14 MiB. The initial request contract covers KYC (government ID, face match and liveness), KYB (business registration/ownership) and biometric checks. Other catalogue products remain proposals without request/provider implementations. Responses use `Cache-Control: no-store`; request-body buffers are cleared where practical and evidence references are discarded after execution. Request bodies, authorization headers, identity values and raw provider responses must never be logged. Managed runtimes do not guarantee physical memory erasure.
 
 
-### Shared abuse controls and container smoke test
+### Strict no-persistence abuse-control decision
 
-The API now accepts a `DistributedAbuseControl` runtime boundary for an atomic shared tenant request-rate decision and a global/per-tenant execution lease. The HTTP handler derives the keys from validated signed OIDC claims, fails closed if the injected backend errors, and releases acquired leases on success or error. Production defaults to shared distributed controls. An explicit `process-local-single-instance` mode is available only for a deployment that has separately approved and enforces exactly one service process; it provides no fleet-wide quota or durable replay guarantee. The executable bootstrap does not register provider adapters, so it cannot make a country route live by configuration alone.
+The product owner selected Option A: retain strict no-persistence. The former `DistributedAbuseControl` interface has been removed. Do not introduce shared counters, nonce registries, concurrency leases, databases, SQLite-backed Durable Objects, caches, durable queues or retained abuse-event records.
 
-The former Cloudflare Durable Object backend and HMAC-authenticated Node adapter were removed from this feature branch because their persistent nonce, rate-window and lease records conflict with the no-persistent-operational-state rule. No Cloudflare Worker, Durable Object namespace, AWS shared-counter service or paid infrastructure is required or authorized by this change. Stateless edge rate limiting may be investigated separately but does not replace authenticated tenant quotas or fleet-wide concurrency.
+The service retains only bounded process-local rate and concurrency controls as defense-in-depth. They reset on process restart and cannot enforce fleet-wide quotas, cross-instance concurrency or durable replay prevention. Production verification POST requests fail closed with `verification_disabled_by_no_persistence_policy` even if runtime configuration or an injected shared-control object is present. The production verification-readiness endpoint also remains blocked. Health and read-only catalogue endpoints remain available.
+
+A recursive inspection of the current feature branch found no Metadusk Durable Object implementation, Wrangler manifest or Worker binding. The Cloudflare account preflight found no Metadusk Durable Object namespace. No Cloudflare/AWS shared abuse-control service, paid infrastructure or production configuration is approved.
 
 A non-publishing Docker build is available with `apps/verification/Dockerfile`. CI smoke-tests the image as a non-root user with a read-only root filesystem, bounded tmpfs, CPU/memory limits, health/readiness and catalogue checks, and confirms that an unconfigured verification request returns 503. The image is not published or deployed.
 
