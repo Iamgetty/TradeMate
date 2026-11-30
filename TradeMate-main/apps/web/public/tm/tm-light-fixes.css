@@ -1,0 +1,11 @@
+/* Light theme: soften the pushed-page card shadow and dimmer used by the side drawer.
+   drawer.js gives the sliding page a heavy black shadow (-22px 0 46px #000c) and a black
+   38% overlay, which in the light theme paints dark bands over the menu. */
+html[data-theme="light"].dw-open #mw,
+html[data-theme="light"].dw-anim #mw,
+html[data-theme="light"] #mw.dragging {
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, .08), -6px 0 18px rgba(0, 0, 0, .08) !important;
+}
+html[data-theme="light"] #mwx { background: #0f172a; }
+html[data-theme="light"].dw-open #mwx { opacity: .16; }
+html[data-theme="light"] #mw.dragging #mwx { opacity: calc(.16 * var(--p, 0)); }
