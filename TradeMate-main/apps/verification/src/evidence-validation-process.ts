@@ -90,10 +90,11 @@ function validateEvidenceViaSocket(
 /**
  * Run structural evidence checks in a disposable OS process. Only media type
  * and base64 evidence bytes cross IPC; subject, consent and tenant context do not.
- * This is process isolation and a hard deadline, not a complete OS sandbox:
- * Linux prlimit additionally caps CPU time, open descriptors, file growth and
- * core dumps. Deployment cgroups must still constrain RSS, total CPU and PIDs;
- * this process must also run without network access and with a read-only root.
+ * Production must use METADUSK_PARSER_SOCKET, backed by the systemd Accept=yes
+ * socket/template units: each connection receives its own parser process,
+ * no-network namespace and cgroup. The native launcher applies CPU, descriptor,
+ * file-growth and core-dump limits plus seccomp. Inline child mode is test/dev
+ * only; production fails closed if the isolated socket is not configured.
  */
 export function validateEvidenceInIsolatedProcess(
   evidence: readonly VerificationEvidence[],
