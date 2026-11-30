@@ -121,7 +121,7 @@ export function validateEvidenceInIsolatedProcess(
   activeParserProcesses += 1;
   const parserSocket = process.env.METADUSK_PARSER_SOCKET;
   if (parserSocket !== undefined) {
-    if (!parserSocket.startsWith('/') || parserSocket.length > 107 || parserSocket.includes('\0') ||
+    if (!parserSocket.startsWith('/') || Buffer.byteLength(parserSocket) > 107 || parserSocket.includes('\0') ||
         parserSocket.trim() !== parserSocket) {
       payload.fill(0);
       activeParserProcesses -= 1;
