@@ -1,0 +1,103 @@
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import type { VerificationEvidence } from './contracts.js';
+import { OperationAbortedError } from './operation-timeout.js';
+
+const MAX_PARSER_INPUT_BYTES = 14 * 1024 * 1024;
+const MAX_PARSER_OUTPUT_BYTES = 8;
+const PARSER_TIMEOUT_MS = 3_000;
+
+export class EvidenceParserUnavailableError extends Error {
+  constructor() {
+    super('The evidence validation service is temporarily unavailable.');
+    this.name = 'EvidenceParserUnavailableError';
+  }
+}
+
+/**
+ * Run structural evidence checks in a disposable OS process. Only media type
+ * and base64 evidence bytes cross IPC; subject, consent and tenant context do not.
+ * This is process isolation and a hard deadline, not a complete OS sandbox:
+ * deployment cgroups must still constrain CPU, RSS and native allocations.
+ */
+export function validateEvidenceInIsolatedProcess(
+  evidence: readonly VerificationEvidence[],
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (signal?.aborted) return Promise.reject(new OperationAbortedError());
+  const payload = Buffer.from(JSON.stringify(evidence.map(({ mediaType, data }) => ({ mediaType, data }))), 'utf8');
+  if (payload.length > MAX_PARSER_INPUT_BYTES) {
+    payload.fill(0);
+    return Promise.resolve(false);
+  }
+
+  const childPath = fileURLToPath(new URL('./evidence-validation-child.js', import.meta.url));
+  return new Promise<boolean>((resolve, reject) => {
+    let settled = false;
+    let output = Buffer.alloc(0);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let child;
+    try {
+      child = spawn(process.execPath, ['--max-old-space-size=128', childPath], {
+        stdio: ['pipe', 'pipe', 'ignore'],
+        windowsHide: true,
+      });
+    } catch {
+      payload.fill(0);
+      reject(new EvidenceParserUnavailableError());
+      return;
+    }
+
+    const finish = (error?: Error, valid?: boolean): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      payload.fill(0);
+      output.fill(0);
+      if (error) reject(error);
+      else resolve(valid === true);
+    };
+    const kill = (): void => {
+      try { child.kill('SIGKILL'); } catch { /* best-effort child termination */ }
+    };
+    const onAbort = (): void => {
+      kill();
+      finish(new OperationAbortedError());
+    };
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (output.length + chunk.length > MAX_PARSER_OUTPUT_BYTES) {
+        kill();
+        finish(new EvidenceParserUnavailableError());
+        return;
+      }
+      output = Buffer.concat([output, chunk]);
+    });
+    child.once('error', () => finish(new EvidenceParserUnavailableError()));
+    child.once('close', (code: number | null) => {
+      if (settled) return;
+      const result = output.toString('ascii');
+      if (code !== 0 || (result !== '1' && result !== '0')) {
+        finish(new EvidenceParserUnavailableError());
+      } else {
+        finish(undefined, result === '1');
+      }
+    });
+    child.stdin.once('error', () => {
+      kill();
+      finish(new EvidenceParserUnavailableError());
+    });
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    timer = setTimeout(() => {
+      kill();
+      finish(new EvidenceParserUnavailableError());
+    }, PARSER_TIMEOUT_MS);
+    child.stdin.end(payload, () => payload.fill(0));
+  });
+}
