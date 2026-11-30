@@ -53,7 +53,8 @@ function isCalendarDateValid(raw: string, referenceDate: Date): boolean {
   return [century - 100 + yy, century + yy, century + 100 + yy].some(year => {
     if (year < oldestAllowedYear || year > currentYear) return false;
     const date = new Date(Date.UTC(year, month - 1, day));
-    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+    const referenceDay = Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate());
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day && date.getTime() <= referenceDay;
   });
 }
 
