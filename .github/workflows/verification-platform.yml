@@ -30,6 +30,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify pinned Distroless runtime signature
+        run: |
+          go install github.com/sigstore/cosign/v2/cmd/cosign@v2.4.1
+          "$(go env GOPATH)/bin/cosign" verify "gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9eeb7f5887d0e239e78264b06f7f11d2e14be534050481803a9e4728fcdd278e" \
+            --certificate-oidc-issuer https://accounts.google.com \
+            --certificate-identity keyless@distroless.iam.gserviceaccount.com
       - name: Build verification image without publishing
         working-directory: TradeMate-main
         run: docker build --pull --file apps/verification/Dockerfile --tag metadusk-identity:security .
@@ -219,6 +225,10 @@ jobs:
       - name: Build API image without publishing
         run: docker build --file apps/verification/Dockerfile --tag metadusk-identity:smoke .
         working-directory: TradeMate-main
+      - name: Verify runtime Node.js version
+        run: |
+          version="$(docker run --rm --entrypoint node metadusk-identity:smoke -p 'process.versions.node')"
+          test "$version" = "24.22.1"
       - name: Start read-only, non-root container
         run: |
           docker run --detach --rm --name metadusk-identity-smoke \
@@ -229,7 +239,7 @@ jobs:
       - name: Validate health, catalogue, and disabled verification fail-closed without network access
         run: |
           for _ in $(seq 1 30); do
-            if docker exec --user node metadusk-identity-smoke node -e "fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
+            if docker exec --user 65532:65532 metadusk-identity-smoke node -e "fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
             sleep 2
           done
           docker exec --user node metadusk-identity-smoke node -e "
