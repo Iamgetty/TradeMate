@@ -70,24 +70,41 @@ export function isAfricanCountryCode(value: string): value is AfricanCountryCode
 }
 
 export function validateCoverageRegistry(registry: CountryCoverageRegistry): void {
-  if (!registry.version || registry.version.length > 64) throw new Error('Invalid coverage registry version.');
+  const statuses = new Set<CoverageStatus>(['not_assessed', 'planned', 'pilot', 'live', 'degraded', 'suspended']);
+  const approvalKeys = ['legal', 'providerContract', 'security', 'operations', 'privacyAndTransfer'] as const;
+  if (!registry || typeof registry !== 'object' ||
+      typeof registry.version !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(registry.version) ||
+      !Array.isArray(registry.entries) || registry.entries.length > 1_000) {
+    throw new Error('Invalid country coverage registry.');
+  }
   const seen = new Set<string>();
   for (const entry of registry.entries) {
-    if (!isAfricanCountryCode(entry.countryCode) || !PRODUCT_ID.test(entry.productId) ||
-        !POLICY_VERSION.test(entry.policyVersion) ||
-        !Number.isFinite(Date.parse(entry.effectiveFrom)) ||
-        !Number.isFinite(Date.parse(entry.reviewedAt)) ||
-        entry.supportedSubjectTypes.length === 0 ||
-        entry.approvedAdapterKeys.some((key) => !/^[a-z][a-z0-9-]{1,63}$/.test(key))) {
+    if (!entry || typeof entry !== 'object' ||
+        typeof entry.countryCode !== 'string' || !isAfricanCountryCode(entry.countryCode) ||
+        typeof entry.productId !== 'string' || !PRODUCT_ID.test(entry.productId) ||
+        typeof entry.status !== 'string' || !statuses.has(entry.status as CoverageStatus) ||
+        typeof entry.policyVersion !== 'string' || !POLICY_VERSION.test(entry.policyVersion) ||
+        typeof entry.effectiveFrom !== 'string' || !Number.isFinite(Date.parse(entry.effectiveFrom)) ||
+        typeof entry.reviewedAt !== 'string' || !Number.isFinite(Date.parse(entry.reviewedAt)) ||
+        !Array.isArray(entry.supportedSubjectTypes) || entry.supportedSubjectTypes.length === 0 ||
+        !entry.supportedSubjectTypes.every((type) => type === 'person' || type === 'business') ||
+        new Set(entry.supportedSubjectTypes).size !== entry.supportedSubjectTypes.length ||
+        !Array.isArray(entry.assuranceLevels) || entry.assuranceLevels.length === 0 ||
+        !entry.assuranceLevels.every((level) => typeof level === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(level)) ||
+        new Set(entry.assuranceLevels).size !== entry.assuranceLevels.length ||
+        !Array.isArray(entry.approvedAdapterKeys) || entry.approvedAdapterKeys.length > 64 ||
+        !entry.approvedAdapterKeys.every((key) => typeof key === 'string' && /^[a-z][a-z0-9-]{1,63}$/.test(key)) ||
+        new Set(entry.approvedAdapterKeys).size !== entry.approvedAdapterKeys.length ||
+        !entry.approvals || typeof entry.approvals !== 'object' ||
+        !approvalKeys.every((key) => typeof entry.approvals[key] === 'boolean')) {
       throw new Error('Invalid country coverage entry.');
     }
     const key = entry.countryCode + ':' + entry.productId;
     if (seen.has(key)) throw new Error('Duplicate country/product coverage entry.');
     seen.add(key);
     if (entry.status === 'live' &&
-        (!entry.approvals.legal || !entry.approvals.providerContract ||
-         !entry.approvals.security || !entry.approvals.operations ||
-         !entry.approvals.privacyAndTransfer || entry.approvedAdapterKeys.length === 0)) {
+        (!approvalKeys.every((approval) => entry.approvals[approval] === true) ||
+         entry.approvedAdapterKeys.length === 0)) {
       throw new Error('Live coverage requires every approval gate and an approved adapter.');
     }
   }
