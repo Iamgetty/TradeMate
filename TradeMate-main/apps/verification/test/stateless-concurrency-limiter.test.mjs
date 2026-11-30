@@ -33,5 +33,6 @@ test('isolates tenant ceilings and validates tenant identifiers and configuratio
   assert.equal(typeof releaseB, 'function');
   assert.throws(() => limiter.acquire('tenant\nsecret'), TypeError);
   assert.throws(() => new StatelessTenantConcurrencyLimiter({ maxConcurrent: 0 }), /configuration is invalid/);
+  assert.equal(typeof new StatelessTenantConcurrencyLimiter({ maxConcurrent: 1 }).acquire('tenant-a'), 'function');
   assert.throws(() => new StatelessTenantConcurrencyLimiter({ maxConcurrent: 2, maxConcurrentPerTenant: 3 }), /configuration is invalid/);
 });
