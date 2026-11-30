@@ -12,7 +12,7 @@ The verification platform is implemented in a nested directory inside TradeMate 
 - `packages/verification-assets`: attribution asset proposal and asset docs.
 - `docs/verification-platform`: architecture, API, threat model, issuer runbooks, country research, customer qualification and provider contracts.
 - `apps/verification`: service-specific deployment/security checklist, integration contract, engine qualification and parser isolation notes.
-- `.github/workflows/verification-platform.yml` and `verification-lockfile.yml`: verification CI and lockfile validation. Workflow secrets and deployment permissions must not be copied by default.
+- `.github/workflows/verification-platform.yml`: verification CI. Recreate any future lockfile-validation workflow only after it exists and is reviewed in the standalone repository. Workflow secrets and deployment permissions must not be copied by default.
 
 ## Approved extraction sequence
 
