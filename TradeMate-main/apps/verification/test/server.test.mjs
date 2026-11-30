@@ -23,6 +23,58 @@ test('liveness and readiness endpoints respond independently', async () => {
   });
 });
 
+
+function approvedRuntime(overrides = {}) {
+  const coverage = {
+    countryCode: 'NG', productId: 'kyc', status: 'live',
+    supportedSubjectTypes: ['person'], assuranceLevels: ['standard'],
+    approvedAdapterKeys: ['mock-ng-id'], policyVersion: 'ng-kyc-1',
+    effectiveFrom: '2026-01-01T00:00:00.000Z', reviewedAt: '2026-11-30T00:00:00.000Z',
+    approvals: { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true },
+  };
+  const adapter = {
+    key: 'mock-ng-id', adapterKey: 'mock-ng-id',
+    capabilities: { countryCodes: ['NG'], verificationKinds: ['government_id'] },
+    countryCodes: ['NG'], productIds: ['kyc'], assuranceLevels: ['standard'], status: 'enabled',
+    validateEvidence: async () => {},
+    verify: async () => ({
+      check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+      checkedAt: '2026-11-30T00:00:00.000Z', source: { provider: 'mock-ng-id' },
+    }),
+  };
+  return {
+    oidcValidator: { validate: async () => { throw new OidcTokenValidationError(); } },
+    coverageRegistry: { version: 'test-v1', entries: [coverage] },
+    providerAdapters: [adapter],
+    ...overrides,
+  };
+}
+
+test('verification readiness requires a currently effective approved route and compatible enabled adapter', async () => {
+  const cases = [
+    { name: 'fully approved route', runtime: approvedRuntime(), expected: 200 },
+    { name: 'future effective date', runtime: approvedRuntime({ coverageRegistry: { version: 'test-v1', entries: [{ ...approvedRuntime().coverageRegistry.entries[0], effectiveFrom: '2099-01-01T00:00:00.000Z' }] } }), expected: 503 },
+    { name: 'missing adapter', runtime: approvedRuntime({ providerAdapters: [] }), expected: 503 },
+    { name: 'adapter assurance mismatch', runtime: approvedRuntime({ providerAdapters: [{ ...approvedRuntime().providerAdapters[0], assuranceLevels: ['enhanced'] }] }), expected: 503 },
+    { name: 'adapter capability mismatch', runtime: approvedRuntime({ providerAdapters: [{ ...approvedRuntime().providerAdapters[0], capabilities: { countryCodes: ['GH'], verificationKinds: ['government_id'] } }] }), expected: 503 },
+    { name: 'missing legal approval', runtime: approvedRuntime({ coverageRegistry: { version: 'test-v1', entries: [{ ...approvedRuntime().coverageRegistry.entries[0], approvals: { ...approvedRuntime().coverageRegistry.entries[0].approvals, legal: false } }] } }), expected: 503 },
+  ];
+  for (const item of cases) {
+    const server = createVerificationServer(item.runtime);
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+    try {
+      const response = await fetch(`http://127.0.0.1:${address.port}/health/verification-ready`);
+      assert.equal(response.status, item.expected, item.name);
+      const body = await response.json();
+      assert.equal(body.checks.approvedLiveRoutes, item.expected === 200 ? 1 : 0, item.name);
+    } finally {
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  }
+});
+
 test('product catalogue exposes independently selectable products', async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/v1/products`);

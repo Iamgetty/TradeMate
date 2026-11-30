@@ -42,6 +42,23 @@ export interface VerificationServerRuntime {
 }
 
 let cachedCatalogue: ProductCatalogue | undefined;
+function countReadyCoverageRoutes(runtime: VerificationServerRuntime | undefined, now = new Date()): number {
+  if (!runtime || !Number.isFinite(now.getTime())) return 0;
+  return runtime.coverageRegistry.entries.filter((entry) => {
+    if (entry.status !== 'live' || Date.parse(entry.effectiveFrom) > now.getTime() ||
+        !entry.supportedSubjectTypes.length || !entry.assuranceLevels.length ||
+        !entry.approvals.legal || !entry.approvals.providerContract || !entry.approvals.security ||
+        !entry.approvals.operations || !entry.approvals.privacyAndTransfer) return false;
+    return entry.approvedAdapterKeys.some((key) => runtime.providerAdapters.some((adapter) =>
+      adapter.adapterKey === key && adapter.status === 'enabled' &&
+      adapter.countryCodes.includes(entry.countryCode) && adapter.productIds.includes(entry.productId) &&
+      entry.assuranceLevels.some(level => adapter.assuranceLevels.includes(level)) &&
+      adapter.capabilities.countryCodes.includes(entry.countryCode) &&
+      adapter.capabilities.verificationKinds.length > 0
+    ));
+  }).length;
+}
+
 async function loadCatalogue(): Promise<ProductCatalogue> {
   if (!cachedCatalogue) {
     const parsed = JSON.parse(await readFile(fileURLToPath(CATALOG_URL), 'utf8')) as ProductCatalogue;
@@ -324,13 +341,7 @@ async function route(
     return;
   }
   if (url.pathname === '/health/verification-ready') {
-    const liveRoutes = runtime ? runtime.coverageRegistry.entries.filter((entry) =>
-      entry.status === 'live' && entry.approvals.legal && entry.approvals.providerContract &&
-      entry.approvals.security && entry.approvals.operations && entry.approvals.privacyAndTransfer &&
-      entry.approvedAdapterKeys.some((key) => runtime.providerAdapters.some((adapter) =>
-        adapter.adapterKey === key && adapter.status === 'enabled' &&
-        adapter.countryCodes.includes(entry.countryCode) && adapter.productIds.includes(entry.productId)))
-    ).length : 0;
+    const liveRoutes = countReadyCoverageRoutes(runtime);
     const ready = Boolean(runtime && liveRoutes > 0);
     sendJson(response, ready ? 200 : 503, {
       status: ready ? 'ready' : 'not_ready',
