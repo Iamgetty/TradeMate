@@ -75,6 +75,47 @@ test('fails closed when country/product coverage is not live', async () => {
   assert.equal(calls(), 0);
 });
 
+
+test('native verification cannot bypass the live country/product approval gate', async () => {
+  request.kind = 'face_match';
+  request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: '/9j/4A==' });
+  let stageCalls = 0;
+  const nativeVerificationStages = ['document_detection', 'document_authenticity', 'face_match', 'liveness'].map(key => ({
+    key,
+    async run() {
+      stageCalls += 1;
+      return { outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] };
+    },
+  }));
+  const { adapter } = setup();
+  await assert.rejects(() => executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry: { version: 'empty-v1', entries: [] }, adapters: [adapter],
+    nativeVerificationStages, now: () => new Date(fixed),
+  }), CoverageUnavailableError);
+  assert.equal(stageCalls, 0);
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(item => item.data === ''));
+});
+
+test('native verification inherits the approved country policy version', async () => {
+  request.kind = 'face_match';
+  request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: '/9j/4A==' });
+  const nativeVerificationStages = ['document_detection', 'document_authenticity', 'face_match', 'liveness'].map(key => ({
+    key,
+    async run() { return { outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }; },
+  }));
+  const { adapter, calls } = setup();
+  const result = await executeStatelessVerification({
+    tenantId: 'tenant-1', productId: 'kyc', request,
+    registry: coverage, adapters: [adapter], nativeVerificationStages,
+    now: () => new Date(fixed),
+  });
+  assert.equal(calls(), 0);
+  assert.equal(result.policyVersion, 'ng-kyc-v1');
+  assert.equal(result.outcome, 'inconclusive');
+});
+
 test('does not expose provider exceptions or raw provider payloads', async () => {
   const { adapter } = setup(async () => { throw new Error('provider secret and identity payload'); });
   await assert.rejects(() => executeStatelessVerification({
