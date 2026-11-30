@@ -8,7 +8,7 @@ const serviceUnit = readFileSync(new URL('../deploy/systemd/metadusk-evidence-pa
 function section(source, name) {
   const start = source.indexOf(`[${name}]`);
   assert.notEqual(start, -1, 'missing [' + name + '] section');
-  const end = source.indexOf('\\n[', start + 1);
+  const end = source.indexOf('\n[', start + 1);
   return source.slice(start, end === -1 ? undefined : end);
 }
 
@@ -21,7 +21,7 @@ test('systemd parser socket accepts only bounded per-request AF_UNIX service ins
     'SocketMode=0660',
     'RemoveOnStop=yes',
   ]) assert.ok(socket.includes(directive), 'missing socket directive: ' + directive);
-  assert.equal(socket.split('\\n').some(line => /^ListenStream=\\d+\\./.test(line)), false);
+  assert.equal(socket.split('\n').some(line => /^ListenStream=\d+\./.test(line)), false);
 });
 
 test('each parser service instance is isolated, resource-bounded and does not journal parser output', () => {
@@ -48,7 +48,7 @@ test('each parser service instance is isolated, resource-bounded and does not jo
     'LimitNOFILE=64',
     'LogLevelMax=emerg',
   ]) assert.ok(service.includes(directive), 'missing service directive: ' + directive);
-  const execStart = service.split('\\n').find(line => line.startsWith('ExecStart='));
+  const execStart = service.split('\n').find(line => line.startsWith('ExecStart='));
   assert.ok(execStart?.includes('evidence-parser-launcher'));
   assert.ok(execStart?.includes('evidence-validation-child.js'));
   assert.equal(service.includes('StandardOutput=journal'), false);
