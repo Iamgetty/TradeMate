@@ -9,7 +9,7 @@ Metadusk Identity is a headless, server-to-server identity verification service.
 1. Authenticate only explicitly trusted token issuers and reject invalid/expired credentials.
 2. Authorize each request to exactly one signed tenant, product and operation scope.
 3. Process identity evidence transiently in memory and never persist it.
-4. Return only normalized outcomes and minimum operational metadata.
+4. Return only normalized outcomes; retain no request-level operational metadata, telemetry or forensic history.
 5. Fail closed when country/product/provider approval or runtime configuration is absent.
 6. Prevent evidence, tokens and raw provider payloads from entering logs, traces, analytics, caches, error messages or durable stores.
 
@@ -58,17 +58,17 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 | Cross-tenant access | Tenant ID comes only from signed claim; caller-supplied tenant overrides are rejected; HTTP tests cover two authenticated tenants | Independent adversarial review of the configured production deployment |
 | Oversized or malformed evidence | HTTP/per-item/aggregate limits, 30-second request-receipt deadline, strict envelope validation, parser IPC cap and bounded disposable parser | Edge enforcement, exhaustive real-world file corpus, provider-specific size rules and full image decoder qualification remain open |
 | Malicious file or parser exploit | Disposable PDF.js parser and JPEG/PNG structural preflight; PDF active content, attachments, forms, page ceiling and trailing payloads rejected; PNG decompression bounded; synthetic malformed/polyglot tests; process deadline/CPU/heap/IPC/concurrency limits | Not a full JPEG/PNG decoder or malware scanner; expand adversarial corpus and process-kill/load tests; production cgroups and parser network isolation remain unconfigured; each approved adapter must perform strict decoding and authenticity checks |
-| PII leakage through logs/errors | Generic errors; response excludes evidence, subject and provider references; console canary test covers request/provider secrets | Extend canary coverage to deployment middleware, structured logs, traces, metrics labels and provider-specific telemetry before production |
+| PII leakage through logs/errors | Generic errors; response excludes evidence, subject and provider references; console canary test covers request/provider secrets | Verify deployment middleware, Cloudflare/WAF diagnostics, provider adapters and platform tooling retain no request bodies, evidence, tokens, tenant/subject identifiers or provider payloads; retained observability is prohibited under Option A |
 | Persistence by provider | Provider contract requires stateless/no-log behavior | Obtain contractual no-retention commitments and verify each provider's subprocessors, region and retention settings |
 | Memory remnants | Buffers and references cleared where practical | Managed runtimes cannot guarantee physical erasure; minimize copies/lifetime and document host/snapshot risks |
-| Denial of service | Bounded body/token/parser IPC sizes; 10s header, 30s request and 5s keep-alive deadlines; JWKS timeout; process-local tenant rate/in-flight limits; two parser children per process; 3s parser deadline and 2 CPU-second child limit | Production edge/gateway controls, fleet-wide capacity strategy compatible with no-persistence, backpressure and operational alerts remain open; process-local limits are not shared across replicas and reset on restart |
+| Denial of service | Bounded body/token/parser IPC sizes; 10s header, 30s request and 5s keep-alive deadlines; JWKS timeout; process-local tenant rate/in-flight limits; two parser children per process; 3s parser deadline and 2 CPU-second child limit | Production edge body-size/framing enforcement and memory-safe backpressure remain open. Fleet-wide retained counters and operational alerts are excluded under Option A; process-local limits are not shared across replicas and reset on restart |
 | Provider or jurisdiction misconfiguration | Fail-closed live coverage and approval gates | No live provider/country is currently approved; require legal, privacy, security and operational sign-off |
 
 ## Release blockers
 
 - Approved production issuer and audience configuration.
 - Token lifetime, signing-key custody, rotation and compromise procedures.
-- Edge/gateway distributed rate limiting, fleet-wide concurrency limits and abuse controls that do not persist identity evidence. The in-process request and concurrency limiters are single-instance defense-in-depth only and must not be treated as distributed quotas.
+- Process-local request and concurrency controls are the only approved counters under Option A. Fleet-wide rate-limit counters, distributed replay state and retained abuse telemetry are excluded; the existing in-process limiters are single-instance defense-in-depth only and must not be treated as distributed quotas.
 - Provider contracts and adapter-specific no-storage/no-logging review. The service best-effort scrubs the returned provider object graph but cannot control adapter logging, provider-side retention, frozen objects or provider-owned copies; contractual and implementation review remain mandatory.
 - Complete independent full evidence file-format/content validation, safe decoder isolation and malformed/polyglot-file defenses for every approved adapter. The generic API layer still performs prefix signature sniffing; the new isolated parser is a structural preflight, not a full JPEG/PNG decoder, malware scanner or document-authenticity engine. The mandatory `validateEvidence()` adapter gate is enforced by the executor, but no production provider adapter is approved.
 - Country/product legal basis, data-transfer, provider, security and operational approvals.
