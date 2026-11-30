@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createVerificationServer } from '../dist/server.js';
 import { OidcTokenValidationError } from '../dist/oidc-token-validation.js';
 import { ProviderEvidenceValidationError } from '../dist/provider-adapter.js';
+import { StatelessTenantConcurrencyLimiter } from '../dist/stateless-concurrency-limiter.js';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
@@ -234,6 +235,52 @@ test('binds provider context only to the authenticated tenant claim and rejects 
   });
 });
 
+
+
+test('rejects excess in-flight work per authenticated tenant and releases the slot', async () => {
+  let enteredResolve;
+  let finishResolve;
+  const entered = new Promise((resolve) => { enteredResolve = resolve; });
+  const blocked = new Promise((resolve) => { finishResolve = resolve; });
+  const slowAdapter = {
+    ...adapter,
+    async verify() {
+      enteredResolve();
+      await blocked;
+      return {
+        check: 'government_id', outcome: 'verified', reasonCodes: ['DOCUMENT_VALID'],
+        checkedAt: '2026-11-29T10:00:01.000Z', source: { provider: 'approved-ng-kyc' },
+      };
+    },
+  };
+  await withServer(runtime({
+    providerAdapters: [slowAdapter],
+    concurrencyLimiter: new StatelessTenantConcurrencyLimiter({ maxConcurrent: 2, maxConcurrentPerTenant: 1 }),
+  }), async (base) => {
+    const first = fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    await entered;
+    const second = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(second.status, 429);
+    assert.equal(second.headers.get('retry-after'), '1');
+    assert.equal((await second.json()).error.code, 'concurrency_limit_exceeded');
+    finishResolve();
+    assert.equal((await first).status, 200);
+    const third = await fetch(`${base}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + 'x'.repeat(40), 'content-type': 'application/json' },
+      body: JSON.stringify(evidenceRequest),
+    });
+    assert.equal(third.status, 200);
+  });
+});
 
 test('does not write submitted identity markers or provider exception details to console output', async () => {
   const markers = ['identity-canary-7d91f', 'provider-secret-canary-4ac20'];
