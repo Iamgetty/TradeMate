@@ -16,10 +16,7 @@ function hasRequiredProcessLimits(): boolean {
   }
 }
 
-if (!hasRequiredProcessLimits()) {
-  process.stderr.write('');
-  process.exit(1);
-}
+if (!hasRequiredProcessLimits()) process.exit(1);
 
 const MAX_INPUT_BYTES = 14 * 1024 * 1024;
 const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
