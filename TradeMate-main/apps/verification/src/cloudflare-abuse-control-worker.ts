@@ -60,12 +60,37 @@ export default {
     if (request.method !== 'POST' || !['/v1/consume', '/v1/acquire', '/v1/release'].includes(path)) return json({ error: 'not_found' }, 404);
     if (typeof env.METADUSK_ABUSE_HMAC_SECRET !== 'string' || env.METADUSK_ABUSE_HMAC_SECRET.length < 32 || env.METADUSK_ABUSE_HMAC_SECRET.length > 512) return json({ error: 'not_configured' }, 503);
     const declaredLength = request.headers.get('content-length');
-    if (declaredLength !== null && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > 2048)) return json({ error: 'invalid_request' }, 400);
-    const body = await request.text();
-    const bodyLength = new TextEncoder().encode(body).length;
-    if (bodyLength < 2 || bodyLength > 2048 || !(await authenticate(request, env.METADUSK_ABUSE_HMAC_SECRET, body))) {
-      return json({ error: 'unauthorized' }, 401);
+    if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > 2048)) return json({ error: 'invalid_request' }, 400);
+    if (!request.body) return json({ error: 'invalid_request' }, 400);
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let bodyLength = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bodyLength += value.byteLength;
+        if (bodyLength > 2048) {
+          await reader.cancel();
+          return json({ error: 'invalid_request' }, 400);
+        }
+        chunks.push(value);
+      }
+    } catch {
+      return json({ error: 'invalid_request' }, 400);
+    } finally {
+      reader.releaseLock();
     }
+    if (declaredLength !== null && Number(declaredLength) !== bodyLength) return json({ error: 'invalid_request' }, 400);
+    if (bodyLength < 2) return json({ error: 'invalid_request' }, 400);
+    const bytes = new Uint8Array(bodyLength);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    let body: string;
+    try { body = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { return json({ error: 'invalid_request' }, 400); }
+    finally { bytes.fill(0); chunks.forEach(chunk => chunk.fill(0)); }
+    if (!(await authenticate(request, env.METADUSK_ABUSE_HMAC_SECRET, body))) return json({ error: 'unauthorized' }, 401);
     const id = env.ABUSE_CONTROL.idFromName('metadusk-global-abuse-control-v1');
     const forwarded = new Request(`https://durable-object.internal${path}`, {
       method: 'POST',

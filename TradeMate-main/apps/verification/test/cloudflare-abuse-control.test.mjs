@@ -170,6 +170,32 @@ test('Cloudflare Worker authenticates signed requests before forwarding to the D
   assert.equal(calls.length, 1);
 });
 
+test('Cloudflare Worker rejects malformed, mismatched and oversized bodies before forwarding', async () => {
+  const env = {
+    METADUSK_ABUSE_HMAC_SECRET: secret,
+    ABUSE_CONTROL: { idFromName: () => 'x', get: () => ({ fetch: async () => response({ allowed: true }) }) },
+  };
+  const malformedLength = new Request('https://worker.example.test/v1/consume', {
+    method: 'POST', headers: { 'content-length': '2x' }, body: '{}',
+  });
+  assert.equal((await worker.fetch(malformedLength, env)).status, 400);
+
+  const mismatchedLength = new Request('https://worker.example.test/v1/consume', {
+    method: 'POST', headers: { 'content-length': '3' }, body: '{}',
+  });
+  assert.equal((await worker.fetch(mismatchedLength, env)).status, 400);
+
+  const oversizedDeclared = new Request('https://worker.example.test/v1/consume', {
+    method: 'POST', headers: { 'content-length': '2049' }, body: '{}',
+  });
+  assert.equal((await worker.fetch(oversizedDeclared, env)).status, 400);
+
+  const oversizedStream = new Request('https://worker.example.test/v1/consume', {
+    method: 'POST', body: 'x'.repeat(2049),
+  });
+  assert.equal((await worker.fetch(oversizedStream, env)).status, 400);
+});
+
 test('Cloudflare Worker fails closed when the HMAC secret is missing or weak', async () => {
   const responseValue = await worker.fetch(new Request('https://worker.example.test/v1/consume', {
     method: 'POST', headers: { 'content-length': '2' }, body: '{}',
