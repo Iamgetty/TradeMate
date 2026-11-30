@@ -41,6 +41,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Provider output is rebuilt from an allowlist; provider references, raw payloads and exception details are excluded from public results. Reason codes must match the fixed platform vocabulary. After normalization or rejection, the service best-effort scrubs writable strings and binary buffers throughout the adapter-owned result graph, bounded to 10,000 objects and 32 levels. This cannot erase frozen/non-writable objects, copies retained outside the returned graph, provider-side records or physical memory.
 - All HTTP responses use `Cache-Control: no-store`; request buffers and evidence references are cleared where practical.
 - Authenticated verification requests are subject to a bounded process-local tenant fixed-window limiter (60 requests per 60 seconds by default); limiter state is memory-only, capped at 10,000 tenant entries and contains no identity evidence.
+- Authenticated verification executions also use a process-local in-flight limiter (32 active executions globally and two per tenant by default); slots are acquired from the validated tenant claim and released in `finally` paths, with no request/evidence data stored in limiter state.
 - Persistence-based tenant, API-key, verification acceptance, repository and outbox modules have been removed from the active service package.
 - The executable service has no verification runtime by default and returns 503 until explicit configuration is supplied.
 
