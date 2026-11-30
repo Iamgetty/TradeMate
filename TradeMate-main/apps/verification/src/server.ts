@@ -154,18 +154,18 @@ async function createVerification(
   rateLimiter: StatelessTenantRateLimiter,
   concurrencyLimiter: StatelessTenantConcurrencyLimiter,
 ): Promise<void> {
-  if (!runtime) {
-    discardRequestBody(request);
-    sendError(response, 503, 'verification_unavailable', 'Verification is not configured for this service instance.', id);
-    return;
-  }
-
-  // Strict no-persistence decision: production verification stays disabled.
-  // Process-local limits cannot provide fleet-wide quotas or durable replay prevention,
-  // and no shared persistent abuse-control backend is permitted by product policy.
+  // Strict no-persistence decision: production verification stays disabled,
+  // whether or not runtime configuration or a test-only shared-control object exists.
+  // Process-local limits cannot provide fleet-wide quotas or durable replay prevention.
   if (process.env.NODE_ENV === 'production') {
     discardRequestBody(request);
     sendError(response, 503, 'verification_disabled_by_no_persistence_policy', 'Production verification is disabled under the strict no-persistence release policy.', id);
+    return;
+  }
+
+  if (!runtime) {
+    discardRequestBody(request);
+    sendError(response, 503, 'verification_unavailable', 'Verification is not configured for this service instance.', id);
     return;
   }
 
