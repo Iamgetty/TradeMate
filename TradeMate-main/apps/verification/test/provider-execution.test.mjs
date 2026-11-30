@@ -245,3 +245,28 @@ test('scrubs provider output that resolves after its execution deadline', async 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(retained.rawPayload.identityValue, '');
 });
+
+test('bounds evidence validation with the same provider deadline and never starts verification afterward', async () => {
+  let validationSignal;
+  let verifyCalls = 0;
+  const adapter = {
+    ...mockAdapter(async () => { verifyCalls += 1; return structuredClone(validResult); }),
+    async validateEvidence(_request, signal) {
+      validationSignal = signal;
+      return new Promise(() => {});
+    },
+  };
+  await assert.rejects(executeProviderCheck(adapter, request, context, 5), ProviderExecutionError);
+  assert.equal(validationSignal.aborted, true);
+  assert.equal(verifyCalls, 0);
+});
+
+test('rejects duplicate or malformed capability declarations before provider execution', async () => {
+  let calls = 0;
+  const adapter = {
+    ...mockAdapter(async () => { calls += 1; return structuredClone(validResult); }),
+    capabilities: { countryCodes: ['NG'], verificationKinds: ['face_match'] },
+  };
+  await assert.rejects(executeProviderCheck(adapter, request, context), /does not support/);
+  assert.equal(calls, 0);
+});
