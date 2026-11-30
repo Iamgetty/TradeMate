@@ -100,22 +100,29 @@ test('rejects PDF documents containing executable open actions', async () => {
   }
 });
 
-test('rejects PDF additional JavaScript actions and interactive forms', async () => {
+test('rejects PDF additional JavaScript action dictionaries', async () => {
   const activeAction = createSyntheticPdf({
     catalogExtra: ' /AA << /WC << /S /JavaScript /JS (app.alert) >> >>',
   });
+  try {
+    assert.equal(await validateEvidenceInIsolatedProcess([
+      { type: 'government_id_front', mediaType: 'application/pdf', data: activeAction.toString('base64') },
+    ]), false, 'additional JavaScript actions must be rejected');
+  } finally {
+    activeAction.fill(0);
+  }
+});
+
+test('rejects interactive PDF form fields', async () => {
   const interactiveForm = createSyntheticPdf({
     catalogExtra: ' /AcroForm << /Fields [5 0 R] >>',
     extraObjects: ['5 0 obj\n<< /FT /Tx /T (synthetic-field) /V (synthetic-value) >>\nendobj\n'],
   });
   try {
-    for (const pdf of [activeAction, interactiveForm]) {
-      assert.equal(await validateEvidenceInIsolatedProcess([
-        { type: 'government_id_front', mediaType: 'application/pdf', data: pdf.toString('base64') },
-      ]), false);
-    }
+    assert.equal(await validateEvidenceInIsolatedProcess([
+      { type: 'government_id_front', mediaType: 'application/pdf', data: interactiveForm.toString('base64') },
+    ]), false, 'interactive form fields must be rejected');
   } finally {
-    activeAction.fill(0);
     interactiveForm.fill(0);
   }
 });
