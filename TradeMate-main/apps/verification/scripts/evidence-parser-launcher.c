@@ -1,14 +1,72 @@
 #define _GNU_SOURCE
 #include <errno.h>
-#include <linux/prctl.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
 #include <unistd.h>
+
+#if defined(__x86_64__)
+#define METADUSK_AUDIT_ARCH AUDIT_ARCH_X86_64
+#elif defined(__aarch64__)
+#define METADUSK_AUDIT_ARCH AUDIT_ARCH_AARCH64
+#else
+#error "Unsupported architecture: parser launcher requires an explicit seccomp audit architecture"
+#endif
 
 static int apply_limit(int resource, rlim_t value) {
   const struct rlimit limit = { .rlim_cur = value, .rlim_max = value };
   return setrlimit(resource, &limit);
+}
+
+#define DENY_SYSCALL(number) \
+  BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (number), 0, 1), \
+  BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA))
+
+static int apply_network_seccomp(void) {
+  struct sock_filter filter[] = {
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, (unsigned int)offsetof(struct seccomp_data, arch)),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, METADUSK_AUDIT_ARCH, 1, 0),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, (unsigned int)offsetof(struct seccomp_data, nr)),
+    DENY_SYSCALL(SYS_socket),
+    DENY_SYSCALL(SYS_socketpair),
+    DENY_SYSCALL(SYS_connect),
+    DENY_SYSCALL(SYS_bind),
+    DENY_SYSCALL(SYS_listen),
+    DENY_SYSCALL(SYS_accept),
+    DENY_SYSCALL(SYS_accept4),
+    DENY_SYSCALL(SYS_sendto),
+    DENY_SYSCALL(SYS_recvfrom),
+    DENY_SYSCALL(SYS_sendmsg),
+    DENY_SYSCALL(SYS_recvmsg),
+    DENY_SYSCALL(SYS_sendmmsg),
+    DENY_SYSCALL(SYS_recvmmsg),
+    DENY_SYSCALL(SYS_shutdown),
+    DENY_SYSCALL(SYS_getsockname),
+    DENY_SYSCALL(SYS_getpeername),
+    DENY_SYSCALL(SYS_getsockopt),
+    DENY_SYSCALL(SYS_setsockopt),
+#ifdef SYS_io_uring_setup
+    DENY_SYSCALL(SYS_io_uring_setup),
+#endif
+#ifdef SYS_io_uring_enter
+    DENY_SYSCALL(SYS_io_uring_enter),
+#endif
+#ifdef SYS_io_uring_register
+    DENY_SYSCALL(SYS_io_uring_register),
+#endif
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+  };
+  const struct sock_fprog program = {
+    .len = (unsigned short)(sizeof(filter) / sizeof(filter[0])),
+    .filter = filter,
+  };
+  return prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program);
 }
 
 int main(int argc, char **argv) {
@@ -19,7 +77,9 @@ int main(int argc, char **argv) {
       apply_limit(RLIMIT_FSIZE, 0) != 0 ||
       apply_limit(RLIMIT_CORE, 0) != 0 ||
       prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 ||
-      prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) {
+      prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0 ||
+      syscall(SYS_close_range, 3U, ~0U, 0U) != 0 ||
+      apply_network_seccomp() != 0) {
     return 70;
   }
 
