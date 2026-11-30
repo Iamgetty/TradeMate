@@ -25,7 +25,7 @@
 ## 3. Edge and runtime abuse controls
 
 - [ ] Configure gateway-wide distributed rate limits per tenant and route. The in-process limiter is defense-in-depth only and resets on process restart.
-- [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools.
+- [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools. The service now has process-local in-flight ceilings (32 global / two per tenant by default); these do not replace distributed edge/gateway controls.
 - [ ] Enforce request-body, evidence-count, per-file and aggregate byte limits at the edge and again in the service.
 - [ ] Reject unsupported media types and malformed encodings before expensive parsing or provider calls.
 - [ ] Add upstream timeouts, bounded retries only where safe, circuit breaking and provider-specific concurrency controls. Never retry identity checks blindly where it could create duplicate processing or charges.
