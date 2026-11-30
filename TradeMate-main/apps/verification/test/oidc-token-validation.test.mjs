@@ -263,3 +263,12 @@ test('bounds configured issuers and JWKS cache lifetime', () => {
   assert.throws(() => new OidcTokenValidator({ issuers: Array.from({ length: 65 }, (_, i) => ({ ...issuerConfig, issuer: issuer + i })) }));
   assert.throws(() => new OidcTokenValidator({ issuers: [issuerConfig], jwksCacheTtlMs: 3_600_001 }));
 });
+
+test('rejects malformed UTF-8 JWKS payloads as infrastructure failures', async () => {
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => new Response(Buffer.from([0x7b, 0x22, 0x6b, 0x65, 0x79, 0x73, 0x22, 0x3a, 0xff, 0x7d]), { status: 200 }),
+  });
+  await assert.rejects(() => instance.validate(token()), error => error instanceof OidcTokenInfrastructureError);
+});
