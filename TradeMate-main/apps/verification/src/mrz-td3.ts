@@ -80,7 +80,7 @@ function resolveExpiryDate(raw: string, referenceDate: Date): Date | null {
   for (const year of candidateYears) {
     // Passports are not normally issued with validity beyond 20 years. A
     // farther-future YYMMDD is ambiguous across centuries and fails closed.
-    if (year > currentYear + 20) continue;
+    if (year < currentYear - 20 || year > currentYear + 20) continue;
     const candidate = new Date(Date.UTC(year, month - 1, day));
     if (candidate.getUTCFullYear() !== year || candidate.getUTCMonth() !== month - 1 || candidate.getUTCDate() !== day) continue;
     const distance = Math.abs(year - referenceDate.getUTCFullYear());
