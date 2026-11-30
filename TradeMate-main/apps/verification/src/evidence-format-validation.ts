@@ -139,6 +139,7 @@ function validateJpeg(data: Buffer): boolean {
   let height = 0;
   let sawFrame = false;
   let frameComponents = 0;
+  const frameComponentIds = new Set<number>();
   let sawScan = false;
 
   while (offset < data.length) {
@@ -160,6 +161,17 @@ function validateJpeg(data: Buffer): boolean {
       const components = payload[5]!;
       if (precision !== 8 || !width || !height || width * height > MAX_IMAGE_PIXELS ||
           ![1, 3, 4].includes(components) || payload.length !== 6 + components * 3) return false;
+      for (let index = 0; index < components; index += 1) {
+        const componentOffset = 6 + index * 3;
+        const componentId = payload[componentOffset]!;
+        const sampling = payload[componentOffset + 1]!;
+        const quantizationTable = payload[componentOffset + 2]!;
+        const horizontalSampling = sampling >> 4;
+        const verticalSampling = sampling & 0x0f;
+        if (frameComponentIds.has(componentId) || horizontalSampling < 1 || horizontalSampling > 4 ||
+            verticalSampling < 1 || verticalSampling > 4 || quantizationTable > 3) return false;
+        frameComponentIds.add(componentId);
+      }
       frameComponents = components;
       sawFrame = true;
     } else if ((marker >= 0xc0 && marker <= 0xcf) && ![0xc4, 0xc8, 0xcc].includes(marker)) {
@@ -171,6 +183,17 @@ function validateJpeg(data: Buffer): boolean {
       const scanComponents = payload[0]!;
       if (!sawFrame || scanComponents < 1 || scanComponents > frameComponents ||
           payload.length !== 1 + scanComponents * 2 + 3) return false;
+      const scanComponentIds = new Set<number>();
+      for (let index = 0; index < scanComponents; index += 1) {
+        const componentOffset = 1 + index * 2;
+        const componentId = payload[componentOffset]!;
+        const tableSelectors = payload[componentOffset + 1]!;
+        const dcTable = tableSelectors >> 4;
+        const acTable = tableSelectors & 0x0f;
+        if (!frameComponentIds.has(componentId) || scanComponentIds.has(componentId) ||
+            dcTable > 3 || acTable > 3) return false;
+        scanComponentIds.add(componentId);
+      }
       sawScan = true;
       let foundMarker = false;
       while (offset < data.length) {
