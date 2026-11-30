@@ -3,7 +3,8 @@
  * Standalone: load AFTER app.js (listed in postAppModules in TradeMateRuntime.tsx).
  * Phones only (<900px): tap the menu button / Home avatar, or swipe right from the left edge, and the
  * main screen slides right as a rounded card while the app's own sidebar (#sbar) sits underneath.
- * The sidebar keeps its original buttons and styling: this file only moves the main screen.
+ * The sidebar keeps its original buttons and styling, on the same animated #bg as the main page:
+ * this file only moves the main screen and makes the sidebar's own background transparent.
  * Desktop keeps its fixed sidebar. Does not modify app.js.
  */
 (function () {
@@ -50,7 +51,7 @@
       "html.dw-open #mwx{opacity:.38;pointer-events:auto}",
       "#mw.dragging #mwx{opacity:calc(.38*var(--p,0));transition:none}",
       /* the app's own sidebar becomes the layer under the card: same buttons, same look */
-      "html.dw-on body #sbar{display:flex!important;transform:none!important;transition:none!important;z-index:0!important;box-shadow:none!important;border-right:0!important;visibility:hidden}",
+      "html.dw-on body #sbar{display:flex!important;transform:none!important;transition:none!important;z-index:0!important;box-shadow:none!important;border-right:0!important;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;visibility:hidden}",
       "html.dw-on.dw-open body #sbar,html.dw-on.dw-drag body #sbar,html.dw-on.dw-anim body #sbar{visibility:visible}",
       "html.dw-on body #sscrim,html.dw-on body #shandle{display:none!important}"
     ].join("\n");
