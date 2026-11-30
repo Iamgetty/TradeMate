@@ -1,5 +1,6 @@
 import type { CreateVerificationRequest, VerificationOutcome, VerificationKind, VerificationCheckResult } from './contracts.js';
 import { OperationAbortedError, runWithTimeout } from './operation-timeout.js';
+import { clearSensitiveMemory } from './sensitive-memory.js';
 
 export type NativeVerificationStageKey = 'document_detection' | 'document_authenticity' | 'face_match' | 'liveness';
 
@@ -54,10 +55,7 @@ export class NativeStageExecutionError extends Error {
 }
 
 function clearRequest(request: CreateVerificationRequest): void {
-  try { request.subject.reference = ''; } catch { /* best effort */ }
-  for (const evidence of request.evidence) {
-    try { evidence.data = ''; } catch { /* best effort */ }
-  }
+  clearSensitiveMemory(request);
 }
 
 function clearStageOutput(
