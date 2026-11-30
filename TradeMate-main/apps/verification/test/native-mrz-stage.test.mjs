@@ -34,3 +34,17 @@ test('MRZ stage marks a checksum-valid but expired document as not verified', as
   const stage = createTd3MrzValidationStage(async () => validMrz, () => new Date('2026-11-29T00:00:00Z'));
   assert.deepEqual(await stage.run({ evidence: [] }), { outcome: 'not_verified', reasonCodes: ['DOCUMENT_EXPIRED'] });
 });
+
+test('propagates caller cancellation through the MRZ OCR extractor', async () => {
+  const controller = new AbortController();
+  let extractorSignal;
+  const stage = createTd3MrzValidationStage(async (_request, signal) => {
+    extractorSignal = signal;
+    return new Promise(() => {});
+  });
+  const pending = stage.run({ evidence: [] }, controller.signal);
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, error => error.name === 'OperationAbortedError');
+  assert.equal(extractorSignal, controller.signal);
+});
