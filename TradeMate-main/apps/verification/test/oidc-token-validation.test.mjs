@@ -272,3 +272,16 @@ test('rejects malformed UTF-8 JWKS payloads as infrastructure failures', async (
   });
   await assert.rejects(() => instance.validate(token()), error => error instanceof OidcTokenInfrastructureError);
 });
+
+test('rejects malformed UTF-8 and non-canonical base64url JWT segments', async () => {
+  const instance = validator();
+  const invalidHeader = Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0xff, 0x7d]).toString('base64url');
+  const claims = encode({
+    iss: issuer, sub: 'opaque-user-subject', aud: audience,
+    iat: Math.floor(now / 1000) - 5, exp: Math.floor(now / 1000) + 300,
+  });
+  await assert.rejects(() => instance.validate(invalidHeader + '.' + claims + '.AA'), OidcTokenValidationError);
+  const valid = token();
+  const parts = valid.split('.');
+  await assert.rejects(() => instance.validate(parts[0] + '=' + '.' + parts[1] + '.' + parts[2]), OidcTokenValidationError);
+});
