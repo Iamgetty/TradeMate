@@ -61,6 +61,7 @@ class MemoryStorage {
     });
   }
   async setAlarm(value) { this.alarmAt = value; }
+  async getAlarm() { return this.alarmAt ?? null; }
 }
 function makeDo() {
   const storage = new MemoryStorage();
