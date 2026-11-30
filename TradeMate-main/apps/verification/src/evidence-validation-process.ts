@@ -23,7 +23,11 @@ export class EvidenceParserUnavailableError extends Error {
 export function validateEvidenceInIsolatedProcess(
   evidence: readonly VerificationEvidence[],
   signal?: AbortSignal,
+  timeoutMs = PARSER_TIMEOUT_MS,
 ): Promise<boolean> {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > PARSER_TIMEOUT_MS) {
+    return Promise.reject(new RangeError('Evidence parser timeout must be between 1 and 3000 milliseconds.'));
+  }
   if (signal?.aborted) return Promise.reject(new OperationAbortedError());
   const payload = Buffer.from(JSON.stringify(evidence.map(({ mediaType, data }) => ({ mediaType, data }))), 'utf8');
   if (payload.length > MAX_PARSER_INPUT_BYTES) {
@@ -36,7 +40,7 @@ export function validateEvidenceInIsolatedProcess(
     let settled = false;
     let output = Buffer.alloc(0);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let child;
+    let child: ReturnType<typeof spawn>;
     try {
       child = spawn(process.execPath, ['--max-old-space-size=128', childPath], {
         stdio: ['pipe', 'pipe', 'ignore'],
@@ -66,7 +70,7 @@ export function validateEvidenceInIsolatedProcess(
       finish(new OperationAbortedError());
     };
 
-    child.stdout.on('data', (chunk: Buffer) => {
+    child.stdout?.on('data', (chunk: Buffer) => {
       if (output.length + chunk.length > MAX_PARSER_OUTPUT_BYTES) {
         kill();
         finish(new EvidenceParserUnavailableError());
@@ -84,7 +88,7 @@ export function validateEvidenceInIsolatedProcess(
         finish(undefined, result === '1');
       }
     });
-    child.stdin.once('error', () => {
+    child.stdin?.once('error', () => {
       kill();
       finish(new EvidenceParserUnavailableError());
     });
@@ -97,7 +101,7 @@ export function validateEvidenceInIsolatedProcess(
     timer = setTimeout(() => {
       kill();
       finish(new EvidenceParserUnavailableError());
-    }, PARSER_TIMEOUT_MS);
-    child.stdin.end(payload, () => payload.fill(0));
+    }, timeoutMs);
+    child.stdin?.end(payload, () => payload.fill(0));
   });
 }
