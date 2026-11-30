@@ -18,6 +18,9 @@ const makeRecords = () => keys.map(stage => ({
   corpusProvenanceRef: 'corpus-provenance-1', countryCodes: ['NG'], evidenceTypes: ['government_id_front', 'selfie'],
   productIds: ['kyc'], evaluatedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-01T00:00:00.000Z',
   sampleCounts: { positive: 1000, negative: 1000 }, metrics: metricSets[stage],
+  approvedMetricThresholds: stage === 'document_detection'
+    ? { characterAccuracy: 0.95, exactLineAccuracy: 0.95, mrzChecksumSuccessRate: 0.95 }
+    : Object.fromEntries(Object.keys(metricSets[stage]).map(key => [key, 0.1])),
 }));
 
 test('production qualification gate accepts only four matching, current, evidence-backed stage records', () => {
@@ -56,4 +59,15 @@ test('production scope gate rejects country, product and evidence outside the in
   assert.throws(() => assertEngineQualificationScope(records, 'GH', 'kyc', ['government_id_front', 'selfie']));
   assert.throws(() => assertEngineQualificationScope(records, 'NG', 'kyb', ['government_id_front', 'selfie']));
   assert.throws(() => assertEngineQualificationScope(records, 'NG', 'kyc', ['government_id_front', 'passport_pdf']));
+});
+
+test('binds qualification to the exact artifact digest and owner-approved metric thresholds', () => {
+  const stages = makeStages();
+  const records = makeRecords();
+  assert.doesNotThrow(() => assertProductionEngineQualifications(stages, records, new Date('2026-11-30T00:00:00.000Z')));
+  records[1].approvedMetricThresholds.falseAcceptUpper95 = 0.001;
+  assert.throws(() => assertProductionEngineQualifications(stages, records, new Date('2026-11-30T00:00:00.000Z')));
+  const wrongArtifact = makeStages();
+  wrongArtifact[0].artifactSha256 = 'b'.repeat(64);
+  assert.throws(() => assertProductionEngineQualifications(wrongArtifact, makeRecords(), new Date('2026-11-30T00:00:00.000Z')));
 });

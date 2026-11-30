@@ -12,6 +12,8 @@ export interface NativeVerificationStage {
   /** Required in production and matched against an independently approved qualification record. */
   readonly engineId?: string;
   readonly engineVersion?: string;
+  /** SHA-256 of the exact model/runtime artifact qualified for production. */
+  readonly artifactSha256?: string;
   /** Stage implementations must process evidence transiently and must not log, retain, or persist it. */
   run(request: CreateVerificationRequest): Promise<NativeVerificationStageResult>;
 }

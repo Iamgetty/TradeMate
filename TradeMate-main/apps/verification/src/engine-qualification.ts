@@ -20,6 +20,8 @@ export interface EngineQualificationRecord {
   expiresAt: string;
   sampleCounts: { positive: number; negative: number };
   metrics: Record<string, number>;
+  /** Independently approved threshold per metric; higher is better for OCR accuracy, lower for error rates. */
+  approvedMetricThresholds: Record<string, number>;
 }
 
 const REQUIRED_METRICS: Readonly<Record<NativeVerificationStageKey, readonly string[]>> = {
@@ -28,6 +30,7 @@ const REQUIRED_METRICS: Readonly<Record<NativeVerificationStageKey, readonly str
   face_match: ['falseMatchRate', 'falseMatchUpper95', 'falseNonMatchRate', 'falseNonMatchUpper95'],
   liveness: ['apcer', 'apcerUpper95', 'bpcer', 'bpcerUpper95'],
 };
+const ACCURACY_METRICS = new Set(['characterAccuracy', 'exactLineAccuracy', 'mrzChecksumSuccessRate']);
 const REQUIRED_STAGES: readonly NativeVerificationStageKey[] = [
   'document_detection', 'document_authenticity', 'face_match', 'liveness',
 ];
@@ -67,7 +70,8 @@ export function assertProductionEngineQualifications(
     if (!record || record.decision !== 'qualified' || record.corpusClass !== 'lawful_representative_independent' ||
         record.commercialUseApproved !== true || !nonEmptyReference(record.engineId) ||
         !nonEmptyReference(record.engineVersion) || stage.engineId !== record.engineId ||
-        stage.engineVersion !== record.engineVersion || !/^[a-f0-9]{64}$/i.test(record.artifactSha256) ||
+        stage.engineVersion !== record.engineVersion || stage.artifactSha256?.toLowerCase() !== record.artifactSha256?.toLowerCase() ||
+        !/^[a-f0-9]{64}$/i.test(record.artifactSha256) ||
         !nonEmptyReference(record.licenseEvidenceRef) || !nonEmptyReference(record.independentEvaluationRef) ||
         !nonEmptyReference(record.legalPrivacyApprovalRef) || !nonEmptyReference(record.approvedOperatingPointRef) ||
         !nonEmptyReference(record.corpusProvenanceRef) ||
@@ -79,8 +83,14 @@ export function assertProductionEngineQualifications(
         !record.sampleCounts || !Number.isSafeInteger(record.sampleCounts.positive) || record.sampleCounts.positive < 1 ||
         !Number.isSafeInteger(record.sampleCounts.negative) || record.sampleCounts.negative < 1 ||
         !record.metrics || typeof record.metrics !== 'object' ||
-        REQUIRED_METRICS[key].some(metric => !Number.isFinite(record.metrics[metric]) ||
-          record.metrics[metric]! < 0 || record.metrics[metric]! > 1)) {
+        !record.approvedMetricThresholds || typeof record.approvedMetricThresholds !== 'object' ||
+        REQUIRED_METRICS[key].some(metric => {
+          const observed = record.metrics[metric];
+          const threshold = record.approvedMetricThresholds[metric];
+          return !Number.isFinite(observed) || observed! < 0 || observed! > 1 ||
+            !Number.isFinite(threshold) || threshold! < 0 || threshold! > 1 ||
+            (ACCURACY_METRICS.has(metric) ? observed! < threshold! : observed! > threshold!);
+        })) {
       throw new Error('A production native engine is missing current license, independent evaluation, scope or metric evidence.');
     }
   }
@@ -101,7 +111,7 @@ export function assertEngineQualificationScope(
   for (const key of REQUIRED_STAGES) {
     const record = records.find(item => item?.stage === key);
     if (!record || !record.countryCodes.includes(countryCode) ||
-        !record.productIds.includes(productId) ||
+        !record.productIds.includes(productId) || !validDate(record.expiresAt) || Date.parse(record.expiresAt) <= Date.now() ||
         evidenceTypes.some(type => !record.evidenceTypes.includes(type))) {
       throw new Error('The qualified engine is not approved for this country, product or evidence scope.');
     }
