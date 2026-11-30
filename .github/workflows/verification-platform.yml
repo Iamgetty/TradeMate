@@ -278,7 +278,7 @@ jobs:
             for (const p of [/^Max cpu time\\s+2\\s+2\\s+seconds\\s*$/m,/^Max file size\\s+0\\s+0\\s+bytes\\s*$/m,/^Max open files\\s+64\\s+64\\s+files\\s*$/m,/^Max core file size\\s+0\\s+0\\s+bytes\\s*$/m]) if(!p.test(limits)) process.exit(1);
             if(!/^NoNewPrivs:\\s+1$/m.test(status)) process.exit(1);
           "
-          docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "
+          docker exec --user 65532:65532 metadusk-identity-smoke /app/evidence-parser-launcher "$node_path" -e "
             const net=require('node:net');
             const socket=net.createConnection({host:'127.0.0.1',port:9});
             socket.once('error',error=>process.exit(error.code==='EPERM'?0:1));
