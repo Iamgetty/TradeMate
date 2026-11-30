@@ -98,7 +98,7 @@ test('scrubs provider strings nested in mixed arrays before returning', async ()
   const writes = [];
   const mixed = new Proxy(['array-secret-one', { nested: 'array-secret-two' }, 'array-secret-three'], {
     set(target, property, value, receiver) {
-      if (/^\\d+$/.test(String(property))) writes.push([String(property), value]);
+      if (/^\d+$/.test(String(property))) writes.push([String(property), value]);
       return Reflect.set(target, property, value, receiver);
     },
   });
