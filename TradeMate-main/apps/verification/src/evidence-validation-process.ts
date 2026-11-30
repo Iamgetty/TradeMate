@@ -44,6 +44,7 @@ export function validateEvidenceInIsolatedProcess(
   const childPath = fileURLToPath(new URL('./evidence-validation-child.js', import.meta.url));
   return new Promise<boolean>((resolve, reject) => {
     let settled = false;
+    let slotReleased = false;
     let output = Buffer.alloc(0);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let child: ReturnType<typeof spawn>;
@@ -59,6 +60,13 @@ export function validateEvidenceInIsolatedProcess(
       return;
     }
 
+    // A rejected request must not free capacity while its killed OS process is
+    // still alive. Release only on close (or a spawn failure with no PID).
+    const releaseSlot = (): void => {
+      if (slotReleased) return;
+      slotReleased = true;
+      activeParserProcesses -= 1;
+    };
     const finish = (error?: Error, valid?: boolean): void => {
       if (settled) return;
       settled = true;
@@ -66,7 +74,6 @@ export function validateEvidenceInIsolatedProcess(
       signal?.removeEventListener('abort', onAbort);
       payload.fill(0);
       output.fill(0);
-      activeParserProcesses -= 1;
       if (error) reject(error);
       else resolve(valid === true);
     };
@@ -79,6 +86,10 @@ export function validateEvidenceInIsolatedProcess(
     };
 
     child.stdout?.on('data', (chunk: Buffer) => {
+      if (settled) {
+        chunk.fill(0);
+        return;
+      }
       if (output.length + chunk.length > MAX_PARSER_OUTPUT_BYTES) {
         kill();
         finish(new EvidenceParserUnavailableError());
@@ -86,15 +97,20 @@ export function validateEvidenceInIsolatedProcess(
       }
       output = Buffer.concat([output, chunk]);
     });
-    child.once('error', () => finish(new EvidenceParserUnavailableError()));
+    child.once('error', () => {
+      finish(new EvidenceParserUnavailableError());
+      if (child.pid === undefined) releaseSlot();
+    });
     child.once('close', (code: number | null) => {
-      if (settled) return;
-      const result = output.toString('ascii');
-      if (code !== 0 || (result !== '1' && result !== '0')) {
-        finish(new EvidenceParserUnavailableError());
-      } else {
-        finish(undefined, result === '1');
+      if (!settled) {
+        const result = output.toString('ascii');
+        if (code !== 0 || (result !== '1' && result !== '0')) {
+          finish(new EvidenceParserUnavailableError());
+        } else {
+          finish(undefined, result === '1');
+        }
       }
+      releaseSlot();
     });
     child.stdin?.once('error', () => {
       kill();
