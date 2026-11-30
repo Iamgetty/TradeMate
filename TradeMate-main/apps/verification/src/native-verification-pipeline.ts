@@ -174,7 +174,12 @@ export async function executeNativeVerificationPipeline(
       } catch {
         throw new NativeStageExecutionError();
       }
-      const normalized = normalizeStageResult(key, raw);
+      let normalized: NativeVerificationStageResult;
+      try {
+        normalized = normalizeStageResult(key, raw);
+      } finally {
+        clearStageOutput(raw);
+      }
       const checkedAt = now();
       if (!(checkedAt instanceof Date) || !Number.isFinite(checkedAt.getTime())) throw new NativeStageExecutionError();
       checks.push({
