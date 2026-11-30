@@ -18,7 +18,7 @@ test('accepts a minimal government ID request with bounded evidence', () => {
   const result = validateCreateVerificationRequest(valid, now);
   assert.equal(result.kind, 'government_id');
   assert.equal(result.evidence.length, 1);
-  assert.equal(result.evidence[0].data, '/9j/');
+  assert.equal(result.evidence[0].data, 'JVBERi0=');
 });
 
 test('requires evidence appropriate to the verification kind', () => {
