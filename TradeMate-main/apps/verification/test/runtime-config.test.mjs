@@ -53,6 +53,27 @@ test('rejects malformed JSON, non-HTTPS issuers and unsupported abuse-control mo
   }), /must be distributed or process-local-single-instance/);
 });
 
+test('rejects oversized and ambiguous runtime configuration', () => {
+  assert.throws(() => loadVerificationRuntimeFromEnv({
+    METADUSK_OIDC_ISSUERS_JSON: ' '.repeat(1_048_577),
+    METADUSK_COVERAGE_REGISTRY_JSON: emptyCoverage,
+  }), /size limit/);
+  assert.throws(() => loadVerificationRuntimeFromEnv({
+    METADUSK_OIDC_ISSUERS_JSON: JSON.stringify([{
+      issuer: 'https://issuer.example.test/', audience: 'metadusk-identity-api',
+      jwksUri: 'https://issuer.example.test/jwks', unexpected: true,
+    }]),
+    METADUSK_COVERAGE_REGISTRY_JSON: emptyCoverage,
+  }), /issuer configuration is invalid/);
+  assert.throws(() => loadVerificationRuntimeFromEnv({
+    METADUSK_OIDC_ISSUERS_JSON: JSON.stringify([{
+      issuer: 'https://issuer.example.test/', audience: 'metadusk-identity-api ',
+      jwksUri: 'https://issuer.example.test/jwks',
+    }]),
+    METADUSK_COVERAGE_REGISTRY_JSON: emptyCoverage,
+  }), /issuer configuration is invalid/);
+});
+
 test('rejects malformed coverage registries at startup', () => {
   assert.throws(() => loadVerificationRuntimeFromEnv({
     METADUSK_OIDC_ISSUERS_JSON: validIssuers,
