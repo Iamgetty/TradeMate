@@ -361,12 +361,13 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
   // Resolve the shared edge limiter once at process startup. A partial
   // endpoint/secret pair throws here rather than silently falling back to
   // process-local limits in a production deployment.
-  const effectiveRuntime = runtime
-    ? {
-        ...runtime,
-        distributedAbuseControl: runtime.distributedAbuseControl ?? createCloudflareDistributedAbuseControlFromEnv(),
-      }
-    : undefined;
+  let effectiveRuntime = runtime;
+  if (runtime && !runtime.distributedAbuseControl) {
+    const configuredAbuseControl = createCloudflareDistributedAbuseControlFromEnv();
+    if (configuredAbuseControl) {
+      effectiveRuntime = { ...runtime, distributedAbuseControl: configuredAbuseControl };
+    }
+  }
 
   if (process.env.NODE_ENV === 'production') {
     // Do not report a healthy production process that can only return 503 for
