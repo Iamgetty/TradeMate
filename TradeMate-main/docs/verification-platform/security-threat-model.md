@@ -76,3 +76,17 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 - Independent security review/penetration test of the configured production deployment.
 
 This threat model does not authorize provider outreach, credential creation, infrastructure changes, deployment or activation of live country coverage.
+
+
+## Expanded security work and evidence (30 November 2026)
+
+- CI generates SPDX 2.3 dependency inventories for the verification service, SDK and CLI. The first successful artifact was uploaded as `metadusk-dependency-sboms` with 14-day retention in workflow run 46438411150. These are dependency inventories, not container-image SBOMs.
+- Both verification Docker build stages now reference the same immutable Node 24.22.1 Bookworm-slim image index digest. A digest-pinned image build has passed the hardened container smoke job in workflow run 46451439956; the image scan/provenance job in that run failed before starting because its transitive Trivy setup action referenced a missing tag. The scanner action was updated to a pinned revision with a pinned scanner version; its successful execution is still pending.
+- A container-image security job now builds locally without publishing, generates an SPDX image SBOM, scans OS and application packages for HIGH/CRITICAL vulnerabilities, exports the exact scanned image archive and requests a GitHub build-provenance attestation. It does not push an image or authorize a release. Do not call the image clean or the attestation verified until the job passes and the resulting attestation is independently verified.
+- Production parser isolation is specified in `production-runtime-isolation-design.md`. The existing parser child still shares the API network namespace and lacks independent cgroup/seccomp enforcement. This remains a release blocker.
+- Issuer rotation/compromise exercises, provider adapter contract and privacy gates, and independent penetration/biometric assurance are specified in `issuer-key-security-runbook.md`, `provider-adapter-security-qualification.md` and `independent-assurance-plan.md`. These are procedures, not evidence that exercises, contracts or independent evaluations have occurred.
+- The strict no-persistence decision remains unchanged. No request/evidence/provider result telemetry, counters, cache, queue, database, object store, durable nonce or idempotency state is permitted. No production deployment or provider route has been activated.
+
+## Release evidence discipline
+
+A checklist, reference ID, code gate or CI green result is not proof of a legal approval, provider contract, independent evaluation, production network boundary or penetration test. Every external gate requires a verifiable report or approval, exact scope and expiry, independent reviewer and explicit owner sign-off. Keep production verification disabled until all applicable gates are genuinely satisfied.
