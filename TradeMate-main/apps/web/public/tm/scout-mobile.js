@@ -5,7 +5,7 @@
    Desktop (>=900px) keeps the existing Scout page untouched. */
 (function () {
   'use strict';
-  var MASK = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/4AAAAAAAAAAAAAAAAAf//AAAAAAAAAAAAAAAfwf//AAAAAAAAAAAAAAH/+H//AAAAAH//AAAAeAD//B/+AAcAB////8AB////wA/gAB+P5/////+D////wAfBgD/////////B///+BgOAAP////////+AcP/+D4AAAP//////+HAAAD//n8AADH//////8DAAAB///+AAH///////+CAAAA////AAB///////+AAAAA///8AAB///////8AAAAAf//gAAH/8f////5AAAAAf//AAAHjYf////gAAAAAf/+AAAHAA////8iAAAAAP/+AAAD8A////8MAAAAAH/8AAAH/c////+AAAAAAD+IAAAP//////+AAAAAAA8AAAAf//+P//8AAAAAAAcAAAA///fh//wAAAAAAAdgAAA///vg+fAAAAAAAAHgAAA///vA4fCAAAAAAAAwAAAf//8AYHCAAAAAAAAZ4AAf//+AYCDAAAAAAAAD+AAP//8AAABAAAAAAAAD/gAEf/8AAAMAAAAAAAAD/gAAH/4AAMcAAAAAAAAH/4AAH/wAAGaAAAAAAAAH//AAD/gAACCHAAAAAAAH//AAD/gAAAADgAAAAAAD//AAD/gAAAAAAAAAAAAB/+AAD/wAAAA9AAAAAAAA/+AAD/mAAAB/AAAAAAAAf+AAD/GAAAD/gAAAAAAA/8AAB/EAAAP/wAAAAAAA/wAAB+AAAAP/4AAAAAAA/wAAB+AAAAP/4AAAAAAA/gAAA8AAAAP/4AAAAAAA/AAAAQAAAAEH4AAAAAAA+AAAAAAAAAADwCAAAAAA4AAAAAAAAAAAAGAAAAAB4AAAAAAAAAAAAMAAAAABwAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////////////////////////////////////', MW = 120, MH = 60;
+  var MASK = [281,10,106,17,91,7,5,17,87,14,4,15,33,15,25,4,11,14,5,12,14,3,13,29,13,27,10,7,16,6,3,7,2,36,5,28,11,5,5,2,9,56,5,24,6,2,7,3,15,57,8,3,4,15,5,5,23,45,4,3,22,15,2,7,18,2,3,43,6,2,23,24,16,50,5,1,25,24,17,48,31,22,19,47,33,18,20,13,3,32,2,1,31,17,21,4,3,2,1,2,4,30,36,16,22,3,12,28,2,1,3,1,33,15,23,6,8,28,4,2,35,13,23,9,1,3,2,29,41,7,3,1,23,45,43,4,27,22,3,20,45,3,26,18,1,6,4,15,47,3,1,2,23,19,1,5,5,5,2,5,51,4,23,19,1,4,6,3,4,5,4,1,49,2,23,21,9,2,6,3,4,1,50,2,2,4,16,22,8,2,7,1,5,2,52,7,15,20,25,1,52,9,14,1,3,15,22,2,54,9,20,12,17,2,3,3,53,12,18,11,19,2,2,2,1,1,52,15,16,9,21,1,5,1,4,3,45,15,16,9,33,3,45,14,16,9,82,12,17,10,28,4,1,1,48,11,17,9,2,2,24,7,49,10,17,8,3,2,23,9,47,10,19,7,3,1,22,12,46,8,21,6,27,13,45,8,21,6,27,13,45,7,23,4,28,13,45,6,25,1,31,1,5,6,45,5,65,4,8,1,37,3,78,2,36,4,77,2,37,3,117,3,1162,480], MW = 120, MH = 60;
   var HUBS = [[-74,40.7],[-0.1,51.5],[3.4,6.5],[55.3,25.2],[72.8,19],[103.8,1.3],[139.7,35.7],[151.2,-33.9],[-46.6,-23.5],[28,-26],[8.7,50.1],[-99,19.4]];
   var SM = { phase: 'idle', step: 0, t: 0, names: [], doneAt: 0, sl: 0, rot: 0 };
   var LAND = null, raf = 0, last = 0;
@@ -13,17 +13,17 @@
 
   function land() {
     if (LAND) return LAND;
-    var bin = atob(MASK), n = 0, A = [], B = [], C = [], i, b, c, j, k;
-    for (i = 0; i < bin.length && n < MW * MH; i++) {
-      c = bin.charCodeAt(i);
-      for (b = 7; b >= 0 && n < MW * MH; b--, n++) {
-        if ((c >> b) & 1) {
+    var A = [], B = [], C = [], n = 0, on = 0, r, q, j, k;
+    for (r = 0; r < MASK.length; r++) {
+      for (q = 0; q < MASK[r]; q++, n++) {
+        if (on && n < MW * MH) {
           j = Math.floor(n / MW); k = n % MW;
           var lon = (k + 0.5) / MW * 360 - 180, lat = 90 - (j + 0.5) / MH * 180;
           var la = lat * Math.PI / 180, lo = lon * Math.PI / 180;
           A.push(Math.cos(la) * Math.sin(lo)); B.push(Math.cos(la) * Math.cos(lo)); C.push(Math.sin(la));
         }
       }
+      on = 1 - on;
     }
     LAND = { A: A, B: B, C: C, n: A.length };
     return LAND;
