@@ -21,7 +21,7 @@ export function createSyntheticPdf({ catalogExtra = '', pageCount = 1, extraObje
   ];
   const objectNumbers = [];
   for (const object of objects) {
-    const match = /^(\\d+) 0 obj\\n/.exec(object);
+    const match = /^(\d+) 0 obj\n/.exec(object);
     if (!match) throw new Error('Synthetic PDF object must begin with an indirect object header.');
     objectNumbers.push(Number(match[1]));
     offsets.push(Buffer.byteLength(source, 'binary'));

@@ -95,7 +95,7 @@ test('rejects PDF additional JavaScript actions and interactive forms', async ()
   });
   const interactiveForm = createSyntheticPdf({
     catalogExtra: ' /AcroForm << /Fields [5 0 R] >>',
-    extraObjects: ['5 0 obj\\n<< /FT /Tx /T (synthetic-field) /V (synthetic-value) >>\\nendobj\\n'],
+    extraObjects: ['5 0 obj\n<< /FT /Tx /T (synthetic-field) /V (synthetic-value) >>\\nendobj\n'],
   });
   try {
     for (const pdf of [activeAction, interactiveForm]) {
@@ -113,8 +113,8 @@ test('rejects PDF embedded-file attachments', async () => {
   const attachment = createSyntheticPdf({
     catalogExtra: ' /Names << /EmbeddedFiles << /Names [(payload.bin) 5 0 R] >> >>',
     extraObjects: [
-      '5 0 obj\\n<< /Type /Filespec /F (payload.bin) /EF << /F 6 0 R >> >>\\nendobj\\n',
-      '6 0 obj\\n<< /Type /EmbeddedFile /Length 4 >>\\nstream\\nDATA\\nendstream\\nendobj\\n',
+      '5 0 obj\n<< /Type /Filespec /F (payload.bin) /EF << /F 6 0 R >> >>\\nendobj\n',
+      '6 0 obj\n<< /Type /EmbeddedFile /Length 4 >>\\nstream\nDATA\nendstream\nendobj\n',
     ],
   });
   try {
