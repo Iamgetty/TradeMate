@@ -54,7 +54,7 @@ export async function executeStatelessVerification(
   const now = options.now ?? (() => new Date());
   let request: CreateVerificationRequest | undefined;
   try {
-    request = validateCreateVerificationRequest(options.request, now(), options.productId);
+    request = await validateCreateVerificationRequest(options.request, now(), options.productId, options.signal);
     const { tenantId, registry, adapters } = options;
     if (typeof tenantId !== 'string' || tenantId.length < 1 || tenantId.length > 128 ||
         /[\u0000-\u001f\u007f]/.test(tenantId)) {
