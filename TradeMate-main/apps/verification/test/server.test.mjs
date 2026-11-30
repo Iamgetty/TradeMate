@@ -276,7 +276,7 @@ test('distributed abuse controls are never auto-enabled from legacy Cloudflare e
       body: 'ignored',
     });
     assert.equal(response.status, 503);
-    assert.equal((await response.json()).error.code, 'distributed_abuse_control_unavailable');
+    assert.equal((await response.json()).error.code, 'verification_disabled_by_no_persistence_policy');
     assert.deepEqual(calls, [], 'legacy Cloudflare endpoint must not be contacted or auto-enabled');
   } finally {
     if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
@@ -290,7 +290,7 @@ test('distributed abuse controls are never auto-enabled from legacy Cloudflare e
   }
 });
 
-test('production rejects process-local abuse controls without a shared distributed backend', async () => {
+test('production verification remains disabled under strict no-persistence policy', async () => {
   const previous = {
     nodeEnv: process.env.NODE_ENV,
     endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
