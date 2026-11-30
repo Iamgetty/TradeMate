@@ -389,7 +389,7 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
   if (effectiveRuntime && !effectiveRuntime.distributedAbuseControl && abuseControlMode === 'distributed') {
     const configuredAbuseControl = createCloudflareDistributedAbuseControlFromEnv();
     if (configuredAbuseControl) {
-      effectiveRuntime = { ...runtime, distributedAbuseControl: configuredAbuseControl };
+      effectiveRuntime = { ...effectiveRuntime, distributedAbuseControl: configuredAbuseControl };
     }
   }
 
