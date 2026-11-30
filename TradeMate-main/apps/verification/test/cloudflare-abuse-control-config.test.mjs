@@ -16,12 +16,11 @@ test('Cloudflare manifest binds the SQLite Durable Object class used by the Work
     name: 'ABUSE_CONTROL',
     class_name: 'MetaduskAbuseControlDurableObject',
   }]);
-  assert.deepEqual(config.exports, {
-    MetaduskAbuseControlDurableObject: {
-      type: 'durable-object',
-      storage: 'sqlite',
-    },
-  });
+  assert.deepEqual(config.migrations, [{
+    tag: 'v1',
+    new_sqlite_classes: ['MetaduskAbuseControlDurableObject'],
+  }]);
+  assert.equal(config.exports, undefined);
   assert.equal(config.vars, undefined);
   assert.equal(config.routes, undefined);
   assert.equal(config.account_id, undefined);
