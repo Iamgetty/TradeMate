@@ -49,6 +49,25 @@ test('wrong country, product, subject, assurance or disabled adapter cannot rout
   assert.throws(() => resolveCountryCoverage(registry, [{ ...adapter, status: 'disabled' }], { countryCode: 'NG', productId: 'kyc', subjectType: 'person', assuranceLevel: 'standard', now }), CoverageUnavailableError);
 });
 
+test('rejects malformed runtime approval and capability metadata', () => {
+  assert.throws(() => validateCoverageRegistry({
+    version: '1', entries: [{ ...live, approvals: { ...approvals, legal: 'false' } }],
+  }));
+  assert.throws(() => validateCoverageRegistry({
+    version: '1', entries: [{ ...live, supportedSubjectTypes: ['unknown'] }],
+  }));
+  assert.throws(() => validateCoverageRegistry({
+    version: '1', entries: [{ ...live, status: 'enabled' }],
+  }));
+  assert.throws(() => validateCoverageRegistry({
+    version: '1', entries: [{ ...live, assuranceLevels: ['standard', 'standard'] }],
+  }));
+  assert.throws(() => validateCoverageRegistry({
+    version: '1', entries: [{ ...live, approvedAdapterKeys: ['bad key'] }],
+  }));
+  assert.throws(() => validateCoverageRegistry({ version: 123, entries: [] }));
+});
+
 test('registry rejects duplicate country/product records', () => {
   assert.throws(() => validateCoverageRegistry({ version: '1', entries: [live, live] }));
 });
