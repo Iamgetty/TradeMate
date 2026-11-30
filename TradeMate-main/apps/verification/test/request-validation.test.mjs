@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateCreateVerificationRequest, VerificationRequestValidationError } from '../dist/request-validation.js';
 import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
+import { createSyntheticPdf } from './synthetic-pdf.mjs';
 
 const validPng = createSyntheticMrzPng().toString('base64');
+const validPdf = createSyntheticPdf().toString('base64');
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const valid = {
@@ -11,14 +13,14 @@ const valid = {
   countryCode: 'NG',
   subject: { reference: 'integrator-ref-123', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-  evidence: [{ type: 'government_id_front', mediaType: 'application/pdf', data: 'JVBERi0=' }],
+  evidence: [{ type: 'government_id_front', mediaType: 'application/pdf', data: validPdf }],
 };
 
 test('accepts a minimal government ID request with bounded evidence', async () => {
   const result = await validateCreateVerificationRequest(valid, now);
   assert.equal(result.kind, 'government_id');
   assert.equal(result.evidence.length, 1);
-  assert.equal(result.evidence[0].data, 'JVBERi0=');
+  assert.equal(result.evidence[0].data, validPdf);
 });
 
 test('requires evidence appropriate to the verification kind', async () => {
@@ -62,7 +64,7 @@ test('rejects business and individual subject/evidence mismatches', async () => 
   const business = await validateCreateVerificationRequest({
     ...valid, kind: 'business_ownership',
     subject: { reference: 'business-1', type: 'business' },
-    evidence: [{ type: 'business_registration', mediaType: 'application/pdf', data: 'JVBERi0=' }],
+    evidence: [{ type: 'business_registration', mediaType: 'application/pdf', data: validPdf }],
   }, now);
   assert.equal(business.subject.type, 'business');
 });
@@ -78,7 +80,7 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
     ...valid,
     kind: 'face_match',
     evidence: [
-      { type: 'government_id_front', mediaType: 'application/pdf', data: 'JVBERi0=' },
+      { type: 'government_id_front', mediaType: 'application/pdf', data: validPdf },
       { type: 'selfie', mediaType: 'image/png', data: validPng },
     ],
   }, now, 'biometric');
@@ -88,14 +90,14 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
     ...valid,
     kind: 'business_registry',
     subject: { reference: 'business-ref', type: 'business' },
-    evidence: [{ type: 'business_registration', mediaType: 'application/pdf', data: 'JVBERi0=' }],
+    evidence: [{ type: 'business_registration', mediaType: 'application/pdf', data: validPdf }],
   }, now, 'kyb');
   assert.equal(business.subject.type, 'business');
 
   await assert.rejects(() => validateCreateVerificationRequest({
     ...valid,
     kind: 'liveness',
-    evidence: [{ type: 'selfie', mediaType: 'application/pdf', data: 'JVBERi0=' }],
+    evidence: [{ type: 'selfie', mediaType: 'application/pdf', data: validPdf }],
   }, now, 'biometric'), VerificationRequestValidationError);
 });
 
