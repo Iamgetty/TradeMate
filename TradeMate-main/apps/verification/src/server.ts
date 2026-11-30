@@ -192,7 +192,7 @@ async function createVerification(
   }
 
   const distributedAbuseControl = runtime.distributedAbuseControl;
-  if (process.env.NODE_ENV === 'production' && !distributedAbuseControl && runtime.abuseControlMode !== 'process-local-single-instance') {
+  if (process.env.NODE_ENV === 'production' && !distributedAbuseControl) {
     discardRequestBody(request);
     sendError(response, 503, 'distributed_abuse_control_unavailable', 'Verification is not configured for distributed abuse controls.', id);
     return;
