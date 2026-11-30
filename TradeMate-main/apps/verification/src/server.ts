@@ -6,7 +6,7 @@ import { readBearerToken, BearerTokenError } from './bearer-token.js';
 import { OidcTokenValidator, OidcTokenInfrastructureError, OidcTokenValidationError } from './oidc-token-validation.js';
 import { authorizeStatelessVerification, StatelessAuthorizationError } from './stateless-authorization.js';
 import { executeStatelessVerification } from './stateless-verification.js';
-import { VerificationRequestValidationError } from './request-validation.js';
+import { VerificationRequestValidationError, isVerificationKindSupportedByProduct } from './request-validation.js';
 import { CoverageUnavailableError, validateCoverageRegistry, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { loadVerificationRuntimeFromEnv } from './runtime-config.js';
 import { ProviderExecutionError } from './provider-execution.js';
@@ -54,7 +54,7 @@ function countReadyCoverageRoutes(runtime: VerificationServerRuntime | undefined
       adapter.countryCodes.includes(entry.countryCode) && adapter.productIds.includes(entry.productId) &&
       entry.assuranceLevels.some(level => adapter.assuranceLevels.includes(level)) &&
       adapter.capabilities.countryCodes.includes(entry.countryCode) &&
-      adapter.capabilities.verificationKinds.length > 0
+      adapter.capabilities.verificationKinds.some((kind) => isVerificationKindSupportedByProduct(entry.productId, kind))
     ));
   }).length;
 }
