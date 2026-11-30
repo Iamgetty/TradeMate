@@ -9,6 +9,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
+      <head>
+        <link rel="stylesheet" href="/tm/tm-black-dark.css?v=1" />
+      </head>
       <body>
         {children}
         <Script src="/tm/boot-gate.js?v=1" strategy="beforeInteractive" />

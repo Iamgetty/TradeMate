@@ -1,0 +1,11 @@
+/* Dark theme: true-black page background.
+   Only background variables are overridden. The #bg particle canvas, its
+   opacity and its animation are untouched, so the animation keeps running
+   on top of the darker background. Cards/surfaces keep their existing colours. */
+html[data-theme="dark"]{
+  --bg:#000000;
+  --navbg:#000000;
+  --sbbg:#000000;
+  --dk-bg:#000000;
+  background:#000000!important;
+}
