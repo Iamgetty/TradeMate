@@ -159,6 +159,27 @@ test('aborts a native stage that exceeds its bounded execution deadline', async 
 });
 
 
+test('cancels native stages when the caller disconnects', async () => {
+  const request = makeRequest();
+  const controller = new AbortController();
+  let stageSignal;
+  const stages = makeStages();
+  stages[0] = {
+    key: 'document_detection',
+    async run(_request, signal) {
+      stageSignal = signal;
+      return new Promise(() => {});
+    },
+  };
+  const pending = executeNativeVerificationPipeline(request, stages, () => new Date(), 10_000, controller.signal);
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, error => error.name === 'OperationAbortedError');
+  assert.equal(stageSignal.aborted, true);
+  assert.equal(request.subject.reference, '');
+  assert.ok(request.evidence.every(item => item.data === ''));
+});
+
 test('scrubs late native stage output after a timeout', async () => {
   const request = makeRequest();
   let resolveStage;
