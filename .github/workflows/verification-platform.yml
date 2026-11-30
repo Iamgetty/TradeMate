@@ -107,6 +107,18 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Validate systemd parser and no-persistence unit syntax
+        run: |
+          sudo groupadd --system metadusk-api
+          sudo useradd --system --no-create-home --gid metadusk-api --shell /usr/sbin/nologin metadusk-api
+          sudo groupadd --system metadusk-parser
+          sudo useradd --system --no-create-home --gid metadusk-parser --shell /usr/sbin/nologin metadusk-parser
+          sudo install -d -o root -g root -m 0755 /opt/metadusk/identity/bin /opt/metadusk/identity/apps/verification/dist
+          sudo touch /opt/metadusk/identity/bin/evidence-parser-launcher /opt/metadusk/identity/bin/node /opt/metadusk/identity/apps/verification/dist/evidence-validation-child.js
+          sudo chmod 0755 /opt/metadusk/identity/bin/evidence-parser-launcher /opt/metadusk/identity/bin/node
+          systemd-analyze verify \\
+            TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser.socket \\
+            TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser@.service
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
