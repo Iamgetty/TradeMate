@@ -40,6 +40,7 @@ test('each parser service instance is isolated, resource-bounded and does not jo
     'ProtectSystem=strict',
     'ProtectHome=yes',
     'PrivateTmp=yes',
+    'TemporaryFileSystem=/run:ro',
     'MemoryMax=512M',
     'MemorySwapMax=0',
     'CPUQuota=100%',
