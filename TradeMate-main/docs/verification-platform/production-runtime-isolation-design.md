@@ -23,7 +23,7 @@ The inline CI/development child path uses a small statically linked launcher in 
 
 ## Implemented systemd socket-activated parser profile
 
-The repository now includes reference units at:
+The repository now includes reference units at: The units pass `systemd-analyze verify` locally on systemd 257, and the verification-platform CI job now runs the same syntax check on its Ubuntu runner; this is syntax validation, not runtime isolation evidence.
 
 - `apps/verification/deploy/systemd/metadusk-evidence-parser.socket`
 - `apps/verification/deploy/systemd/metadusk-evidence-parser@.service`
