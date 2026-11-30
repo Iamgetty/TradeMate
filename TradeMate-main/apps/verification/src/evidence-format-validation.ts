@@ -98,6 +98,7 @@ function validateJpeg(data: Buffer): boolean {
   let width = 0;
   let height = 0;
   let sawFrame = false;
+  let frameComponents = 0;
   let sawScan = false;
 
   while (offset < data.length) {
@@ -119,6 +120,7 @@ function validateJpeg(data: Buffer): boolean {
       const components = payload[5]!;
       if (precision !== 8 || !width || !height || width * height > MAX_IMAGE_PIXELS ||
           ![1, 3, 4].includes(components) || payload.length !== 6 + components * 3) return false;
+      frameComponents = components;
       sawFrame = true;
     } else if ((marker >= 0xc0 && marker <= 0xcf) && ![0xc4, 0xc8, 0xcc].includes(marker)) {
       // Arithmetic-coded, differential and lossless JPEG modes are not accepted.
@@ -126,7 +128,9 @@ function validateJpeg(data: Buffer): boolean {
     }
     offset += segmentLength;
     if (marker === 0xda) {
-      if (!sawFrame || payload.length < 4) return false;
+      const scanComponents = payload[0]!;
+      if (!sawFrame || scanComponents < 1 || scanComponents > frameComponents ||
+          payload.length !== 1 + scanComponents * 2 + 3) return false;
       sawScan = true;
       let foundMarker = false;
       while (offset < data.length) {
