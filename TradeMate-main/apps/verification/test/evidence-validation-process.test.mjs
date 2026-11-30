@@ -63,6 +63,42 @@ test('uses the isolated Unix-socket parser when configured', async () => {
   }
 });
 
+
+test('enforces the parser socket deadline and releases local capacity', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'metadusk-parser-timeout-'));
+  const socketPath = join(directory, 'parser.sock');
+  const server = createServer(socket => {
+    socket.on('data', () => {});
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(socketPath, resolve);
+  });
+  const previousSocket = process.env.METADUSK_PARSER_SOCKET;
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousInline = process.env.METADUSK_PARSER_ALLOW_INLINE_CHILD;
+  process.env.METADUSK_PARSER_SOCKET = socketPath;
+  process.env.NODE_ENV = 'production';
+  delete process.env.METADUSK_PARSER_ALLOW_INLINE_CHILD;
+  try {
+    await assert.rejects(
+      validateEvidenceInIsolatedProcess([
+        { type: 'selfie', mediaType: 'image/png', data: validPng },
+      ], undefined, 20),
+      EvidenceParserUnavailableError,
+    );
+  } finally {
+    if (previousSocket === undefined) delete process.env.METADUSK_PARSER_SOCKET;
+    else process.env.METADUSK_PARSER_SOCKET = previousSocket;
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousInline === undefined) delete process.env.METADUSK_PARSER_ALLOW_INLINE_CHILD;
+    else process.env.METADUSK_PARSER_ALLOW_INLINE_CHILD = previousInline;
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('fails closed in production when the isolated parser socket is not configured', async () => {
   const previousSocket = process.env.METADUSK_PARSER_SOCKET;
   const previousNodeEnv = process.env.NODE_ENV;
