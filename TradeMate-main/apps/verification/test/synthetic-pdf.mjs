@@ -15,7 +15,7 @@ export function createSyntheticPdf({ catalogExtra = '', pageCount = 1, pageExtra
     `1 0 obj\n<< /Type /Catalog /Pages 2 0 R${catalogExtra} >>\nendobj\n`,
     `2 0 obj\n<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj\n`,
     ...pageIds.map((id, index) =>
-      `${id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents ${contentIds[index]} 0 R >>\nendobj\n`),
+      `${id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents ${contentIds[index]} 0 R${pageExtra} >>\nendobj\n`),
     ...contentIds.map(id => `${id} 0 obj\n<< /Length 0 >>\nstream\n\nendstream\nendobj\n`),
     ...extraObjects,
   ];
