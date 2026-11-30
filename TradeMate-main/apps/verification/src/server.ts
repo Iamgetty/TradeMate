@@ -187,6 +187,9 @@ async function createVerification(
   if (distributedAbuseControl) {
     try {
       const decision = await distributedAbuseControl.consumeRequest(authorization.tenantId, productId);
+      if (!decision || typeof decision.allowed !== 'boolean' ||
+          !Number.isSafeInteger(decision.retryAfterSeconds) || decision.retryAfterSeconds < 0 ||
+          decision.retryAfterSeconds > 3600) throw new Error('Invalid distributed rate-limit decision.');
       if (!decision.allowed) {
         response.setHeader('retry-after', String(Math.max(1, decision.retryAfterSeconds)));
         sendError(response, 429, 'distributed_rate_limit_exceeded', 'The tenant request limit has been reached. Retry after the indicated interval.', id);
@@ -194,6 +197,7 @@ async function createVerification(
         return;
       }
       distributedLease = await distributedAbuseControl.acquireExecution(authorization.tenantId, productId);
+      if (distributedLease && typeof distributedLease.release !== 'function') throw new Error('Invalid distributed concurrency lease.');
     } catch {
       discardRequestBody(request);
       sendError(response, 503, 'distributed_abuse_control_unavailable', 'Distributed abuse controls are temporarily unavailable.', id);
