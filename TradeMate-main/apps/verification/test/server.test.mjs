@@ -127,7 +127,7 @@ test('HEAD requests are bodyless across all public routes and error responses', 
 });
 
 
-test('production can start without a runtime but rejects partial Cloudflare configuration', () => {
+test('production can start without a runtime and ignores legacy partial Cloudflare configuration', () => {
   const previous = {
     nodeEnv: process.env.NODE_ENV,
     endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
@@ -139,11 +139,11 @@ test('production can start without a runtime but rejects partial Cloudflare conf
   try {
     assert.doesNotThrow(() => createVerificationServer());
     process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://abuse.example.test';
-    assert.throws(() => createVerificationServer({
+    assert.doesNotThrow(() => createVerificationServer({
       oidcValidator: { validate: async () => { throw new Error('not used'); } },
       coverageRegistry: { version: 'test', entries: [] },
       providerAdapters: [],
-    }), /configuration is incomplete/);
+    }));
   } finally {
     if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous.nodeEnv;
@@ -167,8 +167,11 @@ test('distributed abuse controls are never auto-enabled from legacy Cloudflare e
   process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://legacy-abuse.example.test';
   process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = 'test-secret-that-is-at-least-thirty-two-characters';
   globalThis.fetch = async (...args) => {
-    calls.push(args[0]);
-    return Response.json({ allowed: true, retryAfterSeconds: 60 });
+    if (new URL(args[0]).hostname === 'legacy-abuse.example.test') {
+      calls.push(args[0]);
+      return Response.json({ allowed: true, retryAfterSeconds: 60 });
+    }
+    return previous.fetch(...args);
   };
   let server;
   try {
