@@ -12,7 +12,6 @@ DirectoryMode=0755
 Accept=yes
 MaxConnections=2
 RemoveOnStop=yes
-Service=metadusk-evidence-parser@.service
 
 [Install]
 WantedBy=sockets.target
