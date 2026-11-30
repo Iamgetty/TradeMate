@@ -192,7 +192,7 @@ test('scrubs late native stage output after a timeout', async () => {
   const mixedMetadata = new Proxy(
     ['late-array-secret', { nested: 'late-nested-array-secret' }, 'late-array-secret-two'],
     { set(target, property, value, receiver) {
-      if (/^\\d+$/.test(String(property))) mixedArrayWrites.push([String(property), value]);
+      if (/^\d+$/.test(String(property))) mixedArrayWrites.push([String(property), value]);
       return Reflect.set(target, property, value, receiver);
     } },
   );
