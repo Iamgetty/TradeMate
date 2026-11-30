@@ -278,6 +278,13 @@ jobs:
             for (const p of [/^Max cpu time\\s+2\\s+2\\s+seconds\\s*$/m,/^Max file size\\s+0\\s+0\\s+bytes\\s*$/m,/^Max open files\\s+64\\s+64\\s+files\\s*$/m,/^Max core file size\\s+0\\s+0\\s+bytes\\s*$/m]) if(!p.test(limits)) process.exit(1);
             if(!/^NoNewPrivs:\\s+1$/m.test(status)) process.exit(1);
           "
+          docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "
+            const net=require('node:net');
+            const socket=net.createConnection({host:'127.0.0.1',port:9});
+            socket.once('error',error=>process.exit(error.code==='EPERM'?0:1));
+            socket.once('connect',()=>process.exit(1));
+            setTimeout(()=>process.exit(1),250);
+          "
           docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" metadusk-identity-smoke /nodejs/bin/node --input-type=module -e "
             import { validateEvidenceInIsolatedProcess } from '/app/apps/verification/dist/evidence-validation-process.js';
             const valid=await validateEvidenceInIsolatedProcess([{type:'selfie',mediaType:'image/png',data:process.env.METADUSK_SYNTHETIC_PNG}]);
