@@ -1,0 +1,43 @@
+/* Profile / User Center fixes (phones).
+
+   1) The orange Scout (+) button showed through the transparent Profile and
+      User Center pages. Those pages hide the bottom nav with
+      `visibility:hidden`, but the nav's own rule
+      `.nav button.plus svg{visibility:visible!important}` overrides that for the
+      Scout icon. Hide the whole nav tree with !important so nothing in it can
+      show through.
+
+   2) Log Out was a full-width button with its label stuck to the left edge
+      (the global `button{text-align:inherit;padding:0}` reset). Make it a
+      compact, centred danger button. */
+@media (max-width: 899px) {
+  html:has(#pg .pgs[data-id='profile']) #nav,
+  html:has(#pg .pgs[data-id='profile']) #nav *,
+  html:has(#pg .pgs[data-id='uc']) #nav,
+  html:has(#pg .pgs[data-id='uc']) #nav * {
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+}
+
+html body .pgs[data-id='uc'] .ucx-out {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 8px;
+  width: auto;
+  min-width: 168px;
+  height: 44px;
+  margin: 8px auto 0;
+  padding: 0 28px;
+  text-align: center;
+  color: var(--dn);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--dn) 40%, var(--line));
+  border-radius: 999px;
+  font-weight: 700;
+}
+html body .pgs[data-id='uc'] .ucx-out:active {
+  background: color-mix(in srgb, var(--dn) 12%, transparent);
+}
