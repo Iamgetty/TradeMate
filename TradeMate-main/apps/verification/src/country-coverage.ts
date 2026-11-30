@@ -66,6 +66,12 @@ export class CoverageUnavailableError extends Error {
 
 const PRODUCT_ID = /^[a-z][a-z0-9-]{1,63}$/;
 const POLICY_VERSION = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const MAX_COVERAGE_REVIEW_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+
+function isCanonicalUtcTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString() === value;
+}
 
 export function isAfricanCountryCode(value: string): value is AfricanCountryCode {
   return (AFRICAN_ISO2_CODES as readonly string[]).includes(value);
@@ -86,8 +92,8 @@ export function validateCoverageRegistry(registry: CountryCoverageRegistry): voi
         typeof entry.productId !== 'string' || !PRODUCT_ID.test(entry.productId) ||
         typeof entry.status !== 'string' || !statuses.has(entry.status as CoverageStatus) ||
         typeof entry.policyVersion !== 'string' || !POLICY_VERSION.test(entry.policyVersion) ||
-        typeof entry.effectiveFrom !== 'string' || !Number.isFinite(Date.parse(entry.effectiveFrom)) ||
-        typeof entry.reviewedAt !== 'string' || !Number.isFinite(Date.parse(entry.reviewedAt)) ||
+        !isCanonicalUtcTimestamp(entry.effectiveFrom) ||
+        !isCanonicalUtcTimestamp(entry.reviewedAt) ||
         !Array.isArray(entry.supportedSubjectTypes) || entry.supportedSubjectTypes.length === 0 ||
         !entry.supportedSubjectTypes.every((type: unknown) => type === 'person' || type === 'business') ||
         new Set(entry.supportedSubjectTypes).size !== entry.supportedSubjectTypes.length ||
@@ -127,6 +133,8 @@ export function resolveCountryCoverage<T extends ApprovedProviderAdapter & { cap
     entry.countryCode === request.countryCode && entry.productId === request.productId);
   if (!coverage || coverage.status !== 'live' ||
       Date.parse(coverage.effectiveFrom) > now.getTime() ||
+      Date.parse(coverage.reviewedAt) > now.getTime() ||
+      now.getTime() - Date.parse(coverage.reviewedAt) > MAX_COVERAGE_REVIEW_AGE_MS ||
       !coverage.supportedSubjectTypes.includes(request.subjectType) ||
       !coverage.assuranceLevels.includes(request.assuranceLevel)) {
     throw new CoverageUnavailableError();
