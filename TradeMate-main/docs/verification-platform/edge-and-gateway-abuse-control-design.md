@@ -35,14 +35,14 @@ A multi-instance tenant-wide quota and fleet-wide concurrency ceiling are still 
 
 ### Code-level shared-control boundary
 
-The verification service now exposes an injected `DistributedAbuseControl` contract (`apps/verification/src/distributed-abuse-control.ts`) with two operations:
+The verification service exposes an injected `DistributedAbuseControl` contract with two operations:
 
 - `consumeRequest(tenantId, productId)`: an atomic shared rate-limit decision returning a bounded retry delay.
 - `acquireExecution(tenantId, productId)`: an atomic global/per-tenant concurrency reservation returning a lease with idempotent release.
 
-The HTTP route derives the keys only from the validated signed token, applies the distributed request decision, acquires a lease before reading evidence, and releases it on all completed/error paths. Distributed-store errors fail closed with 503; denial returns 429. In production, the route returns 503 unless a shared control implementation is injected. Process-local rate and concurrency controls remain in place as a second defensive layer.
+The HTTP route derives keys only from validated signed token claims, applies the distributed request decision, acquires a lease before reading evidence, and releases it on completed/error paths. Distributed-store errors fail closed with 503; denial returns 429. Production requests return 503 unless a shared control implementation is injected.
 
-This is an interface and enforcement seam—not a deployed distributed counter. The repository now includes a Cloudflare Durable Object backend and signed Node adapter in `apps/verification/src/cloudflare-abuse-control*.ts`. It provides atomic 60/minute tenant/product windows, 32 global / two per-tenant leases, replay-protected HMAC requests, hashed tenant keys and alarm-based lease recovery. It is implemented but not deployed/configured; account/zone selection, secrets, Worker binding, load tests and owner approval remain required. Cloudflare edge rules may provide IP/route throttling, while tenant claims require trusted JWT validation and atomic shared state or a suitable gateway design. AWS gateway/WAF counters are also not automatically equivalent to authenticated tenant claims or a global concurrency lease. Do not treat either provider's default IP limits as fulfilling tenant/global limits. The backing adapter must document atomicity, TTL/lease recovery, failover behavior, clock semantics, eviction and privacy retention before activation.
+**There is currently no approved implementation of this interface.** The previous Cloudflare Durable Object backend stored counters/nonces/leases in SQLite-backed persistent storage, which violates the no-persistence requirement; that backend, its Node adapter, tests and Wrangler manifest were removed. The contract is only a seam, not a live system. Cloudflare IP-based edge limits or WAF rules may reduce volumetric traffic but cannot be treated as authenticated tenant quotas or fleet-wide concurrency. Any future backend must prove shared atomic enforcement and recovery while complying with the strict no-persistence policy. Until then, production verification remains blocked.
 
 ### 3. Provider execution limits
 
