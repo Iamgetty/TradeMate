@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateCreateVerificationRequest, VerificationRequestValidationError } from '../dist/request-validation.js';
+import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
+
+const validPng = createSyntheticMrzPng().toString('base64');
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const valid = {
@@ -8,7 +11,7 @@ const valid = {
   countryCode: 'NG',
   subject: { reference: 'integrator-ref-123', type: 'individual' },
   consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-  evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/' }],
+  evidence: [{ type: 'government_id_front', mediaType: 'application/pdf', data: 'JVBERi0=' }],
 };
 
 test('accepts a minimal government ID request with bounded evidence', () => {
@@ -75,8 +78,8 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
     ...valid,
     kind: 'face_match',
     evidence: [
-      { type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/' },
-      { type: 'selfie', mediaType: 'image/png', data: 'iVBORw0KGgo=' },
+      { type: 'government_id_front', mediaType: 'application/pdf', data: 'JVBERi0=' },
+      { type: 'selfie', mediaType: 'image/png', data: validPng },
     ],
   }, now, 'biometric');
   assert.equal(faceMatch.kind, 'face_match');
@@ -98,9 +101,9 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
 
 test('rejects evidence whose file signature does not match its declared media type', () => {
   assert.throws(() => validateCreateVerificationRequest({
-    ...valid, evidence: [{ ...valid.evidence[0], data: 'iVBORw0KGgo=' }],
+    ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/png', data: validPng }],
   }, now), VerificationRequestValidationError);
   assert.throws(() => validateCreateVerificationRequest({
-    ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/png', data: '/9j/' }],
+    ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/jpeg', data: validPng }],
   }, now), VerificationRequestValidationError);
 });
