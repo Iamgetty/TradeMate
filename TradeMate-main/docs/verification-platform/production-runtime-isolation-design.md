@@ -41,6 +41,7 @@ After=metadusk-evidence-parser.socket
 
 [Service]
 Environment=METADUSK_PARSER_SOCKET=/run/metadusk-evidence-parser/parser.sock
+UnsetEnvironment=METADUSK_PARSER_ALLOW_INLINE_CHILD
 User=metadusk-api
 Group=metadusk-api
 ```
