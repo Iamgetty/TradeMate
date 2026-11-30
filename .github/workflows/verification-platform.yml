@@ -116,9 +116,7 @@ jobs:
           sudo install -d -o root -g root -m 0755 /opt/metadusk/identity/bin /opt/metadusk/identity/apps/verification/dist
           sudo touch /opt/metadusk/identity/bin/evidence-parser-launcher /opt/metadusk/identity/bin/node /opt/metadusk/identity/apps/verification/dist/evidence-validation-child.js
           sudo chmod 0755 /opt/metadusk/identity/bin/evidence-parser-launcher /opt/metadusk/identity/bin/node
-          systemd-analyze verify \\
-            TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser.socket \\
-            TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser@.service
+          systemd-analyze verify TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser.socket TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser@.service
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
