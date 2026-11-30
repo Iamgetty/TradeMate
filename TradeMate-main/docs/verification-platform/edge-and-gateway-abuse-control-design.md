@@ -1,81 +1,51 @@
 # Metadusk Identity edge and gateway abuse-control design
 
-**Status: Required production design; not deployed or configured.** This document does not authorize AWS, Cloudflare, DNS, IAM, firewall, route, binding or deployment changes.
+**Status: Option A accepted; production verification disabled.** This document does not authorize AWS, Cloudflare, DNS, IAM, firewall, route, binding or deployment changes.
 
-## Security objective
+## Product decision
 
-Protect the stateless verification API from volumetric abuse, request floods, slow clients and expensive provider fan-out without storing identity evidence or creating a durable identity-data path.
+Metadusk Identity retains strict no-persistence. Do not introduce shared counters, nonce registries, concurrency leases, databases, SQLite-backed Durable Objects, caches, queues or retained operational records for abuse control.
 
-## Required layers
+The previous `DistributedAbuseControl` interface has been removed. There is no production shared-control backend and none may be added under the current decision.
 
-### 1. Public edge controls
+## Permitted process-local defense-in-depth
 
-Before forwarding requests to the service:
+The service may use bounded in-memory controls within each process:
 
-- Apply coarse IP/network rate limits to the verification POST route and separate, more generous limits to health/catalogue GET routes.
-- Reject malformed HTTP framing, oversized declared content lengths, invalid content types and excessive header counts.
-- Enforce connection, header and body-read timeouts and a maximum request body of 14 MiB.
-- Apply connection caps and upstream origin protection so direct origin access cannot bypass the edge.
-- Do not log request bodies, bearer tokens, document content, biometrics or identity references.
+- Fixed-window tenant request limiting: 60 requests per 60 seconds, with at most 10,000 in-memory tenant entries.
+- In-flight execution limiting: 32 process-wide and two per tenant by default.
+- Request body/evidence count/byte limits, bounded parser pools and execution deadlines.
+- Safe 429/503 responses when a local limit is reached.
 
-Cloudflare edge controls or AWS WAF/API gateway controls may be evaluated for this layer. Select and configure the actual control only after reviewing current account architecture, data handling, rule semantics, cost and an approved change plan. Do not use Render.
+These controls reset on process restart, are not coordinated across replicas and do not guarantee fleet-wide quotas, cross-instance concurrency caps or durable replay prevention. Never describe them as distributed or global.
 
-### 2. Authenticated tenant controls
+Do not add a durable abuse-event log, counter store, metric-label tenant history, retry queue, dead-letter queue or idempotency/replay table.
 
-After OIDC validation and signed-claim authorization:
+## Production release gate
 
-- Apply per-tenant request quotas and concurrency limits using only the validated tenant claim, never a caller-supplied header or JSON field.
-- Bound concurrent provider operations per tenant and globally.
-- Bound provider connection pools, request timeouts and response sizes.
-- Use backpressure and safe 429/503 responses rather than unbounded in-memory queues.
-- Keep counters bounded and short-lived. Do not store request bodies, evidence, tokens, customer identifiers or provider payloads in quota state.
-- The current in-process controls are defense-in-depth only: a 60 requests per 60 seconds fixed-window tenant limiter (at most 10,000 tenant entries), plus an in-flight execution limiter (32 process-wide and two per tenant by default). Both are process-local, reset on restart and do not coordinate across replicas. They are not distributed quotas or fleet-wide concurrency controls.
+Production verification POST requests return HTTP 503 with code `verification_disabled_by_no_persistence_policy`, even when issuer and coverage configuration are present. The gate runs before token validation or request-body processing. Health and read-only catalogue endpoints remain available.
 
-A multi-instance tenant-wide quota and fleet-wide concurrency ceiling are still release blockers. The chosen gateway must enforce them using authenticated tenant context or an equivalent trusted identity signal. It must not trust a client-supplied tenant header. The design must be reviewed to ensure counters are transient operational metadata and do not become a durable identity or verification record.
+This is deliberate: without a persistent coordination service, the platform cannot honestly promise shared tenant quotas, fleet-wide concurrency or durable replay prevention. Production must not bypass this gate by injecting an external counter/lease service or changing an environment variable.
 
-### Code-level shared-control boundary
+## Edge and network boundary
 
-The verification service exposes an injected `DistributedAbuseControl` contract with two operations:
+No Metadusk-specific Cloudflare Worker, Durable Object, Wrangler binding, AWS gateway policy or rate-limit rule is approved or deployed by this design. Coarse edge/network protections may be investigated only if they do not retain request content, identity data or operational counters. Vendor-managed counters are state and require a new explicit product-owner decision before use.
 
-- `consumeRequest(tenantId, productId)`: an atomic shared rate-limit decision returning a bounded retry delay.
-- `acquireExecution(tenantId, productId)`: an atomic global/per-tenant concurrency reservation returning a lease with idempotent release.
+TLS, strict request framing, body-size enforcement, connection/header timeouts and origin protection remain desirable security controls, but must be assessed separately and must not be represented as authenticated tenant quotas.
 
-The HTTP route derives keys only from validated signed token claims, applies the distributed request decision, acquires a lease before reading evidence, and releases it on completed/error paths. Distributed-store errors fail closed with 503; denial returns 429. Production requests return 503 unless a shared control implementation is injected.
+## Operational limitations
 
-**There is currently no approved implementation of this interface.** The previous Cloudflare Durable Object backend stored counters/nonces/leases in SQLite-backed persistent storage, which violates the no-persistence requirement; that backend, its Node adapter, tests and Wrangler manifest were removed. The contract is only a seam, not a live system. Cloudflare IP-based edge limits or WAF rules may reduce volumetric traffic but cannot be treated as authenticated tenant quotas or fleet-wide concurrency. Any future backend must prove shared atomic enforcement and recovery while complying with the strict no-persistence policy. Until then, production verification remains blocked.
+- Stateless JWT validation does not provide immediate per-token revocation or durable replay prevention.
+- Process-local limits reset on restart and do not coordinate across service instances.
+- No persistent tenant-level operational dashboard, abuse history or replay registry is permitted.
+- If a required abuse control cannot be enforced without persistence, reject the request or keep production verification disabled.
 
-### 3. Provider execution limits
+## Acceptance checklist
 
-- Require each provider adapter to have explicit per-call timeout and maximum response size.
-- Enforce a global concurrency ceiling so one provider cannot exhaust the service process.
-- Avoid automatic retries for identity submissions unless a provider contract explicitly defines safe duplicate semantics.
-- On provider timeout or overload, return a generic provider-unavailable response; do not report an identity mismatch.
-- Do not introduce durable queues, dead-letter queues, retry stores, result caches or evidence staging buckets.
-
-## Observability without identity-data collection
-
-Permitted aggregate operational signals include request counts by route/status, latency histograms, process saturation, timeout counts, rate-limit counts and provider availability. Keep metric labels low-cardinality.
-
-Never include in logs, traces, metric labels or error reports:
-
-- Authorization headers, JWTs, token claims, API credentials or signing material.
-- Request or response bodies, base64 evidence, document bytes or biometric data.
-- Subject references, national identifiers, names, dates of birth or customer IDs.
-- Raw provider responses, provider lookup references or provider exception messages.
-
-Any tenant-level operational dashboard must not require retaining tenant identity or verification history. Use short-lived counters or non-reversible aggregation only after privacy/security review.
-
-## Release acceptance checklist
-
-- [ ] Edge IP/network rate limits are active and tested against the public endpoint.
-- [ ] Origin cannot be reached in a way that bypasses edge controls.
-- [ ] Per-tenant authenticated quota is enforced across all service instances.
-- [ ] Global and per-tenant concurrency ceilings are enforced.
-- [ ] Request/header/body timeouts and body-size limits are tested.
-- [ ] Provider timeouts and response-size limits are tested.
-- [ ] Load and denial-of-service tests pass using synthetic requests only.
-- [ ] Logs/traces/metrics canary tests show no token, evidence or identity leakage.
-- [ ] No durable queue, cache, database, object storage or evidence retention path is introduced.
-- [ ] Operations and security reviewers approve the configuration and incident thresholds.
-
-Until every item is verified, the platform must not be described as production-ready for public traffic.
+- [x] Strict no-persistence decision recorded.
+- [x] Shared-abuse-control interface removed from the service.
+- [x] Production verification fails closed with a dedicated policy error.
+- [x] Process-local rate and concurrency limits remain bounded defense-in-depth.
+- [ ] Verify the exact release commit with CI and independent code review.
+- [ ] Complete parser isolation, provider, issuer, legal/privacy and engine qualification gates.
+- [ ] Obtain separate explicit approval for any future policy change; this document grants none.
