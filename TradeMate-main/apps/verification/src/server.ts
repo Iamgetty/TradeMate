@@ -14,7 +14,6 @@ import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
 import { StatelessTenantRateLimiter } from './stateless-rate-limiter.js';
 import { StatelessTenantConcurrencyLimiter } from './stateless-concurrency-limiter.js';
-import type { DistributedAbuseControl, DistributedConcurrencyLease } from './distributed-abuse-control.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
 import { assertProductionEngineQualifications, type EngineQualificationRecord } from './engine-qualification.js';
 
@@ -34,12 +33,10 @@ export interface VerificationServerRuntime {
   nativeVerificationStages?: readonly NativeVerificationStage[];
   /** Owner/security-approved, independently evaluated engine records; mandatory when native engines run in production. */
   nativeEngineQualifications?: readonly EngineQualificationRecord[];
-  /** Process-local mode is for development/test only; production requires shared distributed controls. */
-  abuseControlMode?: 'distributed' | 'process-local-single-instance';
-  /** Optional process-local in-flight limiter; it is never shared across processes. */
+  /** Process-local controls only; this mode makes no fleet-wide quota or replay-prevention guarantee. */
+  abuseControlMode?: 'process-local-single-instance';
+    /** Optional process-local in-flight limiter; it is never shared across processes. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
-  /** Required in production: atomically shared tenant rate and concurrency controls. */
-  distributedAbuseControl?: DistributedAbuseControl;
 }
 
 let cachedCatalogue: ProductCatalogue | undefined;
@@ -163,6 +160,15 @@ async function createVerification(
     return;
   }
 
+  // Strict no-persistence decision: production verification stays disabled.
+  // Process-local limits cannot provide fleet-wide quotas or durable replay prevention,
+  // and no shared persistent abuse-control backend is permitted by product policy.
+  if (process.env.NODE_ENV === 'production') {
+    discardRequestBody(request);
+    sendError(response, 503, 'verification_disabled_by_no_persistence_policy', 'Production verification is disabled under the strict no-persistence release policy.', id);
+    return;
+  }
+
   let identity;
   try {
     identity = await runtime.oidcValidator.validate(readBearerToken(request));
@@ -193,13 +199,6 @@ async function createVerification(
     throw error;
   }
 
-  const distributedAbuseControl = runtime.distributedAbuseControl;
-  if (process.env.NODE_ENV === 'production' && !distributedAbuseControl) {
-    discardRequestBody(request);
-    sendError(response, 503, 'distributed_abuse_control_unavailable', 'Verification is not configured for distributed abuse controls.', id);
-    return;
-  }
-
   const rateLimit = rateLimiter.consume(authorization.tenantId);
   if (!rateLimit.allowed) {
     response.setHeader('retry-after', String(rateLimit.retryAfterSeconds));
@@ -208,40 +207,11 @@ async function createVerification(
     return;
   }
 
-  let distributedLease: DistributedConcurrencyLease | undefined;
-  if (distributedAbuseControl) {
-    try {
-      const decision = await distributedAbuseControl.consumeRequest(authorization.tenantId, productId);
-      if (!decision || typeof decision.allowed !== 'boolean' ||
-          !Number.isSafeInteger(decision.retryAfterSeconds) || decision.retryAfterSeconds < 0 ||
-          decision.retryAfterSeconds > 3600) throw new Error('Invalid distributed rate-limit decision.');
-      if (!decision.allowed) {
-        response.setHeader('retry-after', String(Math.max(1, decision.retryAfterSeconds)));
-        sendError(response, 429, 'distributed_rate_limit_exceeded', 'The tenant request limit has been reached. Retry after the indicated interval.', id);
-        request.resume();
-        return;
-      }
-      distributedLease = await distributedAbuseControl.acquireExecution(authorization.tenantId, productId);
-      if (distributedLease && typeof distributedLease.release !== 'function') throw new Error('Invalid distributed concurrency lease.');
-    } catch {
-      discardRequestBody(request);
-      sendError(response, 503, 'distributed_abuse_control_unavailable', 'Distributed abuse controls are temporarily unavailable.', id);
-      return;
-    }
-    if (!distributedLease) {
-      response.setHeader('retry-after', '1');
-      sendError(response, 429, 'distributed_concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
-      request.resume();
-      return;
-    }
-  }
-
   const releaseConcurrency = concurrencyLimiter.acquire(authorization.tenantId);
   if (!releaseConcurrency) {
     response.setHeader('retry-after', '1');
     sendError(response, 429, 'concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
     request.resume();
-    if (distributedLease) await distributedLease.release().catch(() => undefined);
     return;
   }
 
@@ -309,7 +279,6 @@ async function createVerification(
     request.removeListener('aborted', abortOnRequest);
     response.removeListener('close', abortOnResponseClose);
     releaseConcurrency();
-    if (distributedLease) await distributedLease.release().catch(() => undefined);
   }
 }
 
@@ -403,17 +372,13 @@ async function route(
 }
 
 export function createVerificationServer(runtime?: VerificationServerRuntime): Server {
-  // Process-local mode is an explicit single-process topology declaration, not
-  // a distributed quota/replay guarantee. Never silently select it in production.
-  const abuseControlMode = runtime?.abuseControlMode ?? 'distributed';
-  if (abuseControlMode !== 'distributed' && abuseControlMode !== 'process-local-single-instance') {
-    throw new Error('METADUSK_ABUSE_CONTROL_MODE must be distributed or process-local-single-instance.');
+  // Process-local controls are defense-in-depth only and make no fleet-wide
+  // quota, cross-instance concurrency or durable replay-prevention guarantee.
+  if (runtime?.abuseControlMode !== undefined && runtime.abuseControlMode !== 'process-local-single-instance') {
+    throw new Error('Only process-local-single-instance abuse controls are permitted by the no-persistence policy.');
   }
   if (runtime) validateCoverageRegistry(runtime.coverageRegistry);
-  // Shared abuse controls are injected explicitly by reviewed composition code.
-  // Never auto-enable the legacy Durable Object backend from environment secrets:
-  // its durable operational records violate the current stateless architecture.
-  const effectiveRuntime = runtime ? { ...runtime, abuseControlMode } : undefined;
+  const effectiveRuntime = runtime;
 
   if (process.env.NODE_ENV === 'production' && effectiveRuntime?.nativeVerificationStages) {
     assertProductionEngineQualifications(
@@ -424,8 +389,8 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
   // An absent runtime intentionally leaves verification disabled while health
   // and catalogue endpoints remain available for safe image smoke tests.
   // createVerification() returns 503 before reading evidence in that state;
-  // a configured production runtime without shared abuse controls also fails
-  // closed at the request boundary.
+  // a configured production runtime also fails closed at the request boundary
+  // under the strict no-persistence release gate.
   const rateLimiter = new StatelessTenantRateLimiter();
   const concurrencyLimiter = effectiveRuntime?.concurrencyLimiter ?? new StatelessTenantConcurrencyLimiter();
   const server = createNodeServer((request, response) => {
