@@ -81,7 +81,7 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
     kind: 'face_match',
     evidence: [
       { type: 'government_id_front', mediaType: 'application/pdf', data: validPdf },
-      { type: 'selfie', mediaType: 'image/png', data: validPdf },
+      { type: 'selfie', mediaType: 'image/png', data: validPng },
     ],
   }, now, 'biometric');
   assert.equal(faceMatch.kind, 'face_match');
@@ -103,7 +103,7 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
 
 test('rejects evidence whose file signature does not match its declared media type', async () => {
   await assert.rejects(() => validateCreateVerificationRequest({
-    ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/png', data: validPng }],
+    ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/png', data: validPdf }],
   }, now), VerificationRequestValidationError);
   await assert.rejects(() => validateCreateVerificationRequest({
     ...valid, evidence: [{ ...valid.evidence[0], mediaType: 'image/jpeg', data: validPng }],
