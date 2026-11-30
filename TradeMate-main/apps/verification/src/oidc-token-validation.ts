@@ -61,6 +61,7 @@ export class OidcTokenValidator {
   private readonly cache = new Map<string, { expiresAt: number; keys: JwkSet['keys'] }>();
   private readonly refreshes = new Map<string, Promise<{ expiresAt: number; keys: JwkSet['keys'] }>>();
   private readonly lastKidMissRefreshAt = new Map<string, number>();
+  private readonly issuerGenerations = new Map<string, number>();
 
   constructor(options: OidcTokenValidatorOptions) {
     if (!Array.isArray(options.issuers) || options.issuers.length === 0 || options.issuers.length > MAX_CONFIGURED_ISSUERS)
@@ -82,6 +83,20 @@ export class OidcTokenValidator {
         !Number.isInteger(this.skew) || this.skew < 0 || this.skew > 300 ||
         !Number.isInteger(this.maxTokenLifetimeSeconds) || this.maxTokenLifetimeSeconds < 60 || this.maxTokenLifetimeSeconds > 86_400)
       throw new Error('OIDC validator cache, clock-skew or token-lifetime configuration is invalid.');
+  }
+
+  /**
+   * Immediately invalidate this process's cached signing keys for an allowlisted
+   * issuer. Fleet-wide emergency revocation still requires restarting every
+   * verifier process because this service deliberately has no shared state.
+   */
+  invalidateIssuer(issuer: string): boolean {
+    if (!this.configurations.has(issuer)) return false;
+    this.issuerGenerations.set(issuer, (this.issuerGenerations.get(issuer) ?? 0) + 1);
+    this.cache.delete(issuer);
+    this.lastKidMissRefreshAt.delete(issuer);
+    this.refreshes.delete(issuer);
+    return true;
   }
 
   async validate(token: string): Promise<ValidatedOidcIdentity> {
@@ -173,6 +188,7 @@ export class OidcTokenValidator {
   }
 
   private async fetchAndCache(config: OidcIssuerConfiguration): Promise<{ expiresAt: number; keys: JwkSet['keys'] }> {
+    const generation = this.issuerGenerations.get(config.issuer) ?? 0;
     let response: Response;
     try {
       response = await this.fetcher(config.jwksUri, {
@@ -223,6 +239,10 @@ export class OidcTokenValidator {
     if (keys.length === 0) throw new OidcTokenInfrastructureError();
     const refreshedAt = this.now();
     const result = { expiresAt: refreshedAt + this.cacheTtlMs, keys };
+    // A response that began before an emergency invalidation must never restore
+    // a compromised/stale key set after the invalidation has completed.
+    if ((this.issuerGenerations.get(config.issuer) ?? 0) !== generation)
+      throw new OidcTokenInfrastructureError();
     this.lastKidMissRefreshAt.set(config.issuer, refreshedAt);
     this.cache.set(config.issuer, result);
     return result;
