@@ -220,9 +220,13 @@ test('Durable Object alarm removes expired replay records and reconciles the non
   const { instance, storage } = makeDo();
   storage.values.set('nonce:44444444-4444-4444-8444-444444444444', { expiresAt: 0 });
   storage.values.set('counter:nonces', 1);
+  storage.values.set('rate:expired-key', { windowStart: 0, count: 60, expiresAt: 0 });
+  storage.values.set('counter:rates', 1);
   await instance.alarm();
   assert.equal(storage.values.has('nonce:44444444-4444-4444-8444-444444444444'), false);
   assert.equal(storage.values.has('counter:nonces'), false);
+  assert.equal(storage.values.has('rate:expired-key'), false);
+  assert.equal(storage.values.has('counter:rates'), false);
 });
 
 
@@ -243,4 +247,14 @@ test('Cloudflare client caps response-body bytes and rejects malformed UTF-8', a
     fetcher: async () => new Response(Uint8Array.of(0xff)),
   });
   await assert.rejects(() => malformed.consumeRequest('tenant-a', 'kyc'), /invalid/);
+});
+
+
+test('Durable Object caps rate-key cardinality without scanning the keyspace per new tenant', async () => {
+  const { instance, storage } = makeDo();
+  storage.values.set('counter:rates', 10_000);
+  const blocked = await callDo(instance, '/v1/consume', { tenantId: 'new-tenant', productId: 'kyc' });
+  assert.equal(blocked.status, 503);
+  assert.equal(storage.listCalls, 0);
+  assert.equal(storage.values.get('counter:rates'), 10_000);
 });
