@@ -194,6 +194,7 @@ export default function TradeMateRuntime() {
         'scout-spin-fix', 'feed-desktop-media', 'timeline-nav-fix',
         'timeline-chip-small', 'scout-spin-fix-2',
         'identity-pass',
+        'profile-redesign',
         'pick-page-module',
         'p2p-page-module',
         'drawer',
