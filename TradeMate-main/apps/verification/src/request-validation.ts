@@ -1,5 +1,5 @@
 import type { CreateVerificationRequest, VerificationEvidence } from './contracts.js';
-import { validateEvidenceInIsolatedProcess, EvidenceParserUnavailableError } from './evidence-validation-process.js';
+import { validateEvidenceInIsolatedProcess } from './evidence-validation-process.js';
 
 export class VerificationRequestValidationError extends Error {
   constructor() {
@@ -128,7 +128,7 @@ export async function validateCreateVerificationRequest(
   }
 
   const evidence = value.evidence as VerificationEvidence[];
-  await validateEvidenceInIsolatedProcess(evidence, signal);
+  if (!await validateEvidenceInIsolatedProcess(evidence, signal)) throw new VerificationRequestValidationError();
   const seen = new Set<string>();
   let totalBytes = 0;
   for (const item of evidence) {
