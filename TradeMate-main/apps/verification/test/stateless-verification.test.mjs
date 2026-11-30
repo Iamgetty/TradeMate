@@ -5,9 +5,11 @@ import { executeStatelessVerification } from '../dist/stateless-verification.js'
 import { CoverageUnavailableError } from '../dist/country-coverage.js';
 import { VerificationRequestValidationError } from '../dist/request-validation.js';
 import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
+import { createSyntheticJpeg } from './synthetic-jpeg.mjs';
 
 const validPng = createSyntheticMrzPng().toString('base64');
 const validPdf = createSyntheticPdf().toString('base64');
+const validJpeg = createSyntheticJpeg().toString('base64');
 
 const fixed = new Date('2026-11-29T10:00:00.000Z');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
@@ -127,7 +129,7 @@ test('native verification cannot bypass the live country/product approval gate',
 
 test('native verification inherits the approved country policy version', async () => {
   request.kind = 'face_match';
-  request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: '/9j/4A==' });
+  request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: validJpeg });
   const nativeVerificationStages = ['document_detection', 'document_authenticity', 'face_match', 'liveness'].map(key => ({
     key,
     async run() { return { outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }; },
