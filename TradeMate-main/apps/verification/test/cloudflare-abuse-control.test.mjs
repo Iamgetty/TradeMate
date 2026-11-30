@@ -39,3 +39,63 @@ test('Cloudflare client fails closed on malformed decisions and transport errors
   });
   await assert.rejects(() => unavailable.consumeRequest('tenant-a', 'kyc'), /unavailable/);
 });
+
+import { MetaduskAbuseControlDurableObject } from '../dist/cloudflare-abuse-control-worker.js';
+
+class MemoryStorage {
+  values = new Map();
+  alarmAt;
+  async get(key) { return this.values.get(key); }
+  async put(key, value) { this.values.set(key, structuredClone(value)); }
+  async delete(key) { return this.values.delete(key); }
+  async list({ prefix = '' } = {}) {
+    return new Map([...this.values.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => [key, structuredClone(value)]));
+  }
+  async transaction(callback) {
+    return callback({
+      get: key => this.get(key),
+      put: (key, value) => this.put(key, value),
+      delete: key => this.delete(key),
+      list: options => this.list(options),
+    });
+  }
+  async setAlarm(value) { this.alarmAt = value; }
+}
+function makeDo() {
+  const storage = new MemoryStorage();
+  return { instance: new MetaduskAbuseControlDurableObject({ storage }), storage };
+}
+let nonceCounter = 0;
+const callDo = (instance, path, body, nonce = `00000000-0000-4000-8000-${String(++nonceCounter).padStart(12, '0')}`) =>
+  instance.fetch(new Request(`https://do.test${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-metadusk-nonce': nonce },
+    body: JSON.stringify(body),
+  }));
+
+test('Durable Object enforces shared tenant rate windows and rejects replayed nonces', async () => {
+  const { instance } = makeDo();
+  let last;
+  for (let index = 0; index < 60; index++) last = await callDo(instance, '/v1/consume', { tenantId: 'tenant-a', productId: 'kyc' });
+  assert.equal(last.status, 200);
+  assert.deepEqual(await last.json(), { allowed: true, retryAfterSeconds: 60 });
+  const denied = await callDo(instance, '/v1/consume', { tenantId: 'tenant-a', productId: 'kyc' });
+  assert.deepEqual(await denied.json(), { allowed: false, retryAfterSeconds: 60 });
+  const replayNonce = '11111111-1111-4111-8111-111111111111';
+  assert.equal((await callDo(instance, '/v1/consume', { tenantId: 'tenant-b', productId: 'kyc' }, replayNonce)).status, 200);
+  assert.equal((await callDo(instance, '/v1/consume', { tenantId: 'tenant-b', productId: 'kyc' }, replayNonce)).status, 409);
+});
+
+test('Durable Object atomically enforces global/per-tenant leases and releases idempotently', async () => {
+  const { instance } = makeDo();
+  const first = await callDo(instance, '/v1/acquire', { tenantId: 'tenant-a', productId: 'kyc' });
+  const second = await callDo(instance, '/v1/acquire', { tenantId: 'tenant-a', productId: 'kyc' });
+  assert.ok((await first.json()).leaseId);
+  assert.ok((await second.json()).leaseId);
+  assert.deepEqual(await (await callDo(instance, '/v1/acquire', { tenantId: 'tenant-a', productId: 'kyc' })).json(), { leaseId: null });
+  const third = await callDo(instance, '/v1/acquire', { tenantId: 'tenant-b', productId: 'kyc' });
+  const leaseId = (await third.json()).leaseId;
+  assert.ok(leaseId);
+  assert.deepEqual(await (await callDo(instance, '/v1/release', { leaseId })).json(), { released: true });
+  assert.deepEqual(await (await callDo(instance, '/v1/release', { leaseId })).json(), { released: true });
+});

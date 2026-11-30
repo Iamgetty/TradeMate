@@ -73,7 +73,7 @@ export class MetaduskAbuseControlDurableObject {
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     const nonce = request.headers.get('x-metadusk-nonce') ?? '';
-    if (request.method !== 'POST' || !/^\/[0-9a-z-]+$/.test(path) || !/^[0-9a-f-]{36}$/i.test(nonce)) return json({ error: 'invalid_request' }, 400);
+    if (request.method !== 'POST' || !/^\/v1\/(?:consume|acquire|release)$/.test(path) || !/^[0-9a-f-]{36}$/i.test(nonce)) return json({ error: 'invalid_request' }, 400);
     let body: Record<string, unknown>;
     try { body = await request.json() as Record<string, unknown>; } catch { return json({ error: 'invalid_request' }, 400); }
     const now = Date.now();
@@ -129,9 +129,9 @@ export class MetaduskAbuseControlDurableObject {
       return { invalid: true as const };
     });
     if ('replay' in outcome) return json({ error: 'replay' }, 409);
+    await this.scheduleNextAlarm();
     if ('invalid' in outcome) return json({ error: 'invalid_request' }, 400);
     if ('saturated' in outcome) return json({ error: 'capacity_exhausted' }, 503);
-    await this.scheduleNextAlarm();
     return json(outcome);
   }
 
