@@ -120,6 +120,10 @@ test('rejects malformed or oversized image dimensions before creating a worker',
     throw new Error('must not create worker');
   });
   assert.equal(await extractor(request('image/jpeg', jpeg(5000, 256))), null);
+  assert.equal(await extractor(request('image/jpeg', jpeg(0, 256))), null);
+  const invalidFrameComponents = jpeg();
+  invalidFrameComponents[11] = 4;
+  assert.equal(await extractor(request('image/jpeg', invalidFrameComponents)), null);
   assert.equal(await extractor(request('image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0x00]))), null);
   assert.equal(created, false);
 });
