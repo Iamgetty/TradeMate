@@ -1,5 +1,5 @@
 # Build and run the headless Metadusk Identity API. No database or evidence volume.
-FROM node:24.22.1-bookworm-slim AS build
+FROM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS build
 WORKDIR /workspace/apps/verification
 COPY apps/verification/package.json apps/verification/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -7,7 +7,7 @@ COPY apps/verification/tsconfig.json ./tsconfig.json
 COPY apps/verification/src ./src
 RUN npm run build
 
-FROM node:24.22.1-bookworm-slim AS runtime
+FROM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS runtime
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 NODE_OPTIONS=--max-old-space-size=256
 WORKDIR /app/apps/verification
 RUN apt-get update \
