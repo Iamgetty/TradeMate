@@ -61,19 +61,21 @@ function clearProviderOutput(value: unknown): void {
         new Uint8Array(current).fill(0);
         return;
       }
+      if (Array.isArray(current)) {
+        for (let index = 0; index < current.length && visited < 10_000; index += 1) {
+          visited += 1;
+          const item = current[index];
+          if (typeof item === 'string') current[index] = '';
+          else clear(item, depth + 1);
+        }
+        current.length = 0;
+        return;
+      }
 
       for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(current))) {
         if (!('value' in descriptor)) continue;
         if (typeof descriptor.value === 'string') {
           if (descriptor.writable) Reflect.set(current, key, '');
-        } else if (Array.isArray(descriptor.value)) {
-          for (let index = 0; index < descriptor.value.length && visited < 10_000; index += 1) {
-            visited += 1;
-            const item = descriptor.value[index];
-            if (typeof item === 'string') descriptor.value[index] = '';
-            else clear(item, depth + 1);
-          }
-          descriptor.value.length = 0;
         } else {
           clear(descriptor.value, depth + 1);
         }
