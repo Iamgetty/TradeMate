@@ -7,8 +7,6 @@ const MAX_PARSER_INPUT_BYTES = 14 * 1024 * 1024;
 const MAX_PARSER_OUTPUT_BYTES = 8;
 const PARSER_TIMEOUT_MS = 3_000;
 const MAX_ACTIVE_PARSER_PROCESSES = 2;
-const PARSER_CPU_SECONDS = 2;
-const PARSER_MAX_OPEN_FILES = 64;
 let activeParserProcesses = 0;
 
 export class EvidenceParserUnavailableError extends Error {
