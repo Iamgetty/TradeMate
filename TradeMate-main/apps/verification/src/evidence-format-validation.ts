@@ -34,7 +34,7 @@ function validatePng(data: Buffer): boolean {
     if (length > data.length - offset - 12) return false;
     const typeBytes = data.subarray(offset + 4, offset + 8);
     const type = typeBytes.toString('ascii');
-    if (!/^[A-Za-z]{4}$/.test(type)) return false;
+    if (!/^[A-Za-z]{4}$/.test(type) || typeBytes[2] !== typeBytes[2]!.toUpperCase().charCodeAt(0)) return false;
     const chunkData = data.subarray(offset + 8, offset + 8 + length);
     const expectedCrc = data.readUInt32BE(offset + 8 + length);
     if (crc32(data.subarray(offset + 4, offset + 8 + length)) !== expectedCrc) return false;
@@ -56,7 +56,8 @@ function validatePng(data: Buffer): boolean {
           !validDepths[colorType]?.includes(bitDepth) || compression !== 0 || filter !== 0 || interlace !== 0) return false;
       seenHeader = true;
     } else if (type === 'PLTE') {
-      if (seenData || seenPalette || length === 0 || length > 768 || length % 3 !== 0 || colorType === 0 || colorType === 4) return false;
+      if (seenData || seenPalette || length === 0 || length > 768 || length % 3 !== 0 || colorType === 0 || colorType === 4 ||
+          (colorType === 3 && length / 3 > 2 ** bitDepth)) return false;
       seenPalette = true;
     } else if (type === 'IDAT') {
       if (endedData || (colorType === 3 && !seenPalette)) return false;
@@ -86,7 +87,11 @@ function validatePng(data: Buffer): boolean {
     const expectedBytes = height * (rowBytes + 1);
     if (expectedBytes > MAX_PNG_DECOMPRESSED_BYTES) return false;
     const raw = inflateSync(Buffer.concat(compressed), { maxOutputLength: MAX_PNG_DECOMPRESSED_BYTES });
-    return raw.length === expectedBytes;
+    if (raw.length !== expectedBytes) return false;
+    for (let row = 0; row < height; row += 1) {
+      if (raw[row * (rowBytes + 1)]! > 4) return false;
+    }
+    return true;
   } catch {
     return false;
   }
