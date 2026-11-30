@@ -43,7 +43,7 @@ function parseNames(raw: string): { surname: string; givenNames: string } {
 }
 
 function isCalendarDateValid(raw: string, referenceDate: Date): boolean {
-  if (!/^\\d{6}$/.test(raw)) return false;
+  if (!/^\d{6}$/.test(raw)) return false;
   const yy = Number(raw.slice(0, 2));
   const month = Number(raw.slice(2, 4));
   const day = Number(raw.slice(4, 6));
