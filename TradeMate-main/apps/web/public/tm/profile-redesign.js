@@ -1,7 +1,9 @@
 /* Profile page redesign: calm, flat and solid (no gradients, glows or shadows).
  * Runs after identity-pass.js and replaces PG.profile only. It keeps every existing data-* hook
  * (data-back, data-pg, data-act, data-f, data-persona-start), so routing, the Persona flow and
- * state behave exactly as before. All styles are scoped to the profile page (pf2-*). */
+ * state behave exactly as before. It keeps the page structure the app and its tests rely on:
+ * .ph header, scrolling .pbody (.idp-cq > .idp-grid > .idp-c3 pass) and an anchored .pfoot that
+ * holds the Alpha mode switch. All styles are scoped to the profile page (pf2-*). */
 (function () {
   "use strict";
   if (window.__tmPf2) return;
@@ -11,17 +13,17 @@
   var BG = "var(--sbbg,var(--navbg,#0a0f16))";
   var CSS = [
     'html body .pgs[data-id="profile"]{background:' + BG + '}',
-    ".pf2-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 16px;background:" + BG + "}",
+    'html body .pgs[data-id="profile"] .ph.pf2-bar{display:flex;align-items:center;gap:8px;padding:12px 16px;background:' + BG + ';-webkit-backdrop-filter:none;backdrop-filter:none;border:0}',
     ".pf2-sp{flex:1}",
     ".pf2-ib{width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:13px;border:1px solid var(--line);background:var(--s2);color:var(--txt);cursor:pointer}",
     ".pf2-ib svg{width:20px;height:20px}",
-    ".pf2{display:grid;gap:12px;max-width:560px;margin:0 auto;padding:4px 16px calc(36px + env(safe-area-inset-bottom,0px));color:var(--txt);font-family:'Hanken Grotesk',system-ui,sans-serif}",
+    ".idp-cq .pf2.idp-grid{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;max-width:560px;margin:0 auto;padding:4px 16px 24px;color:var(--txt);font-family:'Hanken Grotesk',system-ui,sans-serif}",
     ".pf2,.pf2 *{box-sizing:border-box}",
     ".pf2 button{font-family:inherit;color:inherit;cursor:pointer}",
     ".pf2-card{background:var(--s2);border:1px solid var(--line);border-radius:22px;padding:18px}",
     ".pf2-eye{font:500 10.5px/1 'DM Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--mut)}",
     /* identity pass (flip card) */
-    ".pf2-pass{perspective:1200px}",
+    ".idp-cq .pf2-pass.idp-c3{perspective:1200px;width:100%;max-width:none;margin:0;aspect-ratio:auto}",
     ".pf2-ci{min-height:300px}",
     ".pf2-cf,.pf2-cb{min-height:300px;padding:16px 16px 22px;border-radius:26px;background:var(--s2);border:1px solid color-mix(in srgb,var(--am) 32%,var(--line))}",
     ".pf2-cb{display:none}",
@@ -72,13 +74,13 @@
     ".pf2-rc{display:flex;flex-wrap:wrap;gap:8px}",
     ".pf2-chip{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--s2);font:600 14px 'Hanken Grotesk',sans-serif}",
     ".pf2-chip svg{width:16px;height:16px;color:var(--am)}",
-    ".pf2-list{padding:0;border-radius:20px;overflow:hidden}",
-    ".pf2-row{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:0 14px;border:0;background:none;text-align:left;font:700 15px 'Hanken Grotesk',sans-serif}",
-    ".pf2-row+.pf2-row{border-top:1px solid var(--line)}",
-    ".pf2-row .pf2-ico{width:36px;height:36px;border-radius:11px}",
-    ".pf2-row .pf2-ico svg{width:18px;height:18px}",
-    ".pf2-row .t{flex:1}",
-    ".pf2-row>svg{width:18px;height:18px;color:var(--mut)}",
+    'html body .pgs[data-id="profile"] .pfoot.pf2-foot{display:flex;align-items:stretch;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:' + BG + ';border-top:1px solid var(--line)}',
+    ".pf2-fb{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;height:54px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:var(--s2);color:var(--txt);font:700 14px 'Hanken Grotesk',sans-serif;text-align:left;cursor:pointer}",
+    ".pf2-fb.alpha{flex:1.7 1 0}",
+    ".pf2-fb .t{flex:1;white-space:nowrap}",
+    ".pf2-fb>svg{width:18px;height:18px;color:var(--mut)}",
+    ".pf2-fb .pf2-ico{width:30px;height:30px;border-radius:10px}",
+    ".pf2-fb .pf2-ico svg{width:16px;height:16px}",
     ".pf2-sw{position:relative;flex:none;width:46px;height:28px;border-radius:99px;border:1px solid var(--line);background:var(--s3);transition:background .2s,border-color .2s}",
     ".pf2-sw:after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:transform .2s,background .2s}",
     ".pf2-sw.on{background:color-mix(in srgb,var(--am) 24%,var(--s3));border-color:var(--am)}",
@@ -98,7 +100,7 @@
     var m = st.me, ok = isVerified();
     var flipBtn = '<button class="pf2-flipb" data-pf-flip aria-label="Flip the pass">Flip ' + ic("swap") + "</button>";
     var shortcuts = [["Card", "TradeMate Card", "Join waitlist", "card"], ["Rewards", "Rewards Hub", "Check now", "gift"], ["Contracts", "Contracts", "View all", "box"], ["Referral", "Invite Friends", "Invite now", "users"]];
-    return '<div class="pf2-pass' + (flipped ? " flip" : "") + '"><div class="pf2-ci">' +
+    return '<div class="pf2-pass idp-c3' + (flipped ? " flip" : "") + '"><div class="pf2-ci">' +
       '<div class="pf2-cf"><div class="pf2-top"><span class="pf2-eye">TradeMate · Identity pass</span>' + flipBtn + "</div>" +
       '<div class="pf2-id"><button class="pf2-av" data-pg="avatar" aria-label="Change profile picture">' + avHTML(92, 28) + "</button>" +
       '<h1 class="pf2-nm">' + esc(m.nick) + "</h1>" +
@@ -134,16 +136,17 @@
     return chips ? '<div class="pf2-eye pf2-sec">Recently used</div><div class="pf2-rc">' + chips + "</div>" : "";
   }
 
-  function settingsHTML(alpha) {
-    return '<div class="pf2-card pf2-list"><button class="pf2-row" data-act="mode" role="switch" aria-checked="' + alpha + '"><span class="pf2-ico">' + ic("swap") + '</span><span class="t">Alpha mode</span><i class="pf2-sw' + (alpha ? " on" : "") + '"></i></button>' +
-      '<button class="pf2-row" data-pg="about"><span class="t">About us</span>' + ic("chev") + "</button></div>";
+  function footerHTML(alpha) {
+    return '<button class="pf2-fb alpha" data-act="mode" role="switch" aria-checked="' + alpha + '"><span class="pf2-ico">' + ic("swap") + '</span><span class="t">Alpha mode</span><i class="pf2-sw' + (alpha ? " on" : "") + '"></i></button>' +
+      '<button class="pf2-fb" data-pg="about"><span class="t">About us</span>' + ic("chev") + "</button>";
   }
 
   PG.profile = function () {
     var alpha = "Seller" === st.mode;
-    return '<header class="pf2-bar"><button class="pf2-ib" data-back aria-label="Back">' + ic("left") + '</button><span class="pf2-sp"></span>' +
+    return '<header class="ph pf2-bar"><button class="pf2-ib" data-back aria-label="Back">' + ic("left") + '</button><span class="pf2-sp"></span>' +
       '<button class="pf2-ib" data-pg="support" aria-label="Support">' + ic("headset") + '</button><button class="pf2-ib" data-act="uc" data-arg="My info" aria-label="User Center">' + ic("settings") + "</button></header>" +
-      '<main class="pf2">' + passHTML() + verifyHTML() + recentHTML(alpha) + settingsHTML(alpha) + "</main>";
+      '<div class="pbody"><div class="idp-cq"><div class="idp-grid pf2">' + passHTML() + verifyHTML() + recentHTML(alpha) + '</div></div></div>' +
+      '<div class="pfoot pf2-foot">' + footerHTML(alpha) + "</div>";
   };
 
   function turn(c, v) {
