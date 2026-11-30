@@ -44,7 +44,7 @@ export function validateEvidenceInIsolatedProcess(
   const childPath = fileURLToPath(new URL('./evidence-validation-child.js', import.meta.url));
   return new Promise<boolean>((resolve, reject) => {
     let settled = false;
-    let slotReleased = false;
+    let pendingError: Error | undefined;
     let output = Buffer.alloc(0);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let child: ReturnType<typeof spawn>;
@@ -60,13 +60,6 @@ export function validateEvidenceInIsolatedProcess(
       return;
     }
 
-    // A rejected request must not free capacity while its killed OS process is
-    // still alive. Release only on close (or a spawn failure with no PID).
-    const releaseSlot = (): void => {
-      if (slotReleased) return;
-      slotReleased = true;
-      activeParserProcesses -= 1;
-    };
     const finish = (error?: Error, valid?: boolean): void => {
       if (settled) return;
       settled = true;
@@ -74,58 +67,59 @@ export function validateEvidenceInIsolatedProcess(
       signal?.removeEventListener('abort', onAbort);
       payload.fill(0);
       output.fill(0);
+      activeParserProcesses -= 1;
       if (error) reject(error);
       else resolve(valid === true);
     };
     const kill = (): void => {
       try { child.kill('SIGKILL'); } catch { /* best-effort child termination */ }
     };
-    const onAbort = (): void => {
+    // Do not release capacity or settle the request until close confirms that
+    // the OS process is gone. This prevents abort/timeout churn bypassing the cap.
+    const terminate = (error: Error): void => {
+      if (settled || pendingError) return;
+      pendingError = error;
       kill();
-      finish(new OperationAbortedError());
     };
+    const onAbort = (): void => terminate(new OperationAbortedError());
 
     child.stdout?.on('data', (chunk: Buffer) => {
-      if (settled) {
+      if (settled || pendingError) {
         chunk.fill(0);
         return;
       }
       if (output.length + chunk.length > MAX_PARSER_OUTPUT_BYTES) {
-        kill();
-        finish(new EvidenceParserUnavailableError());
+        terminate(new EvidenceParserUnavailableError());
+        chunk.fill(0);
         return;
       }
       output = Buffer.concat([output, chunk]);
     });
     child.once('error', () => {
-      finish(new EvidenceParserUnavailableError());
-      if (child.pid === undefined) releaseSlot();
+      const error = new EvidenceParserUnavailableError();
+      if (child.pid === undefined) finish(error);
+      else terminate(error);
     });
     child.once('close', (code: number | null) => {
-      if (!settled) {
-        const result = output.toString('ascii');
-        if (code !== 0 || (result !== '1' && result !== '0')) {
-          finish(new EvidenceParserUnavailableError());
-        } else {
-          finish(undefined, result === '1');
-        }
+      if (pendingError) {
+        finish(pendingError);
+        return;
       }
-      releaseSlot();
+      const result = output.toString('ascii');
+      if (code !== 0 || (result !== '1' && result !== '0')) {
+        finish(new EvidenceParserUnavailableError());
+      } else {
+        finish(undefined, result === '1');
+      }
     });
-    child.stdin?.once('error', () => {
-      kill();
-      finish(new EvidenceParserUnavailableError());
-    });
+    child.stdin?.once('error', () => terminate(new EvidenceParserUnavailableError()));
 
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) {
       onAbort();
       return;
     }
-    timer = setTimeout(() => {
-      kill();
-      finish(new EvidenceParserUnavailableError());
-    }, timeoutMs);
+    timer = setTimeout(() => terminate(new EvidenceParserUnavailableError()), timeoutMs);
     child.stdin?.end(payload, () => payload.fill(0));
   });
 }
