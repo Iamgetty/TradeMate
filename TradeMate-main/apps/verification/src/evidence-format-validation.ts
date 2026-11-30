@@ -88,10 +88,45 @@ function validatePng(data: Buffer): boolean {
     if (expectedBytes > MAX_PNG_DECOMPRESSED_BYTES) return false;
     const raw = inflateSync(Buffer.concat(compressed), { maxOutputLength: MAX_PNG_DECOMPRESSED_BYTES });
     if (raw.length !== expectedBytes) return false;
-    for (let row = 0; row < height; row += 1) {
-      if (raw[row * (rowBytes + 1)]! > 4) return false;
+
+    // Reconstruct every scanline according to PNG filters. Merely checking the
+    // filter byte accepts streams that inflate but are not valid PNG pixels.
+    const bytesPerPixel = Math.max(1, Math.ceil(channels * bitDepth / 8));
+    const previous = Buffer.alloc(rowBytes);
+    const current = Buffer.alloc(rowBytes);
+    let valid = true;
+    const paeth = (left: number, above: number, upperLeft: number): number => {
+      const estimate = left + above - upperLeft;
+      const leftDistance = Math.abs(estimate - left);
+      const aboveDistance = Math.abs(estimate - above);
+      const upperLeftDistance = Math.abs(estimate - upperLeft);
+      return leftDistance <= aboveDistance && leftDistance <= upperLeftDistance
+        ? left
+        : aboveDistance <= upperLeftDistance ? above : upperLeft;
+    };
+
+    for (let row = 0; row < height && valid; row += 1) {
+      const rowOffset = row * (rowBytes + 1);
+      const filterType = raw[rowOffset]!;
+      if (filterType > 4) { valid = false; break; }
+      for (let column = 0; column < rowBytes; column += 1) {
+        const encoded = raw[rowOffset + 1 + column]!;
+        const left = column >= bytesPerPixel ? current[column - bytesPerPixel]! : 0;
+        const above = previous[column]!;
+        const upperLeft = column >= bytesPerPixel ? previous[column - bytesPerPixel]! : 0;
+        let predictor = 0;
+        if (filterType === 1) predictor = left;
+        else if (filterType === 2) predictor = above;
+        else if (filterType === 3) predictor = Math.floor((left + above) / 2);
+        else if (filterType === 4) predictor = paeth(left, above, upperLeft);
+        current[column] = (encoded + predictor) & 0xff;
+      }
+      current.copy(previous);
     }
-    return true;
+    previous.fill(0);
+    current.fill(0);
+    raw.fill(0);
+    return valid;
   } catch {
     return false;
   }
