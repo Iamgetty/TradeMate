@@ -29,7 +29,7 @@ function validateEvidenceViaSocket(
     let settled = false;
     let output = Buffer.alloc(0);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let socket: ReturnType<typeof createConnection>;
+    let socket: ReturnType<typeof createConnection> | undefined;
     const finish = (error?: Error, valid?: boolean): void => {
       if (settled) return;
       settled = true;
@@ -49,8 +49,9 @@ function validateEvidenceViaSocket(
       finish(new EvidenceParserUnavailableError());
       return;
     }
-    socket.setNoDelay(true);
-    socket.on('data', (chunk: Buffer) => {
+    const connectedSocket = socket;
+    connectedSocket.setNoDelay(true);
+    connectedSocket.on('data', (chunk: Buffer) => {
       if (settled) {
         chunk.fill(0);
         return;
@@ -62,7 +63,7 @@ function validateEvidenceViaSocket(
       }
       output = Buffer.concat([output, chunk]);
     });
-    socket.once('end', () => {
+    connectedSocket.once('end', () => {
       const result = output.toString('ascii');
       if (result !== '1' && result !== '0') {
         finish(new EvidenceParserUnavailableError());
@@ -70,8 +71,8 @@ function validateEvidenceViaSocket(
         finish(undefined, result === '1');
       }
     });
-    socket.once('error', () => finish(new EvidenceParserUnavailableError()));
-    socket.once('close', () => {
+    connectedSocket.once('error', () => finish(new EvidenceParserUnavailableError()));
+    connectedSocket.once('close', () => {
       if (!settled) finish(new EvidenceParserUnavailableError());
     });
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -80,8 +81,8 @@ function validateEvidenceViaSocket(
       return;
     }
     timer = setTimeout(() => finish(new EvidenceParserUnavailableError()), timeoutMs);
-    socket.once('connect', () => {
-      socket.end(payload, () => payload.fill(0));
+    connectedSocket.once('connect', () => {
+      connectedSocket.end(payload, () => payload.fill(0));
     });
   });
 }
@@ -115,7 +116,7 @@ export function validateEvidenceInIsolatedProcess(
   activeParserProcesses += 1;
   const parserSocket = process.env.METADUSK_PARSER_SOCKET;
   if (parserSocket !== undefined) {
-    if (!parserSocket.startsWith('/') || parserSocket.length > 107 || parserSocket.includes('\\0') ||
+    if (!parserSocket.startsWith('/') || parserSocket.length > 107 || parserSocket.includes('\0') ||
         parserSocket.trim() !== parserSocket) {
       payload.fill(0);
       activeParserProcesses -= 1;
