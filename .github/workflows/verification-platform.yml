@@ -94,6 +94,9 @@ jobs:
       - name: Build and test SDK
         working-directory: TradeMate-main/packages/verification-sdk
         run: npm test
+      - name: Verify standalone release boundary and package archives
+        working-directory: TradeMate-main
+        run: node apps/verification/scripts/verify-release-boundary.mjs
 
   verification-container-smoke:
     name: Hardened container build and smoke test
