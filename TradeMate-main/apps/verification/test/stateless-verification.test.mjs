@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createSyntheticPdf } from './synthetic-pdf.mjs';
 import assert from 'node:assert/strict';
 import { executeStatelessVerification } from '../dist/stateless-verification.js';
 import { CoverageUnavailableError } from '../dist/country-coverage.js';
@@ -25,7 +26,7 @@ test.beforeEach(() => {
     kind: 'government_id', countryCode: 'NG',
     subject: { reference: 'integrator-customer-reference', type: 'individual' },
     consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-    evidence: [{ type: 'government_id_front', mediaType: 'application/pdf', data: 'JVBERi0=' }],
+    evidence: [{ type: 'government_id_front', mediaType: 'application/pdf', data: validPdf }],
   };
 });
 
