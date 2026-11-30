@@ -32,6 +32,19 @@ The API connects to the filesystem AF_UNIX socket configured by `METADUSK_PARSER
 
 The socket unit uses `Accept=yes` and `MaxConnections=2`, so systemd creates a distinct service process for each connection. The template applies `PrivateNetwork=yes`, `RestrictAddressFamilies=AF_UNIX`, `IPAddressDeny=any`, a dedicated cgroup with CPU/memory/PID ceilings, read-only filesystem protections and a four-second hard service lifetime. The native launcher then applies the existing per-process rlimits, closes inherited descriptors above stdio, installs the architecture-checked seccomp filter and execs Node with a sanitized environment containing only `LANG=C` and `TZ=UTC`. The API client keeps its three-second deadline and two-request local concurrency cap. Production now fails closed if `METADUSK_PARSER_SOCKET` is absent; inline child mode requires the explicit `METADUSK_PARSER_ALLOW_INLINE_CHILD=true` test/development override.
 
+The API's own systemd unit must include the following dependency and environment wiring (merge these directives into the approved API unit rather than copying a second service definition):
+
+```ini
+[Unit]
+Requires=metadusk-evidence-parser.socket
+After=metadusk-evidence-parser.socket
+
+[Service]
+Environment=METADUSK_PARSER_SOCKET=/run/metadusk-evidence-parser/parser.sock
+User=metadusk-api
+Group=metadusk-api
+```
+
 This is an implementation and deployment profile, **not a qualified production boundary yet**. It must be installed only on a separately approved host, with matching `metadusk-api` and `metadusk-parser` users/groups and the exact Node/launcher paths adapted to the approved artifact. The socket path permissions, systemd version and unit syntax, PrivateNetwork/AF_UNIX behavior, cgroup v2 limits, child kill/timeout behavior, memory headroom and two-instance load must be tested on the selected runtime. The host must also enforce the no-persistence policy for systemd/journald: parser stdout is the IPC response, stderr is discarded, and systemd unit logging is capped, but manager lifecycle records may still exist unless the host's journal is configured as volatile/non-forwarded. Do not install these units on the shared TradeMate staging host; it remains unsuitable.
 
 ## Linux/systemd qualification target
