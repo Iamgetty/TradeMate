@@ -57,9 +57,13 @@ test('verification readiness requires a currently effective approved route and c
     { name: 'missing adapter', runtime: approvedRuntime({ providerAdapters: [] }), expected: 503 },
     { name: 'adapter assurance mismatch', runtime: approvedRuntime({ providerAdapters: [{ ...approvedRuntime().providerAdapters[0], assuranceLevels: ['enhanced'] }] }), expected: 503 },
     { name: 'adapter capability mismatch', runtime: approvedRuntime({ providerAdapters: [{ ...approvedRuntime().providerAdapters[0], capabilities: { countryCodes: ['GH'], verificationKinds: ['government_id'] } }] }), expected: 503 },
-    { name: 'missing legal approval', runtime: approvedRuntime({ coverageRegistry: { version: 'test-v1', entries: [{ ...approvedRuntime().coverageRegistry.entries[0], approvals: { ...approvedRuntime().coverageRegistry.entries[0].approvals, legal: false } }] } }), expected: 503 },
+    { name: 'missing legal approval', runtime: approvedRuntime({ coverageRegistry: { version: 'test-v1', entries: [{ ...approvedRuntime().coverageRegistry.entries[0], approvals: { ...approvedRuntime().coverageRegistry.entries[0].approvals, legal: false } }] } }), expectedError: true },
   ];
   for (const item of cases) {
+    if (item.expectedError) {
+      assert.throws(() => createVerificationServer(item.runtime), /Live coverage requires every approval gate/);
+      continue;
+    }
     const server = createVerificationServer(item.runtime);
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
