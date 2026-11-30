@@ -49,8 +49,8 @@ test('rejects malformed JSON, non-HTTPS issuers and unsupported abuse-control mo
   assert.throws(() => loadVerificationRuntimeFromEnv({
     METADUSK_OIDC_ISSUERS_JSON: validIssuers,
     METADUSK_COVERAGE_REGISTRY_JSON: emptyCoverage,
-    METADUSK_ABUSE_CONTROL_MODE: 'redis',
-  }), /must be distributed or process-local-single-instance/);
+    METADUSK_ABUSE_CONTROL_MODE: 'distributed',
+  }), /must be process-local-single-instance under the strict no-persistence policy/);
 });
 
 test('rejects oversized and ambiguous runtime configuration', () => {
