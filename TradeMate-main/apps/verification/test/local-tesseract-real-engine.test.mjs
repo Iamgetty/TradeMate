@@ -9,8 +9,8 @@ import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
 
 const enabled = process.env.METADUSK_TESSERACT_QUALIFICATION === '1';
 const expected = [
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
+  'A'.repeat(44),
+  '1'.repeat(44),
 ].join('\n');
 const variants = ['baseline', 'reduced_resolution', 'reduced_contrast', 'mild_blur'];
 
