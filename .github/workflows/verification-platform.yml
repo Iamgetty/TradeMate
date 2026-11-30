@@ -136,8 +136,7 @@ jobs:
       - name: Qualify bounded runtime under synthetic concurrency in isolated network namespace
         working-directory: TradeMate-main
         run: |
-          docker cp apps/verification/scripts/qualify-container-runtime.mjs metadusk-identity-smoke:/tmp/qualify-container-runtime.mjs
-          docker exec --user node --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke node /tmp/qualify-container-runtime.mjs
+          docker exec -i --user node --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke node --input-type=module < apps/verification/scripts/qualify-container-runtime.mjs
       - name: Check post-load container memory headroom
         run: |
           memory_pct=$(docker stats --no-stream --format '{{.MemPerc}}' metadusk-identity-smoke | tr -d '%')
