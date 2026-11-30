@@ -213,6 +213,22 @@ test('coalesces concurrent JWKS refreshes for the same issuer', async () => {
   assert.equal(calls, 1);
 });
 
+test('throttles repeated unknown-kid JWKS refreshes', async () => {
+  let calls = 0;
+  const instance = new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks' }],
+    now: () => now,
+    fetcher: async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 });
+    },
+  });
+  const unknownKid = token({}, { kid: 'attacker-selected-kid' });
+  await assert.rejects(() => instance.validate(unknownKid), OidcTokenValidationError);
+  await assert.rejects(() => instance.validate(unknownKid), OidcTokenValidationError);
+  assert.equal(calls, 1, 'unknown kid attempts must not trigger repeated JWKS downloads');
+});
+
 test('bounds configured issuers and JWKS cache lifetime', () => {
   const issuerConfig = { issuer, audience, jwksUri: 'https://login.example.test/jwks' };
   assert.throws(() => new OidcTokenValidator({ issuers: Array.from({ length: 65 }, (_, i) => ({ ...issuerConfig, issuer: issuer + i })) }));
