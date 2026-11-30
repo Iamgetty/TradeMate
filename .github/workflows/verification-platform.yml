@@ -51,7 +51,7 @@ jobs:
           npm sbom --sbom-format=spdx > metadusk-identity-cli.spdx.json
           node -e "const s=require('./metadusk-identity-cli.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
       - name: Upload dependency SBOMs
-        uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18ce
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: metadusk-dependency-sboms
           path: |
