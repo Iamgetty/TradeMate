@@ -141,6 +141,17 @@ export async function verifyLocalTesseractRuntimeAssets(
   }
 }
 
+function pngChunkCrc(image: Buffer, offset: number, length: number): number {
+  let crc = 0xffffffff;
+  for (let index = offset; index < offset + length; index += 1) {
+    crc ^= image[index]!;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 function readPngDimensions(image: Buffer): { width: number; height: number } | null {
   if (image.length < 45 || !image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return null;
   let offset = 8;
@@ -148,13 +159,15 @@ function readPngDimensions(image: Buffer): { width: number; height: number } | n
   let height = 0;
   let seenHeader = false;
   let seenData = false;
+  let dataEnded = false;
   let seenEnd = false;
   while (offset + 12 <= image.length) {
     const length = image.readUInt32BE(offset);
     const type = image.subarray(offset + 4, offset + 8).toString('ascii');
     const end = offset + 12 + length;
-    if (end > image.length || end < offset) return null;
-    if (!/^[A-Z]{4}$/.test(type)) return null;
+    if (end > image.length || end < offset || !/^[A-Za-z]{4}$/.test(type) || type[2] !== type[2]?.toUpperCase()) return null;
+    const storedCrc = image.readUInt32BE(offset + 8 + length);
+    if (pngChunkCrc(image, offset + 4, length + 4) !== storedCrc) return null;
     if (!seenHeader) {
       if (type !== 'IHDR' || length !== 13) return null;
       width = image.readUInt32BE(offset + 8);
@@ -162,9 +175,13 @@ function readPngDimensions(image: Buffer): { width: number; height: number } | n
       seenHeader = true;
     } else if (type === 'IHDR') return null;
     if (type === 'IDAT') {
-      if (length === 0) return null;
+      if (length === 0 || dataEnded) return null;
       seenData = true;
+    } else if (seenData && type !== 'IEND') {
+      dataEnded = true;
     }
+    const critical = type[0] === type[0]?.toUpperCase();
+    if (critical && !['IHDR', 'PLTE', 'IDAT', 'IEND'].includes(type)) return null;
     if (type === 'IEND') {
       if (length !== 0 || !seenData) return null;
       seenEnd = true;
