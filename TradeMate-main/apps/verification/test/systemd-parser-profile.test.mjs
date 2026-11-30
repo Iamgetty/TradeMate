@@ -19,7 +19,7 @@ test('systemd parser socket accepts only bounded per-request AF_UNIX service ins
     'ListenStream=/run/metadusk-evidence-parser/parser.sock',
     'Accept=yes',
     'MaxConnections=2',
-    'SocketMode=0660',
+    'SocketMode=0600',
     'RemoveOnStop=yes',
   ]) assert.ok(socket.includes(directive), 'missing socket directive: ' + directive);
   assert.equal(socket.split('\n').some(line => /^ListenStream=\d+\./.test(line)), false);
