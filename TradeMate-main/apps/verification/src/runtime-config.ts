@@ -21,7 +21,7 @@ function readIssuerConfigurations(value: unknown): OidcIssuerConfiguration[] {
         candidate.issuer.length > 512 || candidate.audience.length > 256 || candidate.jwksUri.length > 2_048 ||
         candidate.issuer.trim() !== candidate.issuer || candidate.audience.trim() !== candidate.audience ||
         candidate.jwksUri.trim() !== candidate.jwksUri || /[\u0000-\u0020\u007f]/.test(candidate.audience)) {
-      throw new Error('Each OIDC issuer requires issuer, audience and jwksUri strings.');
+      throw new Error('OIDC issuer configuration is invalid.');
     }
     return { issuer: candidate.issuer, audience: candidate.audience, jwksUri: candidate.jwksUri };
   });
