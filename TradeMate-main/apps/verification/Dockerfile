@@ -11,7 +11,9 @@ FROM node:24.22.1-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e05
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 NODE_OPTIONS=--max-old-space-size=256
 WORKDIR /app/apps/verification
 RUN apt-get update \
+  && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends util-linux \
+  && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 COPY apps/verification/package.json apps/verification/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
