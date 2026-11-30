@@ -16,7 +16,6 @@ import { StatelessTenantConcurrencyLimiter } from './stateless-concurrency-limit
 import type { DistributedAbuseControl, DistributedConcurrencyLease } from './distributed-abuse-control.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
 import { assertProductionEngineQualifications, type EngineQualificationRecord } from './engine-qualification.js';
-import { createCloudflareDistributedAbuseControlFromEnv } from './cloudflare-abuse-control.js';
 
 const API_VERSION = 'v1';
 const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -384,14 +383,10 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
     throw new Error('METADUSK_ABUSE_CONTROL_MODE must be distributed or process-local-single-instance.');
   }
   if (runtime) validateCoverageRegistry(runtime.coverageRegistry);
-  // Resolve shared controls only when distributed mode was explicitly selected.
-  let effectiveRuntime = runtime ? { ...runtime, abuseControlMode } : undefined;
-  if (effectiveRuntime && !effectiveRuntime.distributedAbuseControl && abuseControlMode === 'distributed') {
-    const configuredAbuseControl = createCloudflareDistributedAbuseControlFromEnv();
-    if (configuredAbuseControl) {
-      effectiveRuntime = { ...effectiveRuntime, distributedAbuseControl: configuredAbuseControl };
-    }
-  }
+  // Shared abuse controls are injected explicitly by reviewed composition code.
+  // Never auto-enable the legacy Durable Object backend from environment secrets:
+  // its durable operational records violate the current stateless architecture.
+  const effectiveRuntime = runtime ? { ...runtime, abuseControlMode } : undefined;
 
   if (process.env.NODE_ENV === 'production' && effectiveRuntime?.nativeVerificationStages) {
     assertProductionEngineQualifications(

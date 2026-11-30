@@ -154,7 +154,8 @@ test('production can start without a runtime but rejects partial Cloudflare conf
   }
 });
 
-test('production runtime resolves Cloudflare abuse controls from environment at startup', async () => {
+
+test('distributed abuse controls are never auto-enabled from legacy Cloudflare environment secrets', async () => {
   const previous = {
     nodeEnv: process.env.NODE_ENV,
     endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
@@ -163,33 +164,37 @@ test('production runtime resolves Cloudflare abuse controls from environment at 
   };
   const calls = [];
   process.env.NODE_ENV = 'production';
-  process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://abuse.example.test';
+  process.env.METADUSK_CF_ABUSE_CONTROL_URL = 'https://legacy-abuse.example.test';
   process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = 'test-secret-that-is-at-least-thirty-two-characters';
-  globalThis.fetch = async (url) => {
-    const path = new URL(url).pathname;
-    calls.push(path);
-    if (path.endsWith('/consume')) return Response.json({ allowed: true, retryAfterSeconds: 60 });
-    if (path.endsWith('/acquire')) return Response.json({ leaseId: '123e4567-e89b-12d3-a456-426614174000' });
-    return Response.json({ released: true });
+  globalThis.fetch = async (...args) => {
+    calls.push(args[0]);
+    return Response.json({ allowed: true, retryAfterSeconds: 60 });
   };
   let server;
   try {
-    const runtime = {
-      oidcValidator: {
-        validate: async () => ({
-          issuer: 'https://issuer.example.test',
-          subject: 'service-account',
-          expiresAt: Math.floor(Date.now() / 1000) + 300,
-          tenantId: 'tenant-a',
-          productIds: ['kyc'],
-          scopes: ['verification:create'],
-        }),
-      },
+    server = createVerificationServer({
+      abuseControlMode: 'distributed',
+      oidcValidator: { validate: async () => ({
+        issuer: 'https://issuer.example.test', subject: 'service-account',
+        expiresAt: Math.floor(Date.now() / 1000) + 300, tenantId: 'tenant-a',
+        productIds: ['kyc'], scopes: ['verification:create'],
+      }) },
       coverageRegistry: { version: 'test', entries: [] },
       providerAdapters: [],
-    };
-    server = createVerificationServer(runtime);
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
+      body: 'ignored',
+    });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, 'distributed_abuse_control_unavailable');
+    assert.deepEqual(calls, [], 'legacy Cloudflare endpoint must not be contacted or auto-enabled');
   } finally {
+    if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     globalThis.fetch = previous.fetch;
     if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous.nodeEnv;
@@ -198,23 +203,7 @@ test('production runtime resolves Cloudflare abuse controls from environment at 
     if (previous.secret === undefined) delete process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET;
     else process.env.METADUSK_CF_ABUSE_CONTROL_HMAC_SECRET = previous.secret;
   }
-
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
-      body: 'ignored',
-    });
-    assert.equal(response.status, 400);
-    assert.deepEqual(calls, ['/v1/consume', '/v1/acquire', '/v1/release']);
-  } finally {
-    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
 });
-
 
 test('production permits process-local abuse controls only with an explicit single-instance runtime mode', async () => {
   const previous = {
