@@ -65,3 +65,29 @@ This addendum supersedes the stale PR-head and CODEOWNERS statements above where
 - No AWS or Cloudflare configuration was changed. No host was provisioned, no parser profile was installed, no issuer/provider was activated, and no production route was enabled.
 
 The four successful workflows qualify this inspected commit in CI only. They do not resolve the AWS EC2 basic-metric retention conflict, Cloudflare telemetry uncertainty, production runtime qualification, independent review, provider/legal approval or external assurance. Strict no-persistence Option A remains the controlling release constraint.
+
+
+## Live read-only follow-up — 2026-11-30 20:45 UTC
+
+This follow-up was performed after the preceding addendum. It is a narrow read-only check of the currently connected AWS and Cloudflare accounts; it does not change the earlier release decision.
+
+### AWS access boundary
+
+- `DescribeRegions` succeeded and returned 17 enabled regions.
+- A fresh attempt to enumerate EC2 instances and CloudWatch log groups across those regions was blocked by explicit AWS Organizations service-control-policy denies for `ec2:DescribeInstances` and `logs:DescribeLogGroups` in the inspected regions. This session therefore cannot independently refresh the prior `eu-north-1` inventory or establish a complete current account-wide resource/retention inventory.
+- This is an access-control limitation, not evidence that resources or retained telemetry are absent. Do not mark AWS no-retention or host inventory as verified from this attempt.
+
+### Cloudflare account and Worker settings
+
+- The connected account is `Metadusk Inc` (account ID is intentionally not repeated in this report).
+- The account-level Worker script list returned `persona-inspector`, `trademate` and `trademate-staging`. No Worker named for the Metadusk Identity verification service appeared in this list. This is a script-name inventory only; it does not prove that no identity-related traffic or routing exists elsewhere.
+- Read-only `GET` of script settings for `trademate` and `trademate-staging` returned `logpush=false`, `tail_consumers=null` and `observability=null` for both.
+- The account returned empty lists for Workers observability destinations, Workers metrics exports and account Logpush jobs.
+- These results establish only the currently exposed configuration values. In particular, `observability=null` is not proof that Workers Logs, traces, invocation metadata, platform metrics, zone analytics, support tooling or Cloudflare internal telemetry are disabled or non-retained. No payloads or log contents were queried.
+- No Cloudflare settings, routes, scripts or deployments were changed.
+
+### Updated release interpretation
+
+- AWS resource inventory and AWS telemetry retention remain **unverified** because of explicit organization-policy denies.
+- Cloudflare account-level Logpush/observability destinations were absent in the inspected APIs, and the two TradeMate Worker script settings returned the values above; nevertheless, effective Cloudflare platform and zone telemetry retention remains **unverified**.
+- Strict no-persistence Option A remains unqualified. No identity traffic may be introduced on the basis of these checks.
