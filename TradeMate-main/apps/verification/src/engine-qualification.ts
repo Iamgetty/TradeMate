@@ -102,16 +102,26 @@ export function assertEngineQualificationScope(
   countryCode: string,
   productId: string,
   evidenceTypes: readonly string[],
+  now: Date = new Date(),
 ): void {
   if (!Array.isArray(records) || records.length !== REQUIRED_STAGES.length ||
+      new Set(records.map(record => record?.stage)).size !== REQUIRED_STAGES.length ||
+      REQUIRED_STAGES.some(key => !records.some(record => record?.stage === key)) ||
       !/^[A-Z]{2}$/.test(countryCode) || !/^[a-z][a-z0-9-]{1,63}$/.test(productId) ||
-      !Array.isArray(evidenceTypes) || evidenceTypes.length === 0) {
+      !Array.isArray(evidenceTypes) || evidenceTypes.length === 0 ||
+      evidenceTypes.some(type => typeof type !== 'string' || !/^[a-z][a-z0-9_-]{1,63}$/.test(type)) ||
+      !Number.isFinite(now.getTime())) {
     throw new Error('Production engine qualification scope is unavailable.');
   }
   for (const key of REQUIRED_STAGES) {
     const record = records.find(item => item?.stage === key);
-    if (!record || !record.countryCodes.includes(countryCode) ||
-        !record.productIds.includes(productId) || !validDate(record.expiresAt) || Date.parse(record.expiresAt) <= Date.now() ||
+    if (!record || !validScope(record.countryCodes, /^[A-Z]{2}$/) ||
+        !validScope(record.productIds, /^[a-z][a-z0-9-]{1,63}$/) ||
+        !validScope(record.evidenceTypes, /^[a-z][a-z0-9_-]{1,63}$/) ||
+        !validDate(record.evaluatedAt) || Date.parse(record.evaluatedAt) > now.getTime() ||
+        !validDate(record.expiresAt) || Date.parse(record.expiresAt) <= now.getTime() ||
+        !record.countryCodes.includes(countryCode) ||
+        !record.productIds.includes(productId) ||
         evidenceTypes.some(type => !record.evidenceTypes.includes(type))) {
       throw new Error('The qualified engine is not approved for this country, product or evidence scope.');
     }

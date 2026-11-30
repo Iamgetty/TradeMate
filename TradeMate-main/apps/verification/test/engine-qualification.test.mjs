@@ -71,3 +71,20 @@ test('binds qualification to the exact artifact digest and owner-approved metric
   wrongArtifact[0].artifactSha256 = 'b'.repeat(64);
   assert.throws(() => assertProductionEngineQualifications(wrongArtifact, makeRecords(), new Date('2026-11-30T00:00:00.000Z')));
 });
+
+
+test('request-time scope gate rejects malformed, future-dated and incomplete qualification records', () => {
+  const cases = [
+    records => { records[0].evaluatedAt = '2027-01-01T00:00:00.000Z'; },
+    records => { records[1].evidenceTypes = []; },
+    records => { records[2].productIds = ['']; },
+    records => { records[3].countryCodes = ['NGA']; },
+    records => { records[0].stage = 'face_match'; },
+  ];
+  for (const mutate of cases) {
+    const records = makeRecords();
+    mutate(records);
+    assert.throws(() => assertEngineQualificationScope(records, 'NG', 'kyc', ['selfie'], new Date('2026-11-30T00:00:00.000Z')));
+  }
+  assert.throws(() => assertEngineQualificationScope(makeRecords(), 'NG', 'kyc', [''], new Date('2026-11-30T00:00:00.000Z')));
+});
