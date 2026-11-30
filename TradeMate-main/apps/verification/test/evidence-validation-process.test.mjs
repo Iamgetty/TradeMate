@@ -75,6 +75,20 @@ test('does not release parser capacity until aborted child processes have exited
   assert.equal(await validateEvidenceInIsolatedProcess(request), true);
 });
 
+test('rejects PDF documents containing executable open actions', async () => {
+  const activeContent = createSyntheticPdf({
+    catalogExtra: ' /OpenAction << /S /JavaScript /JS (app.alert) >>',
+  });
+  try {
+    const valid = await validateEvidenceInIsolatedProcess([
+      { type: 'government_id_front', mediaType: 'application/pdf', data: activeContent.toString('base64') },
+    ]);
+    assert.equal(valid, false);
+  } finally {
+    activeContent.fill(0);
+  }
+});
+
 test('does not block the API event loop while a container is parsed', async () => {
   let eventLoopContinued = false;
   const parsing = validateEvidenceInIsolatedProcess([
