@@ -52,3 +52,15 @@ Use synthetic issuer keys and tokens. Store no JWTs or identity evidence.
 - Participants / approver:
 - Findings and remediation owner:
 - Final go/no-go decision:
+
+## Implemented emergency cache invalidation behavior
+
+The OIDC validator now exposes `invalidateIssuer(issuer)` for an exact allowlisted issuer. It removes that issuer's JWKS cache and unknown-kid cooldown from the current process, permits an immediate fetch of the replacement JWKS, and uses a generation guard so a fetch started before invalidation cannot repopulate the cache with stale keys.
+
+CI includes synthetic tests for:
+- rejecting a token signed by a removed key immediately after local invalidation;
+- accepting a replacement key after refresh;
+- refusing to let an in-flight pre-invalidation JWKS response restore the stale key set;
+- refusing invalidation requests for issuers outside the allowlist.
+
+**This is code-level test coverage, not an operational compromise exercise.** The method is process-local and is not exposed as a public HTTP endpoint. During a real compromise, all verifier processes must still be restarted or individually invalidated through a controlled internal mechanism. There is no fleet-wide revocation channel or persistent revocation state under the strict no-persistence decision.
