@@ -43,6 +43,14 @@ jobs:
           upload-artifact: false
       - name: Validate generated image SBOM
         run: node -e "const s=require(process.env.RUNNER_TEMP+'/metadusk-identity-image.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Preserve image SBOM for security triage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metadusk-image-sbom
+          path: ${{ runner.temp }}/metadusk-identity-image.spdx.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Scan image for OS and application vulnerabilities
         uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec
         with:
