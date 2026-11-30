@@ -23,6 +23,17 @@ test('validates PNG containers in a disposable child process', async () => {
   assert.equal(truncated, false);
 });
 
+test('rejects oversized parser IPC before spawning and preserves parser capacity', async () => {
+  const oversized = Array.from({ length: 4 }, () => ({
+    mediaType: 'image/png',
+    data: 'A'.repeat(4 * 1024 * 1024),
+  }));
+  assert.equal(await validateEvidenceInIsolatedProcess(oversized), false);
+  assert.equal(await validateEvidenceInIsolatedProcess([
+    { type: 'selfie', mediaType: 'image/png', data: validPng },
+  ]), true);
+});
+
 test('rejects pre-aborted parser requests without starting work', async () => {
   const controller = new AbortController();
   controller.abort();
