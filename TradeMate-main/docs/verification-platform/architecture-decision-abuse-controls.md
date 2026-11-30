@@ -8,15 +8,15 @@
 
 Metadusk Identity's product constraint prohibits persistence: no database, object storage, cache, durable queue, audit store, or other retained operational state. Identity evidence and provider responses must remain transient.
 
-The service currently has process-local rate and concurrency guards and a shared-abuse-control interface. The PR also contains a Cloudflare Durable Object implementation and Wrangler binding that use SQLite-backed Durable Object storage.
+The service has bounded process-local rate and concurrency guards. The shared-abuse-control interface has been removed. A recursive inspection of the current PR branch found no Metadusk Durable Object implementation, Wrangler manifest or Worker binding; the Cloudflare account preflight also found no Metadusk Durable Object namespace.
 
 A fleet-wide quota or concurrency lease requires a shared, mutable coordination point. A replay nonce registry also requires remembering previously seen nonces for at least the replay window. Those functions cannot be implemented reliably across independent instances using only per-process volatile memory.
 
 ## Decision boundary
 
-The Cloudflare Durable Object SQLite implementation is **not approved for deployment** under the current no-persistence requirement. Its contents are operational metadata rather than identity evidence, but that distinction does not make SQLite non-persistent.
+Any SQLite-backed Durable Object or other shared persistent coordination service is **prohibited** under the accepted no-persistence requirement. Operational counters and leases are still persistent state even when they contain no identity evidence.
 
-Do not create a Durable Object namespace, deploy the Worker, provision its HMAC secret, add production bindings, or enable the production verification route until an explicit architecture decision is recorded.
+Do not create a Durable Object namespace, deploy an abuse-control Worker, provision an abuse-control secret, add production bindings, or enable production verification under this decision.
 
 ## Viable choices
 
@@ -26,7 +26,7 @@ Do not create a Durable Object namespace, deploy the Worker, provision its HMAC 
 - Keep bounded process-local limits as defense-in-depth.
 - Do not claim fleet-wide quotas, cross-instance concurrency caps, or durable replay prevention.
 - Either operate a deliberately single-instance service with documented restart/reset characteristics, or keep verification disabled where that limitation is unacceptable.
-- Put coarse network protection in front of the service only if its state/retention model is separately reviewed and explicitly accepted; a vendor-managed rate-limit feature must not be described as stateless merely because Metadusk does not own its storage.
+- Consider only edge protections that do not retain counters, request content or identity data. Vendor-managed rate-limit counters are still state and are not permitted without a new explicit policy decision.
 
 ### Option B — explicitly amend the no-persistence policy for operational control state
 
@@ -47,20 +47,20 @@ Consequences:
 - Do not claim authenticated tenant quotas, cross-instance concurrency caps or durable replay prevention.
 - Stateless JWT validation does not provide immediate token revocation or durable replay prevention; communicate that limitation to integrators.
 - Production verification remains fail-closed/disabled until the product has a reviewed, no-persistence-compatible deployment and abuse-control posture. If a required control cannot be enforced, reject the request or keep the route disabled rather than silently bypassing it.
-- The existing Cloudflare Worker/SQLite-backed Durable Object implementation remains unapproved prototype code and must not be deployed or configured.
+- No Metadusk Cloudflare Worker, Durable Object implementation, Wrangler manifest or Durable Object namespace is present in the inspected branch/account state. Do not add one under Option A.
 - Any future proposal to relax no-persistence requires a new explicit product-owner decision plus legal/privacy and security review; this ADR does not grant that permission.
 
-## Acceptance tests after a decision
+## Acceptance tests for the accepted decision
 
 - prove the selected architecture's documented guarantees under multiple service instances;
 - test process restart, Worker/coordination outage, timeout, capacity exhaustion and partial failure;
 - prove fail-closed behavior for any required control that cannot be enforced;
-- inspect all stored fields and expiry behavior if Option B is selected;
+- verify that no shared store, Durable Object, cache, queue, retained counter or lease implementation is present;
 - run a security review and cost/plan preflight before any deployment.
 
 ## Current evidence
 
 - The service has bounded process-local rate and concurrency controls.
-- The production runtime expects an injected shared control implementation and fails closed if it is absent.
+- The production runtime now rejects all verification POST requests with a dedicated 503 policy error, even if runtime configuration or a test-only shared-control object is supplied.
 - The proposed Cloudflare Worker/DO is not deployed; the account currently has no Durable Object namespaces.
 - No production verification route is enabled.
