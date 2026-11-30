@@ -143,3 +143,40 @@ test('preserves only the safe evidence-validation error type for invalid uploads
       error.message === 'The submitted evidence is invalid or unsupported.',
   );
 });
+
+
+test('provider exception canaries are not written to service console output', async () => {
+  const original = {
+    log: console.log, info: console.info, warn: console.warn, error: console.error,
+  };
+  const captured = [];
+  for (const method of Object.keys(original)) {
+    console[method] = (...args) => captured.push(args.map(String).join(' '));
+  }
+  try {
+    await assert.rejects(
+      executeProviderCheck(mockAdapter(async () => {
+        throw new Error('national-id=12345678901 provider-secret=mock-secret');
+      }), request, context),
+      ProviderExecutionError,
+    );
+  } finally {
+    for (const [method, fn] of Object.entries(original)) console[method] = fn;
+  }
+  assert.deepEqual(captured, []);
+});
+
+test('does not retain caller-owned request data in normalized provider result', async () => {
+  const evidenceRequest = {
+    ...request,
+    evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: 'synthetic-evidence-canary' }],
+  };
+  const result = await executeProviderCheck(mockAdapter(async () => ({
+    ...structuredClone(validResult),
+    metadata: { rawId: 'private-id-canary', nested: { token: 'provider-token-canary' } },
+  })), evidenceRequest, context);
+  const serialized = JSON.stringify(result);
+  assert.equal(serialized.includes('synthetic-evidence-canary'), false);
+  assert.equal(serialized.includes('private-id-canary'), false);
+  assert.equal(serialized.includes('provider-token-canary'), false);
+});
