@@ -67,7 +67,7 @@ function mrzCheck(value) {
 test('rejects a future birth date even with checksum-valid MRZ fields', () => {
   const lines = validSample.split('\\n');
   const second = lines[1].split('');
-  second.splice(13, 6, ...'991231');
+  second.splice(13, 6, ...'261231');
   second[19] = mrzCheck(second.slice(13, 19).join(''));
   second[43] = mrzCheck(
     second.slice(0, 10).join('') + second.slice(13, 20).join('') + second.slice(21, 43).join(''),
