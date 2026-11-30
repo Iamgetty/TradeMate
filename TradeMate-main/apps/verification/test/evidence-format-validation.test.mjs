@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { deflateSync } from 'node:zlib';
 import { hasValidImageContainer } from '../dist/evidence-format-validation.js';
 import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
 
@@ -49,5 +50,84 @@ test('does not accept image bytes under a different media type', () => {
   const png = createSyntheticMrzPng();
   assert.equal(hasValidImageContainer(png, 'image/jpeg'), false);
   assert.equal(hasValidImageContainer(png, 'application/pdf'), false);
+  png.fill(0);
+});
+
+
+function pngCrc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, payload) {
+  const typeBytes = Buffer.from(type, 'ascii');
+  const chunk = Buffer.alloc(12 + payload.length);
+  chunk.writeUInt32BE(payload.length, 0);
+  typeBytes.copy(chunk, 4);
+  payload.copy(chunk, 8);
+  chunk.writeUInt32BE(pngCrc32(chunk.subarray(4, 8 + payload.length)), 8 + payload.length);
+  return chunk;
+}
+
+function createFilteredPng(filterTypes) {
+  const width = 2;
+  const height = filterTypes.length;
+  const bytesPerPixel = 3;
+  const rowBytes = width * bytesPerPixel;
+  const raw = Buffer.alloc(height * (rowBytes + 1));
+  const previous = Buffer.alloc(rowBytes);
+  for (let row = 0; row < height; row += 1) {
+    const pixels = Buffer.from([
+      17 + row * 13, 39 + row * 7, 61 + row * 5,
+      83 + row * 3, 107 + row * 11, 131 + row * 2,
+    ]);
+    const filter = filterTypes[row];
+    const offset = row * (rowBytes + 1);
+    raw[offset] = filter;
+    for (let column = 0; column < rowBytes; column += 1) {
+      const left = column >= bytesPerPixel ? pixels[column - bytesPerPixel] : 0;
+      const above = previous[column];
+      const upperLeft = column >= bytesPerPixel ? previous[column - bytesPerPixel] : 0;
+      const estimate = left + above - upperLeft;
+      const distances = [Math.abs(estimate - left), Math.abs(estimate - above), Math.abs(estimate - upperLeft)];
+      const paeth = distances[0] <= distances[1] && distances[0] <= distances[2]
+        ? left : distances[1] <= distances[2] ? above : upperLeft;
+      const predictor = filter === 1 ? left : filter === 2 ? above
+        : filter === 3 ? Math.floor((left + above) / 2) : filter === 4 ? paeth : 0;
+      raw[offset + 1 + column] = (pixels[column] - predictor + 256) & 0xff;
+    }
+    pixels.copy(previous);
+    pixels.fill(0);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+  raw.fill(0);
+  previous.fill(0);
+  header.fill(0);
+  return png;
+}
+
+test('reconstructs PNG scanlines using all five filter algorithms', () => {
+  const png = createFilteredPng([0, 1, 2, 3, 4]);
+  assert.equal(hasValidImageContainer(png, 'image/png'), true);
+  png.fill(0);
+});
+
+test('rejects PNG scanlines with an out-of-range filter byte', () => {
+  const png = createFilteredPng([0, 1, 5, 3, 4]);
+  assert.equal(hasValidImageContainer(png, 'image/png'), false);
   png.fill(0);
 });
