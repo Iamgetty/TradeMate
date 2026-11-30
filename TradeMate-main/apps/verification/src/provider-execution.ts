@@ -1,6 +1,6 @@
 import { ALLOWED_OUTCOMES, type CreateVerificationRequest, type VerificationCheckResult } from './contracts.js';
 import { assertAdapterSupports, ProviderEvidenceValidationError, type ProviderAdapter, type ProviderVerificationContext } from './provider-adapter.js';
-import { runWithTimeout } from './operation-timeout.js';
+import { OperationAbortedError, runWithTimeout } from './operation-timeout.js';
 
 export const DEFAULT_PROVIDER_CHECK_TIMEOUT_MS = 20_000;
 
@@ -89,6 +89,7 @@ export async function executeProviderCheck(
   request: CreateVerificationRequest,
   context: ProviderVerificationContext,
   timeoutMs = DEFAULT_PROVIDER_CHECK_TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<VerificationCheckResult> {
   assertAdapterSupports(adapter, request.countryCode, request.kind);
 
@@ -98,7 +99,7 @@ export async function executeProviderCheck(
       await adapter.validateEvidence(request, signal);
       if (signal.aborted) throw new ProviderExecutionError();
       return adapter.verify(request, context, signal);
-    }, timeoutMs, clearProviderOutput);
+    }, timeoutMs, clearProviderOutput, signal);
     const result = providerResult as VerificationCheckResult;
 
     if (
@@ -124,7 +125,7 @@ export async function executeProviderCheck(
       source: { provider: adapter.key },
     };
   } catch (error) {
-    if (error instanceof ProviderExecutionError || error instanceof ProviderEvidenceValidationError) throw error;
+    if (error instanceof OperationAbortedError || error instanceof ProviderExecutionError || error instanceof ProviderEvidenceValidationError) throw error;
     // Provider exceptions can contain credentials, identifiers or raw payloads.
     throw new ProviderExecutionError();
   } finally {
