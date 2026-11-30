@@ -24,10 +24,10 @@
 
 ## 3. Edge and runtime abuse controls
 
-- [x] Product owner decision recorded 2026-11-30: retain strict no-persistence (Option A). No shared persistent tenant rate-limit/fleet-wide concurrency backend is permitted. Keep only bounded process-local controls; do not claim fleet-wide quotas, cross-instance concurrency caps or durable replay prevention. The PR still contains an unapproved SQLite-backed Cloudflare Durable Object prototype and Wrangler manifest; they have **not** been removed, deployed or configured and must remain unused. See `docs/verification-platform/architecture-decision-abuse-controls.md`.
-- [ ] Complete a no-persistence-compatible deployment/abuse-control review and verify fail-closed behavior. Production verification remains disabled until that release gate is satisfied.
-- [ ] Evaluate stateless edge protections (IP/network limits, TLS, WAF and origin restriction) without deploying or enabling persistent shared state. These edge protections alone do not satisfy authenticated tenant quotas or fleet-wide concurrency.
-- [ ] Configure per-tenant and global concurrency ceilings, request deadlines, connection limits and bounded worker pools. The service now has process-local in-flight ceilings (32 global / two per tenant by default); these do not replace distributed edge/gateway controls.
+- [x] Product owner decision recorded 2026-11-30: retain strict no-persistence (Option A). No shared persistent tenant rate-limit/fleet-wide concurrency backend is permitted. Keep only bounded process-local controls; do not claim fleet-wide quotas, cross-instance concurrency caps or durable replay prevention. The shared-abuse-control interface was removed. A recursive inspection of the current PR branch found no Metadusk Durable Object implementation, Wrangler manifest or Worker binding; the Cloudflare account preflight found no Metadusk Durable Object namespace. See `docs/verification-platform/architecture-decision-abuse-controls.md`.
+- [x] Production verification POST requests fail closed with `verification_disabled_by_no_persistence_policy`, regardless of configured runtime or injected shared-control objects. This is an intentional product gate, not a temporary backend outage.
+- [ ] Evaluate network protections such as TLS, strict request framing and origin restriction. Do not enable vendor-managed rate counters or retained WAF/request telemetry unless the product owner explicitly changes the no-persistence decision.
+- [x] Retain process-local in-flight ceilings (32 global / two per tenant by default), request deadlines, connection limits and bounded worker pools as defense-in-depth only. They reset on restart and do not provide fleet-wide ceilings.
 - [ ] Enforce request-body, evidence-count, per-file and aggregate byte limits at the edge and again in the service.
 - [ ] Reject unsupported media types and malformed encodings before expensive parsing or provider calls.
 - [x] Enforce a 20-second provider-check deadline and 12-second per-native-stage deadline using AbortSignal; late provider/native results are best-effort scrubbed. Adapters must honor cancellation because a timed-out promise cannot forcibly stop non-cooperative third-party code.
@@ -36,7 +36,7 @@
 - [x] Run JPEG/PNG structural preflight, bounded PNG decompression and PDF.js 6.5.438 document parsing in a disposable child OS process. Only media type and evidence bytes cross IPC; stdout is capped, stderr discarded, the parent enforces a 3-second deadline/SIGKILL, the child V8 heap is capped at 128 MiB, and no more than two parser children run concurrently per service process. PDF parsing rejects JavaScript actions, attachments and interactive forms; page count, operator count and text-item count are bounded. Approved provider adapters must still perform provider-specific decoding and document authenticity checks.
 - [ ] Add/verify container/cgroup resource limits for parser-specific CPU/native-memory, complete format decoding, malformed/polyglot/decompression-bomb tests and adversarial process-kill/load tests.
 - [ ] Confirm worker/process termination and memory-pressure behavior under adversarial and peak-load tests.
-- [ ] Add abuse alerts using aggregate counters only; prohibit identity attributes, evidence, token values and provider payloads as metric dimensions.
+- [ ] Do not add persistent abuse counters, abuse-event records, tenant-level history or metrics that retain request/identity data. Any non-retained operational signal requires a separate privacy/security review.
 - [ ] Validate that 4xx/5xx responses, access logs, WAF events and edge diagnostics do not capture request bodies or sensitive headers.
 
 ## 4. Provider and evidence safety
@@ -77,8 +77,8 @@
 - [ ] Apply equivalent or stricter cgroup/container resource limits in the selected AWS runtime and validate peak RSS, native/WASM memory and kill/recovery behavior under adversarial load. CI limits do not automatically configure production.
 - [ ] Build and smoke-test the non-publishing service container in CI with a non-root user, read-only filesystem, bounded tmpfs, CPU/memory limits, health/readiness and catalogue checks; verify the unconfigured verification endpoint fails closed. The Dockerfile and smoke job are engineering artifacts only, not a deployment.
 - [ ] Restrict outbound traffic to approved issuer/JWKS and contracted provider endpoints; review DNS, TLS and egress allowlists.
-- [ ] Use Cloudflare only for approved edge controls (TLS, WAF/rate limits, request-size limits and routing); do not enable body capture, caching or analytics that collect identity payloads.
-- [ ] Verify Cloudflare cache bypass for all verification endpoints and confirm no response or request evidence is cached.
+- [ ] Do not add Metadusk-specific Cloudflare Workers, Durable Objects, bindings, secrets, rate-limit rules or routing under Option A. Any future edge feature must be proven not to retain counters, request content or identity data and separately approved.
+- [ ] If Cloudflare is ever approved for Metadusk traffic, verify cache bypass and prove no request or response evidence is cached or retained before use.
 - [ ] Separate staging and production accounts/credentials and prevent staging tokens/providers from authorizing production routes.
 - [ ] Do not deploy through Render. No Render resources or deployment path are part of this plan.
 
