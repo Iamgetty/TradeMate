@@ -1,5 +1,5 @@
 import type { CreateVerificationRequest, VerificationEvidence } from './contracts.js';
-import { hasValidImageContainer } from './evidence-format-validation.js';
+import { validateEvidenceInIsolatedProcess, EvidenceParserUnavailableError } from './evidence-validation-process.js';
 
 export class VerificationRequestValidationError extends Error {
   constructor() {
@@ -68,16 +68,14 @@ function decodedBase64Length(value: string): number | null {
 function hasDeclaredFileSignature(value: string, mediaType: string): boolean {
   const decodedLength = decodedBase64Length(value);
   if (decodedLength === null || decodedLength < 1 || decodedLength > MAX_EVIDENCE_BYTES) return false;
-  // JPEG and PNG are structurally checked with bounded parsers, including
-  // dimensions, segment/chunk boundaries, PNG CRCs and bounded decompression.
-  // PDF receives only an early header check here; adapters must fully parse it.
-  if (mediaType === 'image/jpeg' || mediaType === 'image/png') {
-    return hasValidImageContainer(Buffer.from(value, 'base64'), mediaType);
+  // Cheap signature screening only. All structural image checks and bounded
+  // decompression run in a disposable child process, never on the API event loop.
+  const prefix = Buffer.from(value.slice(0, 24), 'base64');
+  if (mediaType === 'image/png') {
+    return prefix.length >= 8 && prefix.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   }
-  if (mediaType === 'application/pdf') {
-    const prefix = Buffer.from(value.slice(0, 24), 'base64');
-    return prefix.length >= 5 && prefix.subarray(0, 5).toString('ascii') === '%PDF-';
-  }
+  if (mediaType === 'image/jpeg') return prefix.length >= 3 && prefix[0] === 0xff && prefix[1] === 0xd8 && prefix[2] === 0xff;
+  if (mediaType === 'application/pdf') return prefix.length >= 5 && prefix.subarray(0, 5).toString('ascii') === '%PDF-';
   return false;
 }
 
@@ -98,11 +96,12 @@ function validEvidence(value: unknown): value is VerificationEvidence {
  * Evidence stays as base64 text in the request lifecycle; this module never
  * writes it to disk, logs it, or returns it as part of a verification result.
  */
-export function validateCreateVerificationRequest(
+export async function validateCreateVerificationRequest(
   value: unknown,
   now: Date = new Date(),
   productId?: string,
-): CreateVerificationRequest {
+  signal?: AbortSignal,
+): Promise<CreateVerificationRequest> {
   if (!plainRecord(value) ||
       !hasOnlyKeys(value, ['kind', 'countryCode', 'subject', 'consent', 'evidence']) ||
       typeof value.kind !== 'string' || !KINDS.has(value.kind) ||
@@ -129,6 +128,7 @@ export function validateCreateVerificationRequest(
   }
 
   const evidence = value.evidence as VerificationEvidence[];
+  await validateEvidenceInIsolatedProcess(evidence, signal);
   const seen = new Set<string>();
   let totalBytes = 0;
   for (const item of evidence) {
