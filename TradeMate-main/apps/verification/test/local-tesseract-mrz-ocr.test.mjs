@@ -65,6 +65,19 @@ test('rejects PDF input before creating an OCR worker', async () => {
   assert.equal(created, false);
 });
 
+test('rejects JPEGs without a complete scan and PNGs without chunk termination before OCR', async () => {
+  let created = 0;
+  const extractor = createLocalTesseractMrzExtractor(async () => {
+    created += 1;
+    throw new Error('worker should not be created');
+  });
+  const incompleteJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x10, 0x00, 0x10, 0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xff, 0xd9]);
+  const incompletePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x10]);
+  assert.equal(await extractor(request('image/jpeg', incompleteJpeg)), null);
+  assert.equal(await extractor(request('image/png', incompletePng)), null);
+  assert.equal(created, 0);
+});
+
 test('rejects malformed or oversized image dimensions before creating a worker', async () => {
   let created = false;
   const extractor = createLocalTesseractMrzExtractor(async () => {
