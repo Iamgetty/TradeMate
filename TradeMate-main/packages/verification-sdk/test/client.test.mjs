@@ -86,6 +86,19 @@ test('does not retry transport failures', async () => {
 });
 
 
+test('bounds access-token provider wait time and never starts the API request after timeout', async () => {
+  let fetchCalls = 0;
+  const client = new MetaduskIdentityClient({
+    baseUrl: 'https://identity.example.test',
+    timeoutMs: 1_000,
+    getAccessToken: () => new Promise(() => {}),
+    fetcher: async () => { fetchCalls += 1; throw new Error('fetch must not be called'); },
+  });
+  await assert.rejects(() => client.listProducts(), error =>
+    error instanceof MetaduskIdentityError && error.code === 'token_provider_error');
+  assert.equal(fetchCalls, 0);
+});
+
 test('sanitizes access-token provider exceptions', async () => {
   const secret = 'issuer-secret-canary-8f21';
   const client = new MetaduskIdentityClient({
