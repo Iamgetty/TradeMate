@@ -8,6 +8,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { CreateVerificationRequest } from './contracts.js';
 import { createTd3MrzValidationStage, type MrzTextExtractor } from './native-mrz-stage.js';
 import type { NativeVerificationStage } from './native-verification-pipeline.js';
+import { OperationAbortedError } from './operation-timeout.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_BASE64_LENGTH = 4 * Math.ceil(MAX_IMAGE_BYTES / 3);
@@ -301,7 +302,8 @@ export function createLocalTesseractMrzExtractor(
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > OCR_TIMEOUT_MS) {
     throw new RangeError('OCR timeout must be between 1 and 10000 milliseconds.');
   }
-  return async (request: CreateVerificationRequest): Promise<string | null> => {
+  return async (request: CreateVerificationRequest, signal?: AbortSignal): Promise<string | null> => {
+    if (signal?.aborted) throw new OperationAbortedError();
     const evidence = request.evidence.find(item => item.type === 'government_id_front');
     if (!evidence || (evidence.mediaType !== 'image/jpeg' && evidence.mediaType !== 'image/png') ||
         typeof evidence.data !== 'string' || evidence.data.length === 0 ||
@@ -321,6 +323,15 @@ export function createLocalTesseractMrzExtractor(
     let worker: LocalOcrWorker | undefined;
     let timedOut = false;
     let termination: Promise<void> | undefined;
+    let rejectAbort: (error: Error) => void = () => undefined;
+    const abortPromise = new Promise<never>((_resolve, reject) => { rejectAbort = reject; });
+    const onAbort = () => {
+      if (timedOut) return;
+      timedOut = true;
+      void terminateWorker();
+      rejectAbort(new OperationAbortedError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
     const terminateWorker = (): Promise<void> => {
       if (!worker) return Promise.resolve();
       if (!termination) {
@@ -337,11 +348,13 @@ export function createLocalTesseractMrzExtractor(
         worker = await createWorkerForRequest();
         if (timedOut) {
           await terminateWorker();
+          if (signal?.aborted) throw new OperationAbortedError();
           throw new Error('OCR timeout');
         }
         await worker.setParameters?.({ tessedit_char_whitelist: MRZ_WHITELIST });
         if (timedOut) {
           await terminateWorker();
+          if (signal?.aborted) throw new OperationAbortedError();
           throw new Error('OCR timeout');
         }
         const top = Math.floor(dimensions.height * 0.6);
@@ -358,16 +371,19 @@ export function createLocalTesseractMrzExtractor(
             reject(new Error('OCR timeout'));
           }, timeoutMs);
         }),
+        abortPromise,
       ]);
       const text = result?.data?.text;
       if (typeof text !== 'string' || text.length === 0 || text.length > MAX_OCR_TEXT_LENGTH) return null;
       const lines = text.replace(/\r/g, '').split('\n').map(line => line.replace(/\s/g, '').toUpperCase()).filter(Boolean);
       if (lines.length !== 2 || lines.some(line => line.length !== 44 || !/^[A-Z0-9<]+$/.test(line))) return null;
       return lines.join('\n');
-    } catch {
+    } catch (error) {
+      if (error instanceof OperationAbortedError) throw error;
       return null;
     } finally {
       if (timeout) clearTimeout(timeout);
+      signal?.removeEventListener('abort', onAbort);
       image.fill(0);
       await terminateWorker();
     }
@@ -396,7 +412,8 @@ export function createIsolatedLocalTesseractMrzExtractor(
     throw new RangeError('OCR process timeout must be between 1 and 12000 milliseconds.');
   }
   const childPath = fileURLToPath(new URL('./local-tesseract-mrz-ocr-child.js', import.meta.url));
-  return async request => {
+  return async (request, signal) => {
+    if (signal?.aborted) throw new OperationAbortedError();
     const evidence = request.evidence.find(item => item.type === 'government_id_front');
     if (!evidence || (evidence.mediaType !== 'image/jpeg' && evidence.mediaType !== 'image/png') ||
         typeof evidence.data !== 'string' || evidence.data.length === 0 ||
@@ -404,10 +421,11 @@ export function createIsolatedLocalTesseractMrzExtractor(
         !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(evidence.data)) return null;
     const payload = Buffer.from(JSON.stringify({ mediaType: evidence.mediaType, data: evidence.data }), 'utf8');
     if (payload.length > MAX_CHILD_INPUT_BYTES) { payload.fill(0); return null; }
-    return await new Promise<string | null>(resolveResult => {
+    return await new Promise<string | null>((resolveResult, rejectResult) => {
       let settled = false;
       let output = '';
       let outputBytes = 0;
+      let deadline: ReturnType<typeof setTimeout> | undefined;
       const child = spawn(process.execPath, ['--max-old-space-size=256', childPath], {
         stdio: ['pipe', 'pipe', 'ignore'],
         windowsHide: true,
@@ -418,15 +436,21 @@ export function createIsolatedLocalTesseractMrzExtractor(
           METADUSK_OCR_MANIFEST_SHA256: runtimeAssets.manifestSha256,
         },
       });
-      const finish = (value: string | null, kill = false) => {
+      const finish = (value: string | null, kill = false, error?: Error) => {
         if (settled) return;
         settled = true;
-        clearTimeout(deadline);
-        if (kill) payload.fill(0);
+        if (deadline) clearTimeout(deadline);
+        signal?.removeEventListener('abort', onAbort);
+        payload.fill(0);
+        output = '';
         if (kill && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-        resolveResult(value);
+        if (error) rejectResult(error);
+        else resolveResult(value);
       };
-      const deadline = setTimeout(() => finish(null, true), timeoutMs);
+      const onAbort = () => finish(null, true, new OperationAbortedError());
+      signal?.addEventListener('abort', onAbort, { once: true });
+      if (signal?.aborted) { onAbort(); return; }
+      deadline = setTimeout(() => finish(null, true), timeoutMs);
       child.stdout.on('data', (chunk: Buffer) => {
         outputBytes += chunk.length;
         if (outputBytes > MAX_CHILD_OUTPUT_BYTES) {
