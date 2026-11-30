@@ -80,6 +80,26 @@ test('verification readiness requires a currently effective approved route and c
   }
 });
 
+test('production verification readiness remains blocked by the no-persistence release gate', async () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  const server = createVerificationServer(approvedRuntime());
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/health/verification-ready`);
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.status, 'not_ready');
+    assert.equal(body.checks.releasePolicy, 'blocked_no_persistence');
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
 test('product catalogue exposes independently selectable products', async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/v1/products`);
