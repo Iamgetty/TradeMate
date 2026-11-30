@@ -141,39 +141,82 @@ export async function verifyLocalTesseractRuntimeAssets(
   }
 }
 
-function readImageDimensions(image: Buffer, mediaType: string): { width: number; height: number } | null {
+function readPngDimensions(image: Buffer): { width: number; height: number } | null {
+  if (image.length < 45 || !image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return null;
+  let offset = 8;
   let width = 0;
   let height = 0;
-  if (mediaType === 'image/png') {
-    if (image.length < 24 || image.subarray(12, 16).toString('ascii') !== 'IHDR') return null;
-    width = image.readUInt32BE(16);
-    height = image.readUInt32BE(20);
-  } else {
-    if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8) return null;
-    let offset = 2;
-    while (offset + 4 <= image.length) {
-      if (image[offset] !== 0xff) return null;
-      while (offset < image.length && image[offset] === 0xff) offset++;
-      if (offset >= image.length) return null;
-      const marker = image[offset++]!;
-      if (marker === 0xd9 || marker === 0xda) break;
-      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-      if (offset + 2 > image.length) return null;
-      const segmentLength = image.readUInt16BE(offset);
-      if (segmentLength < 2 || offset + segmentLength > image.length) return null;
-      const isStartOfFrame = [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker);
-      if (isStartOfFrame) {
-        if (segmentLength < 8) return null;
-        height = image.readUInt16BE(offset + 3);
-        width = image.readUInt16BE(offset + 5);
-        break;
-      }
-      offset += segmentLength;
+  let seenHeader = false;
+  let seenData = false;
+  let seenEnd = false;
+  while (offset + 12 <= image.length) {
+    const length = image.readUInt32BE(offset);
+    const type = image.subarray(offset + 4, offset + 8).toString('ascii');
+    const end = offset + 12 + length;
+    if (end > image.length || end < offset) return null;
+    if (!/^[A-Z]{4}$/.test(type)) return null;
+    if (!seenHeader) {
+      if (type !== 'IHDR' || length !== 13) return null;
+      width = image.readUInt32BE(offset + 8);
+      height = image.readUInt32BE(offset + 12);
+      seenHeader = true;
+    } else if (type === 'IHDR') return null;
+    if (type === 'IDAT') {
+      if (length === 0) return null;
+      seenData = true;
     }
+    if (type === 'IEND') {
+      if (length !== 0 || !seenData) return null;
+      seenEnd = true;
+      offset = end;
+      break;
+    }
+    offset = end;
   }
-  if (width <= 0 || height <= 0 || width > MAX_IMAGE_DIMENSION ||
-      height > MAX_IMAGE_DIMENSION || width * height > MAX_IMAGE_PIXELS) return null;
+  if (!seenEnd || offset !== image.length) return null;
   return { width, height };
+}
+
+function readJpegDimensions(image: Buffer): { width: number; height: number } | null {
+  if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8 || image[image.length - 2] !== 0xff || image[image.length - 1] !== 0xd9) return null;
+  let offset = 2;
+  let width = 0;
+  let height = 0;
+  let seenScan = false;
+  while (offset + 4 <= image.length) {
+    if (image[offset] !== 0xff) return null;
+    while (offset < image.length && image[offset] === 0xff) offset++;
+    if (offset >= image.length) return null;
+    const marker = image[offset++]!;
+    if (marker === 0xda) {
+      if (offset + 2 > image.length) return null;
+      const scanLength = image.readUInt16BE(offset);
+      if (scanLength < 2 || offset + scanLength > image.length) return null;
+      seenScan = true;
+      break;
+    }
+    if (marker === 0xd9) return null;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > image.length) return null;
+    const segmentLength = image.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > image.length) return null;
+    const isStartOfFrame = [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker);
+    if (isStartOfFrame) {
+      if (segmentLength < 8) return null;
+      height = image.readUInt16BE(offset + 3);
+      width = image.readUInt16BE(offset + 5);
+    }
+    offset += segmentLength;
+  }
+  if (!seenScan || width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
+function readImageDimensions(image: Buffer, mediaType: string): { width: number; height: number } | null {
+  const dimensions = mediaType === 'image/png' ? readPngDimensions(image) : readJpegDimensions(image);
+  if (!dimensions || dimensions.width > MAX_IMAGE_DIMENSION || dimensions.height > MAX_IMAGE_DIMENSION ||
+      dimensions.width * dimensions.height > MAX_IMAGE_PIXELS) return null;
+  return dimensions;
 }
 
 /**
