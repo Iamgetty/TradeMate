@@ -68,6 +68,18 @@ const JWT_BEARER_PATTERN = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
+async function resolveWithTimeout<T>(operation: () => T | Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Access-token provider timed out.')), timeoutMs);
+  });
+  try {
+    return await Promise.race([Promise.resolve().then(operation), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function readBoundedJson(response: Response): Promise<unknown> {
   if (!response.body) throw new Error('Missing response body.');
   const reader = response.body.getReader();
@@ -123,7 +135,7 @@ export class MetaduskIdentityClient {
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let token: string;
     try {
-      token = await this.getAccessToken();
+      token = await resolveWithTimeout(() => this.getAccessToken(), this.timeoutMs);
     } catch {
       // Token-provider exceptions can contain secrets; never propagate them.
       throw new MetaduskIdentityError(0, 'token_provider_error', 'A server-side access token could not be obtained.');
