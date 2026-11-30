@@ -194,7 +194,7 @@ test('production runtime resolves Cloudflare abuse controls from environment at 
   try {
     const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
       method: 'POST',
-      headers: { authorization: 'Bearer a.b.c', 'content-type': 'text/plain' },
+      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
       body: 'ignored',
     });
     assert.equal(response.status, 400);
