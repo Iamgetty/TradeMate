@@ -33,7 +33,7 @@ export interface VerificationServerRuntime {
   nativeVerificationStages?: readonly NativeVerificationStage[];
   /** Owner/security-approved, independently evaluated engine records; mandatory when native engines run in production. */
   nativeEngineQualifications?: readonly EngineQualificationRecord[];
-  /** Process-local controls only; this mode makes no fleet-wide quota or replay-prevention guarantee. */
+  /** Process-local controls only; no fleet-wide quota or replay-prevention guarantee. */
   abuseControlMode?: 'process-local-single-instance';
   /** Optional process-local in-flight limiter; it is never shared across processes. */
   concurrencyLimiter?: StatelessTenantConcurrencyLimiter;
