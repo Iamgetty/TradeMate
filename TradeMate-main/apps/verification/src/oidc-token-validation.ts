@@ -1,4 +1,5 @@
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
+import { isIP } from 'node:net';
 
 export interface OidcIssuerConfiguration { issuer: string; audience: string; jwksUri: string }
 export interface ValidatedOidcIdentity {
@@ -40,8 +41,13 @@ function parse<T>(segment: string): T {
   catch { throw new OidcTokenValidationError(); }
 }
 function secureUrl(value: string): boolean {
-  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && !url.hash && !url.search; }
-  catch { return false; }
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.replace(/^\\[|\\]$/g, '').toLowerCase();
+    return url.protocol === 'https:' && !url.username && !url.password && !url.hash && !url.search &&
+      hostname.length > 0 && isIP(hostname) === 0 && hostname !== 'localhost' &&
+      !hostname.endsWith('.localhost') && !hostname.endsWith('.local') && !hostname.endsWith('.internal');
+  } catch { return false; }
 }
 function hasAudience(value: string | string[], expected: string): boolean {
   return typeof value === 'string' ? value === expected :
