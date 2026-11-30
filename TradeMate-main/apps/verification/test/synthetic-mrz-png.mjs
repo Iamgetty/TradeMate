@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 
 const lines = [
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<<<<<<<<',
+  'A'.repeat(44),
+  '1'.repeat(44),
 ];
 
 /**
@@ -24,7 +24,7 @@ export function createSyntheticMrzPng(variant = 'baseline') {
     '-pointsize', '32',
     '-fill', 'black',
     '-annotate', '+50+230', lines[0],
-    '-annotate', '+50+272', lines[1],
+    '-annotate', '+50+282', lines[1],
     '-depth', '8',
     '-type', 'Grayscale',
     ...transforms[variant],
