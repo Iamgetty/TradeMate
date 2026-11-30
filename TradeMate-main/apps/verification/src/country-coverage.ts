@@ -73,6 +73,12 @@ function isCanonicalUtcTimestamp(value: unknown): value is string {
     new Date(value).toISOString() === value;
 }
 
+export function isCoverageReviewCurrent(reviewedAt: string, now: Date): boolean {
+  const reviewed = Date.parse(reviewedAt);
+  return isCanonicalUtcTimestamp(reviewedAt) && Number.isFinite(now.getTime()) &&
+    reviewed <= now.getTime() && now.getTime() - reviewed <= MAX_COVERAGE_REVIEW_AGE_MS;
+}
+
 export function isAfricanCountryCode(value: string): value is AfricanCountryCode {
   return (AFRICAN_ISO2_CODES as readonly string[]).includes(value);
 }
