@@ -36,7 +36,6 @@ async function validatePdf(bytes: Buffer): Promise<boolean> {
   try {
     task = getDocument({
       data: new Uint8Array(bytes),
-      isEvalSupported: false,
       useSystemFonts: false,
       disableFontFace: true,
       stopAtErrors: true,
@@ -46,12 +45,13 @@ async function validatePdf(bytes: Buffer): Promise<boolean> {
     const document = await task.promise;
     if (document.numPages < 1 || document.numPages > MAX_PDF_PAGES) return false;
 
-    const [actions, attachments, fields] = await Promise.all([
+    const [actions, attachments, fields, openAction] = await Promise.all([
       document.getJSActions(),
       document.getAttachments(),
       document.getFieldObjects(),
+      document.getOpenAction(),
     ]);
-    if (hasEntries(actions) || hasEntries(attachments) || hasEntries(fields)) return false;
+    if (hasEntries(actions) || hasEntries(attachments) || hasEntries(fields) || hasEntries(openAction)) return false;
 
     let totalOperators = 0;
     let totalTextItems = 0;
