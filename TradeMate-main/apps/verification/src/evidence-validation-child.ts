@@ -6,10 +6,10 @@ function hasRequiredProcessLimits(): boolean {
   try {
     const limits = readFileSync('/proc/self/limits', 'utf8');
     return [
-      /^Max cpu time\\s+2\\s+2\\s+seconds\\s*$/m,
-      /^Max file size\\s+0\\s+0\\s+bytes\\s*$/m,
-      /^Max open files\\s+64\\s+64\\s+files\\s*$/m,
-      /^Max core file size\\s+0\\s+0\\s+bytes\\s*$/m,
+      /^Max cpu time\s+2\s+2\s+seconds\s*$/m,
+      /^Max file size\s+0\s+0\s+bytes\s*$/m,
+      /^Max open files\s+64\s+64\s+files\s*$/m,
+      /^Max core file size\s+0\s+0\s+bytes\s*$/m,
     ].every((pattern) => pattern.test(limits));
   } catch {
     return false;
