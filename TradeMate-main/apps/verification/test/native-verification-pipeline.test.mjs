@@ -33,7 +33,12 @@ test('requires all four native stages and returns normalized independent check r
   assert.deepEqual(results.map(r => r.check), ['government_id', 'individual_identity', 'face_match', 'liveness']);
   assert.ok(results.every(r => r.outcome === 'verified' && r.source.provider === 'metadusk-native'));
   assert.equal(request.subject.reference, '');
-  assert.ok(request.evidence.every(e => e.data === ''));
+  assert.equal(request.subject.type, '');
+  assert.equal(request.kind, '');
+  assert.equal(request.countryCode, '');
+  assert.equal(request.consent.capturedAt, '');
+  assert.equal(request.consent.noticeVersion, '');
+  assert.ok(request.evidence.every(e => e.type === '' && e.mediaType === '' && e.data === ''));
 });
 
 test('aggregates conservatively: negative and review/inconclusive outcomes cannot become a pass', () => {
