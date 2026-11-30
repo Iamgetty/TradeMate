@@ -9,7 +9,7 @@ const metricSets = {
   face_match: { falseMatchRate: 0.001, falseMatchUpper95: 0.002, falseNonMatchRate: 0.02, falseNonMatchUpper95: 0.03 },
   liveness: { apcer: 0.01, apcerUpper95: 0.02, bpcer: 0.02, bpcerUpper95: 0.03 },
 };
-const makeStages = () => keys.map(key => ({ key, engineId: key + '-engine', engineVersion: '1.2.3', run: async () => ({ outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }) }));
+const makeStages = () => keys.map(key => ({ key, engineId: key + '-engine', engineVersion: '1.2.3', artifactSha256: 'a'.repeat(64), run: async () => ({ outcome: 'inconclusive', reasonCodes: ['SOURCE_UNAVAILABLE'] }) }));
 const makeRecords = () => keys.map(stage => ({
   stage, engineId: stage + '-engine', engineVersion: '1.2.3', artifactSha256: 'a'.repeat(64),
   decision: 'qualified', corpusClass: 'lawful_representative_independent', commercialUseApproved: true,
