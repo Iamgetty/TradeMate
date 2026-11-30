@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { executeStatelessVerification } from '../dist/stateless-verification.js';
 import { CoverageUnavailableError } from '../dist/country-coverage.js';
 import { VerificationRequestValidationError } from '../dist/request-validation.js';
+import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
+
+const validPng = createSyntheticMrzPng().toString('base64');
 
 const fixed = new Date('2026-11-29T10:00:00.000Z');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
@@ -22,7 +25,7 @@ test.beforeEach(() => {
     kind: 'government_id', countryCode: 'NG',
     subject: { reference: 'integrator-customer-reference', type: 'individual' },
     consent: { captured: true, capturedAt: '2026-11-29T09:59:00.000Z', noticeVersion: 'notice-v1' },
-    evidence: [{ type: 'government_id_front', mediaType: 'image/jpeg', data: '/9j/4A==' }],
+    evidence: [{ type: 'government_id_front', mediaType: 'application/pdf', data: 'JVBERi0=' }],
   };
 });
 
@@ -96,7 +99,7 @@ test('fails closed when country/product coverage is not live', async () => {
 
 test('native verification cannot bypass the live country/product approval gate', async () => {
   request.kind = 'face_match';
-  request.evidence.push({ type: 'selfie', mediaType: 'image/jpeg', data: '/9j/4A==' });
+  request.evidence.push({ type: 'selfie', mediaType: 'image/png', data: validPng });
   let stageCalls = 0;
   const nativeVerificationStages = ['document_detection', 'document_authenticity', 'face_match', 'liveness'].map(key => ({
     key,
