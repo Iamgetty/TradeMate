@@ -219,11 +219,10 @@ export class MetaduskAbuseControlDurableObject {
       this.state.storage.list<RateRecord>({ prefix: 'rate:' }),
       this.state.storage.list<{ expiresAt: number }>({ prefix: 'nonce:' }),
     ]);
-    const expiries = [
-      ...[...leases.values()].map(item => item.expiresAt),
-      ...[...rates.values()].map(item => item.expiresAt),
-      ...[...nonces.values()].map(item => item.expiresAt),
-    ];
-    if (expiries.length) await this.state.storage.setAlarm(Math.min(...expiries));
+    let earliestExpiry = Number.POSITIVE_INFINITY;
+    for (const item of leases.values()) earliestExpiry = Math.min(earliestExpiry, item.expiresAt);
+    for (const item of rates.values()) earliestExpiry = Math.min(earliestExpiry, item.expiresAt);
+    for (const item of nonces.values()) earliestExpiry = Math.min(earliestExpiry, item.expiresAt);
+    if (Number.isFinite(earliestExpiry)) await this.state.storage.setAlarm(earliestExpiry);
   }
 }
