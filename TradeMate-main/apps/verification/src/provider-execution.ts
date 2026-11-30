@@ -96,8 +96,9 @@ export async function executeProviderCheck(
   let providerResult: unknown;
   try {
     providerResult = await runWithTimeout(async (signal) => {
+      if (signal.aborted) throw new OperationAbortedError();
       await adapter.validateEvidence(request, signal);
-      if (signal.aborted) throw new ProviderExecutionError();
+      if (signal.aborted) throw new OperationAbortedError();
       return adapter.verify(request, context, signal);
     }, timeoutMs, clearProviderOutput, signal);
     const result = providerResult as VerificationCheckResult;
