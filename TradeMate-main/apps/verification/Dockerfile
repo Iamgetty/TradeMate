@@ -1,6 +1,7 @@
 # Build TypeScript and a tiny, purpose-built parser resource-limit launcher.
-FROM node:24.22.1-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea AS build
+FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS build
 WORKDIR /workspace/apps/verification
+RUN test "$(node --version)" = "v24.22.3"
 COPY apps/verification/package.json apps/verification/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY apps/verification/tsconfig.json ./tsconfig.json
@@ -15,14 +16,15 @@ RUN npm run build \
   && rm -rf /var/lib/apt/lists/*
 
 # Install production dependencies in a disposable build stage; npm is not shipped.
-FROM node:24.22.1-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea AS deps
+FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS deps
 WORKDIR /app/apps/verification
+RUN test "$(node --version)" = "v24.22.3"
 COPY apps/verification/package.json apps/verification/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
   && npm cache clean --force
 
 # Runtime contains only Node, app code, production dependencies and the rlimit launcher.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9eeb7f5887d0e239e78264b06f7f11d2e14be534050481803a9e4728fcdd278e AS runtime
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9fc11f6ee65993285c0fe3c4c9bbc4fd275fd4470572f58834ce490df91056e3 AS runtime
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 NODE_OPTIONS=--max-old-space-size=256 METADUSK_PARSER_LAUNCHER=/app/evidence-parser-launcher
 WORKDIR /app/apps/verification
 COPY --from=deps /app/apps/verification/node_modules ./node_modules
