@@ -3,7 +3,7 @@
  * personal data. Extra objects are explicit so tests can model active content,
  * forms and embedded files without checking in opaque binary samples.
  */
-export function createSyntheticPdf({ catalogExtra = '', pageCount = 1, extraObjects = [] } = {}) {
+export function createSyntheticPdf({ catalogExtra = '', pageCount = 1, pageExtra = '', extraObjects = [] } = {}) {
   if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 30) {
     throw new RangeError('Synthetic PDF pageCount must be between 1 and 30.');
   }

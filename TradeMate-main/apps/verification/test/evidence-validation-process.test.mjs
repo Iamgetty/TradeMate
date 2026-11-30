@@ -115,8 +115,9 @@ test('rejects PDF additional JavaScript action dictionaries', async () => {
 
 test('rejects interactive PDF form fields', async () => {
   const interactiveForm = createSyntheticPdf({
-    catalogExtra: ' /AcroForm << /Fields [5 0 R] >>',
-    extraObjects: ['5 0 obj\n<< /FT /Tx /T (synthetic-field) /V (synthetic-value) >>\nendobj\n'],
+    catalogExtra: ' /AcroForm << /Fields [5 0 R] /NeedAppearances true /DA (/Helv 12 Tf 0 g) >>',
+    pageExtra: ' /Annots [5 0 R]',
+    extraObjects: ['5 0 obj\n<< /Type /Annot /Subtype /Widget /FT /Tx /T (synthetic-field) /Rect [10 10 100 30] /P 3 0 R /V (synthetic-value) >>\nendobj\n'],
   });
   try {
     assert.equal(await validateEvidenceInIsolatedProcess([
