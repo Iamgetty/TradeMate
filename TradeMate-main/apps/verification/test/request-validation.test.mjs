@@ -81,7 +81,7 @@ test('accepts the initial biometric and KYB evidence shapes only for their match
     kind: 'face_match',
     evidence: [
       { type: 'government_id_front', mediaType: 'application/pdf', data: validPdf },
-      { type: 'selfie', mediaType: 'image/png', data: validPng },
+      { type: 'selfie', mediaType: 'image/png', data: validPdf },
     ],
   }, now, 'biometric');
   assert.equal(faceMatch.kind, 'face_match');
