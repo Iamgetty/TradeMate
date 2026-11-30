@@ -18,6 +18,7 @@ export interface StatelessVerificationOptions {
   nativeVerificationStages?: readonly NativeVerificationStage[];
   nativeEngineQualifications?: readonly EngineQualificationRecord[];
   now?: () => Date;
+  signal?: AbortSignal;
 }
 
 /**
@@ -85,7 +86,7 @@ export async function executeStatelessVerification(
         assertEngineQualificationScope(options.nativeEngineQualifications ?? [], request.countryCode, options.productId,
           request.evidence.map(item => item.type));
       }
-      const checks = await executeNativeVerificationPipeline(request, options.nativeVerificationStages, now);
+      const checks = await executeNativeVerificationPipeline(request, options.nativeVerificationStages, now, undefined, options.signal);
       const completedAt = now();
       if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {
         throw new TypeError('The request clock is invalid.');
@@ -110,7 +111,7 @@ export async function executeStatelessVerification(
       verificationId,
       policyVersion: route.coverage.policyVersion,
       requestedAt: createdAt.toISOString(),
-    });
+    }, undefined, options.signal);
     const completedAt = now();
     if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {
       throw new TypeError('The request clock is invalid.');
