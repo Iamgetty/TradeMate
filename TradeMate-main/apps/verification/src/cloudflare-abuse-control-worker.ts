@@ -18,6 +18,7 @@ interface RateRecord { windowStart: number; count: number; expiresAt: number }
 const WINDOW_MS = 60_000;
 const LEASE_TTL_MS = 130_000;
 const MAX_RATE_KEYS = 10_000;
+const MAX_NONCE_KEYS = 50_000;
 const GLOBAL_LIMIT = 32;
 const TENANT_LIMIT = 2;
 const encoder = new TextEncoder();
@@ -114,7 +115,10 @@ export class MetaduskAbuseControlDurableObject {
     const outcome = await this.state.storage.transaction(async txn => {
       const nonceKey = `nonce:${nonce}`;
       if (await txn.get(nonceKey)) return { replay: true as const };
+      const nonceCount = await txn.get<number>('counter:nonces') ?? 0;
+      if (nonceCount >= MAX_NONCE_KEYS) return { nonceCapacity: true as const };
       await txn.put(nonceKey, { expiresAt: now + 60_000 });
+      await txn.put('counter:nonces', nonceCount + 1);
       if (path === '/v1/consume') {
         if (typeof body.tenantId !== 'string' || body.tenantId.length < 1 || body.tenantId.length > 256 ||
             typeof body.productId !== 'string' || !/^[a-z][a-z0-9-]{1,63}$/.test(body.productId)) return { invalid: true as const };
@@ -163,9 +167,9 @@ export class MetaduskAbuseControlDurableObject {
       return { invalid: true as const };
     });
     if ('replay' in outcome) return json({ error: 'replay' }, 409);
-    await this.scheduleNextAlarm();
+    await this.scheduleSweepAlarm();
     if ('invalid' in outcome) return json({ error: 'invalid_request' }, 400);
-    if ('saturated' in outcome) return json({ error: 'capacity_exhausted' }, 503);
+    if ('saturated' in outcome || 'nonceCapacity' in outcome) return json({ error: 'capacity_exhausted' }, 503);
     return json(outcome);
   }
 
@@ -185,12 +189,31 @@ export class MetaduskAbuseControlDurableObject {
       const rates = await txn.list<RateRecord>({ prefix: 'rate:' });
       for (const [key, value] of rates) if (value.expiresAt <= now) await txn.delete(key);
       const nonces = await txn.list<{ expiresAt: number }>({ prefix: 'nonce:' });
-      for (const [key, value] of nonces) if (value.expiresAt <= now) await txn.delete(key);
+      let removedNonces = 0;
+      for (const [key, value] of nonces) {
+        if (value.expiresAt > now) continue;
+        await txn.delete(key);
+        removedNonces += 1;
+      }
+      if (removedNonces) {
+        const count = await txn.get<number>('counter:nonces') ?? 0;
+        const remaining = Math.max(0, count - removedNonces);
+        if (remaining === 0) await txn.delete('counter:nonces');
+        else await txn.put('counter:nonces', remaining);
+      }
     });
-    await this.scheduleNextAlarm();
+    await this.scheduleNextExpiryAlarm();
   }
 
-  private async scheduleNextAlarm(): Promise<void> {
+  /** Keep the next cleanup sweep bounded without scanning every key on every request. */
+  private async scheduleSweepAlarm(): Promise<void> {
+    const existing = await this.state.storage.getAlarm();
+    const sweepAt = Date.now() + 60_000;
+    if (existing === null || existing > sweepAt) await this.state.storage.setAlarm(sweepAt);
+  }
+
+  /** Scan expiry records only when a scheduled alarm fires, not on each request. */
+  private async scheduleNextExpiryAlarm(): Promise<void> {
     const [leases, rates, nonces] = await Promise.all([
       this.state.storage.list<LeaseRecord>({ prefix: 'lease:' }),
       this.state.storage.list<RateRecord>({ prefix: 'rate:' }),
