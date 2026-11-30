@@ -285,3 +285,14 @@ test('rejects malformed UTF-8 and non-canonical base64url JWT segments', async (
   const parts = valid.split('.');
   await assert.rejects(() => instance.validate(parts[0] + '=' + '.' + parts[1] + '.' + parts[2]), OidcTokenValidationError);
 });
+
+test('rejects ambiguous issuer URLs and invalid audience claims', async () => {
+  assert.throws(() => new OidcTokenValidator({
+    issuers: [{ issuer, audience, jwksUri: 'https://login.example.test/jwks?redirect=https://attacker.example/' }],
+  }));
+  assert.throws(() => new OidcTokenValidator({
+    issuers: [{ issuer, audience: ' '.repeat(257), jwksUri: 'https://login.example.test/jwks' }],
+  }));
+  await assert.rejects(() => validator().validate(token({ aud: [audience, audience], azp: audience })), OidcTokenValidationError);
+  await assert.rejects(() => validator().validate(token({ azp: 'another-client' })), OidcTokenValidationError);
+});
