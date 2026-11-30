@@ -72,7 +72,7 @@ test('accepts structurally valid PNG ancillary chunks and rejects damaged chunk 
   const mrzOutput = [
     'P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<',
     'L898902C36UTO7408122F1204159ZE184226B<<<<<10',
-  ].join('\\n');
+  ].join('\n');
   const extractor = createLocalTesseractMrzExtractor(async () => {
     created += 1;
     return {
