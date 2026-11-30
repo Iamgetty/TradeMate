@@ -40,12 +40,14 @@ function parse<T>(segment: string): T {
   catch { throw new OidcTokenValidationError(); }
 }
 function secureUrl(value: string): boolean {
-  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && !url.hash; }
+  try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && !url.hash && !url.search; }
   catch { return false; }
 }
 function hasAudience(value: string | string[], expected: string): boolean {
   return typeof value === 'string' ? value === expected :
-    Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === 'string') && value.includes(expected);
+    Array.isArray(value) && value.length > 0 && value.length <= 16 &&
+    value.every((entry) => typeof entry === 'string' && entry.length > 0 && entry.length <= 256) &&
+    new Set(value).size === value.length && value.includes(expected);
 }
 
 /** Explicit OIDC issuer/audience/JWKS allowlist; no discovery or implicit trust. */
@@ -64,7 +66,10 @@ export class OidcTokenValidator {
     if (!Array.isArray(options.issuers) || options.issuers.length === 0 || options.issuers.length > MAX_CONFIGURED_ISSUERS)
       throw new Error('At least one explicit OIDC issuer configuration is required.');
     for (const item of options.issuers) {
-      if (!item.issuer || !item.audience || !secureUrl(item.issuer) || !secureUrl(item.jwksUri) || this.configurations.has(item.issuer))
+      if (typeof item.issuer !== 'string' || typeof item.audience !== 'string' || typeof item.jwksUri !== 'string' ||
+          !item.issuer || !item.audience || item.issuer.length > 512 || item.audience.length > 256 || item.jwksUri.length > 2_048 ||
+          item.issuer.trim() !== item.issuer || item.audience.trim() !== item.audience || item.jwksUri.trim() !== item.jwksUri ||
+          /[\u0000-\u0020\u007f]/.test(item.audience) || !secureUrl(item.issuer) || !secureUrl(item.jwksUri) || this.configurations.has(item.issuer))
         throw new Error('OIDC issuer configuration is invalid.');
       this.configurations.set(item.issuer, { ...item });
     }
@@ -101,6 +106,7 @@ export class OidcTokenValidator {
         typeof claims.iss !== 'string') throw new OidcTokenValidationError();
     const config = this.configurations.get(claims.iss);
     if (!config || !hasAudience(claims.aud, config.audience) ||
+        (claims.azp !== undefined && claims.azp !== config.audience) ||
         (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== config.audience) ||
         typeof claims.sub !== 'string' || claims.sub.length < 1 || claims.sub.length > 255 ||
         /[\u0000-\u001f\u007f]/.test(claims.sub) || !Number.isSafeInteger(claims.exp) ||
