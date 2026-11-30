@@ -120,7 +120,7 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
     if (total === 0) throw new InvalidRequestBodyError();
     const body = Buffer.concat(chunks, total);
     try {
-      return JSON.parse(body.toString('utf8')) as unknown;
+      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)) as unknown;
     } catch {
       throw new InvalidRequestBodyError();
     } finally {
