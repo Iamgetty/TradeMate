@@ -77,18 +77,20 @@ function clearStageOutput(
       new Uint8Array(value).fill(0);
       return;
     }
+    if (Array.isArray(value)) {
+      for (let index = 0; index < value.length && budget.visited < 10_000; index += 1) {
+        budget.visited += 1;
+        const item = value[index];
+        if (typeof item === 'string') value[index] = '';
+        else clearStageOutput(item, seen, depth + 1, budget);
+      }
+      value.length = 0;
+      return;
+    }
     for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
       if (!('value' in descriptor)) continue;
       if (typeof descriptor.value === 'string') {
         if (descriptor.writable) Reflect.set(value, key, '');
-      } else if (Array.isArray(descriptor.value)) {
-        for (let index = 0; index < descriptor.value.length && budget.visited < 10_000; index += 1) {
-          budget.visited += 1;
-          const item = descriptor.value[index];
-          if (typeof item === 'string') descriptor.value[index] = '';
-          else clearStageOutput(item, seen, depth + 1, budget);
-        }
-        descriptor.value.length = 0;
       } else {
         clearStageOutput(descriptor.value, seen, depth + 1, budget);
       }
