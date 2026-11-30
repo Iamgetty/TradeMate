@@ -13,7 +13,7 @@ export class StatelessTenantConcurrencyLimiter {
 
   constructor(options: TenantConcurrencyLimiterOptions = {}) {
     this.maxConcurrent = options.maxConcurrent ?? 32;
-    this.maxConcurrentPerTenant = options.maxConcurrentPerTenant ?? 2;
+    this.maxConcurrentPerTenant = options.maxConcurrentPerTenant ?? Math.min(2, this.maxConcurrent);
     if (!Number.isSafeInteger(this.maxConcurrent) || this.maxConcurrent < 1 || this.maxConcurrent > 10_000 ||
         !Number.isSafeInteger(this.maxConcurrentPerTenant) || this.maxConcurrentPerTenant < 1 ||
         this.maxConcurrentPerTenant > this.maxConcurrent) {
