@@ -11,6 +11,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <head>
         <link rel="stylesheet" href="/tm/tm-black-dark.css?v=2" />
+        <link rel="stylesheet" href="/tm/tm-uc-fixes.css?v=1" />
       </head>
       <body>
         {children}
