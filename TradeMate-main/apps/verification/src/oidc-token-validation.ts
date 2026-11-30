@@ -43,7 +43,7 @@ function parse<T>(segment: string): T {
 function secureUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    const hostname = url.hostname.replace(/^\\[|\\]$/g, '').toLowerCase();
+    const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
     return url.protocol === 'https:' && !url.username && !url.password && !url.hash && !url.search &&
       hostname.length > 0 && isIP(hostname) === 0 && hostname !== 'localhost' &&
       !hostname.endsWith('.localhost') && !hostname.endsWith('.local') && !hostname.endsWith('.internal');
