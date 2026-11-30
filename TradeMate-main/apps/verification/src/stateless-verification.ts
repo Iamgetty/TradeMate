@@ -75,7 +75,7 @@ export async function executeStatelessVerification(
       productId: options.productId,
       subjectType: request.subject.type === 'individual' ? 'person' : 'business',
       assuranceLevel: 'standard',
-      verificationKind: usesNativePipeline ? undefined : request.kind,
+      ...(usesNativePipeline ? {} : { verificationKind: request.kind }),
       now: createdAt,
     });
 
