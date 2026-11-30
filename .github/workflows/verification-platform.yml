@@ -33,7 +33,7 @@ jobs:
       - name: Verify pinned Distroless runtime signature
         run: |
           go install github.com/sigstore/cosign/v2/cmd/cosign@v2.4.1
-          "$(go env GOPATH)/bin/cosign" verify "gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9eeb7f5887d0e239e78264b06f7f11d2e14be534050481803a9e4728fcdd278e" \
+          "$(go env GOPATH)/bin/cosign" verify "gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9fc11f6ee65993285c0fe3c4c9bbc4fd275fd4470572f58834ce490df91056e3" \
             --certificate-oidc-issuer https://accounts.google.com \
             --certificate-identity keyless@distroless.iam.gserviceaccount.com
       - name: Build verification image without publishing
@@ -107,7 +107,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 24.22.1
+          node-version: 24.22.3
       - name: Generate service dependency SBOM
         working-directory: TradeMate-main/apps/verification
         run: |
@@ -147,7 +147,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 24.22.1
+          node-version: 24.22.3
       - name: Install service dependencies
         working-directory: TradeMate-main/apps/verification
         run: npm ci --no-audit --no-fund
@@ -186,7 +186,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 24.22.1
+          node-version: 24.22.3
       - name: Install CLI dependencies
         working-directory: TradeMate-main/packages/verification-cli
         run: npm ci --no-audit --no-fund
@@ -204,7 +204,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: 24.22.1
+          node-version: 24.22.3
       - name: Install SDK dependencies
         working-directory: TradeMate-main/packages/verification-sdk
         run: npm ci --no-audit --no-fund
@@ -228,7 +228,7 @@ jobs:
       - name: Verify runtime Node.js version
         run: |
           version="$(docker run --rm --entrypoint /nodejs/bin/node metadusk-identity:smoke -p 'process.versions.node')"
-          test "$version" = "24.22.1"
+          test "$version" = "24.22.3"
       - name: Start read-only, non-root container
         run: |
           docker run --detach --rm --name metadusk-identity-smoke \
