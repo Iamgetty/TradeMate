@@ -264,7 +264,7 @@ test('distributed abuse controls are never auto-enabled from legacy Cloudflare e
   }
 });
 
-test('production permits process-local abuse controls only with an explicit single-instance runtime mode', async () => {
+test('production rejects process-local abuse controls without a shared distributed backend', async () => {
   const previous = {
     nodeEnv: process.env.NODE_ENV,
     endpoint: process.env.METADUSK_CF_ABUSE_CONTROL_URL,
@@ -293,10 +293,11 @@ test('production permits process-local abuse controls only with an explicit sing
     if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
     const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'text/plain' },
+      headers: { authorization: `Bearer ${'a'.repeat(40)}, 'content-type': 'text/plain' },
       body: 'ignored',
     });
-    assert.equal(response.status, 400, 'request must pass the production abuse-control gate and reach body validation');
+    assert.equal(response.status, 503, 'production must reject requests without shared distributed controls');
+    assert.equal((await response.json()).error.code, 'distributed_abuse_control_unavailable');
   } finally {
     if (server?.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     if (previous.nodeEnv === undefined) delete process.env.NODE_ENV;
