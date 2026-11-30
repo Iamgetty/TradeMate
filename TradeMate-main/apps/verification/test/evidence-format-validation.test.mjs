@@ -120,15 +120,17 @@ function createFilteredPng(filterTypes) {
   return png;
 }
 
-function createPngWithChunks(chunks) {
+function createPngWithChunks(chunks, colorType = 2) {
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const header = Buffer.alloc(13);
   header.writeUInt32BE(1, 0);
   header.writeUInt32BE(1, 4);
   header[8] = 8;
-  header[9] = 2;
+  header[9] = colorType;
   const palette = Buffer.from([0, 0, 0]);
-  const pixels = deflateSync(Buffer.from([0, 0, 0, 0]));
+  const pixelRow = colorType === 3 || colorType === 0 ? Buffer.from([0, 0]) : Buffer.from([0, 0, 0, 0]);
+  const pixels = deflateSync(pixelRow);
+  pixelRow.fill(0);
   const standard = {
     IHDR: pngChunk('IHDR', header),
     PLTE: pngChunk('PLTE', palette),
@@ -152,7 +154,8 @@ test('rejects duplicate headers and palettes, split IDAT and illegal palette use
     ['palette on grayscale', ['IHDR', 'PLTE', 'IDAT', 'IEND']],
   ];
   for (const [label, chunks] of cases) {
-    const png = createPngWithChunks(chunks);
+    const colorType = label === 'indexed color without palette' ? 3 : label === 'palette on grayscale' ? 0 : 2;
+    const png = createPngWithChunks(chunks, colorType);
     assert.equal(hasValidImageContainer(png, 'image/png'), false, label);
     png.fill(0);
   }
