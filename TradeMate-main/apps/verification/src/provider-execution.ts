@@ -67,7 +67,8 @@ function clearProviderOutput(value: unknown): void {
         if (typeof descriptor.value === 'string') {
           if (descriptor.writable) Reflect.set(current, key, '');
         } else if (Array.isArray(descriptor.value)) {
-          for (let index = 0; index < descriptor.value.length; index += 1) {
+          for (let index = 0; index < descriptor.value.length && visited < 10_000; index += 1) {
+            visited += 1;
             const item = descriptor.value[index];
             if (typeof item === 'string') descriptor.value[index] = '';
             else clear(item, depth + 1);
