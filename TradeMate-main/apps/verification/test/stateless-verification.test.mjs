@@ -7,6 +7,7 @@ import { VerificationRequestValidationError } from '../dist/request-validation.j
 import { createSyntheticMrzPng } from './synthetic-mrz-png.mjs';
 
 const validPng = createSyntheticMrzPng().toString('base64');
+const validPdf = createSyntheticPdf().toString('base64');
 
 const fixed = new Date('2026-11-29T10:00:00.000Z');
 const approvals = { legal: true, providerContract: true, security: true, operations: true, privacyAndTransfer: true };
