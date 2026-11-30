@@ -195,6 +195,24 @@ test('aborts provider work when the bounded execution deadline expires', async (
   assert.equal(signal.aborted, true);
 });
 
+test('does not start evidence validation when the caller is already disconnected', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let validationCalls = 0;
+  let verificationCalls = 0;
+  const adapter = {
+    ...mockAdapter(),
+    async validateEvidence() { validationCalls += 1; },
+    async verify() { verificationCalls += 1; return structuredClone(validResult); },
+  };
+  await assert.rejects(
+    executeProviderCheck(adapter, request, context, 10_000, controller.signal),
+    error => error.name === 'OperationAbortedError',
+  );
+  assert.equal(validationCalls, 0);
+  assert.equal(verificationCalls, 0);
+});
+
 test('aborts provider validation and execution when the caller disconnects', async () => {
   const controller = new AbortController();
   let providerSignal;
