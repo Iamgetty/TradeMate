@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createConnection } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import type { VerificationEvidence } from './contracts.js';
 import { OperationAbortedError } from './operation-timeout.js';
@@ -16,6 +17,73 @@ export class EvidenceParserUnavailableError extends Error {
     super('The evidence validation service is temporarily unavailable.');
     this.name = 'EvidenceParserUnavailableError';
   }
+}
+
+function validateEvidenceViaSocket(
+  payload: Buffer,
+  socketPath: string,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve, reject) => {
+    let settled = false;
+    let output = Buffer.alloc(0);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let socket: ReturnType<typeof createConnection>;
+    const finish = (error?: Error, valid?: boolean): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      payload.fill(0);
+      output.fill(0);
+      activeParserProcesses -= 1;
+      socket?.destroy();
+      if (error) reject(error);
+      else resolve(valid === true);
+    };
+    const onAbort = (): void => finish(new OperationAbortedError());
+    try {
+      socket = createConnection({ path: socketPath });
+    } catch {
+      finish(new EvidenceParserUnavailableError());
+      return;
+    }
+    socket.setNoDelay(true);
+    socket.on('data', (chunk: Buffer) => {
+      if (settled) {
+        chunk.fill(0);
+        return;
+      }
+      if (output.length + chunk.length > MAX_PARSER_OUTPUT_BYTES) {
+        finish(new EvidenceParserUnavailableError());
+        chunk.fill(0);
+        return;
+      }
+      output = Buffer.concat([output, chunk]);
+    });
+    socket.once('end', () => {
+      const result = output.toString('ascii');
+      if (result !== '1' && result !== '0') {
+        finish(new EvidenceParserUnavailableError());
+      } else {
+        finish(undefined, result === '1');
+      }
+    });
+    socket.once('error', () => finish(new EvidenceParserUnavailableError()));
+    socket.once('close', () => {
+      if (!settled) finish(new EvidenceParserUnavailableError());
+    });
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    timer = setTimeout(() => finish(new EvidenceParserUnavailableError()), timeoutMs);
+    socket.once('connect', () => {
+      socket.end(payload, () => payload.fill(0));
+    });
+  });
 }
 
 /**
@@ -45,6 +113,25 @@ export function validateEvidenceInIsolatedProcess(
   }
 
   activeParserProcesses += 1;
+  const parserSocket = process.env.METADUSK_PARSER_SOCKET;
+  if (parserSocket !== undefined) {
+    if (!parserSocket.startsWith('/') || parserSocket.length > 107 || parserSocket.includes('\\0') ||
+        parserSocket.trim() !== parserSocket) {
+      payload.fill(0);
+      activeParserProcesses -= 1;
+      return Promise.reject(new EvidenceParserUnavailableError());
+    }
+    return validateEvidenceViaSocket(payload, parserSocket, signal, timeoutMs);
+  }
+  // Production must use the systemd socket-activated parser service, which
+  // places each request in its own no-network namespace and cgroup. Inline
+  // child mode is reserved for CI smoke tests and local development.
+  if (process.env.NODE_ENV === 'production' &&
+      process.env.METADUSK_PARSER_ALLOW_INLINE_CHILD !== 'true') {
+    payload.fill(0);
+    activeParserProcesses -= 1;
+    return Promise.reject(new EvidenceParserUnavailableError());
+  }
   const childPath = fileURLToPath(new URL('./evidence-validation-child.js', import.meta.url));
   return new Promise<boolean>((resolve, reject) => {
     let settled = false;
