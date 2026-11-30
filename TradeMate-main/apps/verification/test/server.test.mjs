@@ -110,6 +110,31 @@ test('unknown products and routes return structured 404 responses', async () => 
   });
 });
 
+test('rejects malformed UTF-8 request bodies instead of parsing replacement characters', async () => {
+  const identity = {
+    issuer: 'https://issuer.example.test', subject: 'service-account',
+    expiresAt: Math.floor(Date.now() / 1000) + 300, tenantId: 'tenant-a',
+    productIds: ['kyc'], scopes: ['verification:create'],
+  };
+  const server = createVerificationServer(approvedRuntime({
+    oidcValidator: { validate: async () => identity },
+  }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/v1/products/kyc/verifications`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${'a'.repeat(40)}`, 'content-type': 'application/json' },
+      body: Buffer.from([0x7b, 0x22, 0x78, 0x22, 0x3a, 0xff, 0x7d]),
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'invalid_request');
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
 test('unsupported methods are rejected', async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/v1/products`, { method: 'PATCH' });
