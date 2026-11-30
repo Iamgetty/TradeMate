@@ -49,6 +49,10 @@ function validateEvidenceViaSocket(
       finish(new EvidenceParserUnavailableError());
       return;
     }
+    if (!socket) {
+      finish(new EvidenceParserUnavailableError());
+      return;
+    }
     const connectedSocket = socket;
     connectedSocket.setNoDelay(true);
     connectedSocket.on('data', (chunk: Buffer) => {
