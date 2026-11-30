@@ -19,6 +19,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verification-sbom:
+    name: Generate dependency SBOMs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.1
+      - name: Generate service dependency SBOM
+        working-directory: TradeMate-main/apps/verification
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=spdx > metadusk-identity-service.spdx.json
+          node -e "const s=require('./metadusk-identity-service.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Generate SDK dependency SBOM
+        working-directory: TradeMate-main/packages/verification-sdk
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=spdx > metadusk-identity-sdk.spdx.json
+          node -e "const s=require('./metadusk-identity-sdk.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Generate CLI dependency SBOM
+        working-directory: TradeMate-main/packages/verification-cli
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=spdx > metadusk-identity-cli.spdx.json
+          node -e "const s=require('./metadusk-identity-cli.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Upload dependency SBOMs
+        uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18ce
+        with:
+          name: metadusk-dependency-sboms
+          path: |
+            TradeMate-main/apps/verification/metadusk-identity-service.spdx.json
+            TradeMate-main/packages/verification-sdk/metadusk-identity-sdk.spdx.json
+            TradeMate-main/packages/verification-cli/metadusk-identity-cli.spdx.json
+          if-no-files-found: error
+          retention-days: 14
+
   verification-service:
     name: Verification service typecheck and tests
     runs-on: ubuntu-latest
