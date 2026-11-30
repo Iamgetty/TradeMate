@@ -42,6 +42,22 @@ test('planned, suspended, future-effective and unapproved live routes fail close
   assert.throws(() => resolveCountryCoverage({ version: '1', entries: [{ ...live, approvals: { ...approvals, legal: false } }] }, [adapter], request));
 });
 
+test('rejects non-canonical, future-dated and stale coverage reviews', () => {
+  const registry = { version: '1', entries: [live] };
+  assert.throws(() => validateCoverageRegistry({
+    version: '1', entries: [{ ...live, reviewedAt: '2026-11-01' }],
+  }));
+  assert.throws(() => resolveCountryCoverage({
+    version: '1', entries: [{ ...live, reviewedAt: '2026-12-01T00:00:00.000Z' }],
+  }, [adapter], { countryCode: 'NG', productId: 'kyc', subjectType: 'person', assuranceLevel: 'standard', now }));
+  assert.throws(() => resolveCountryCoverage({
+    version: '1', entries: [{ ...live, reviewedAt: '2025-01-01T00:00:00.000Z' }],
+  }, [adapter], { countryCode: 'NG', productId: 'kyc', subjectType: 'person', assuranceLevel: 'standard', now }));
+  assert.doesNotThrow(() => resolveCountryCoverage(registry, [adapter], {
+    countryCode: 'NG', productId: 'kyc', subjectType: 'person', assuranceLevel: 'standard', now,
+  }));
+});
+
 test('wrong country, product, subject, assurance or disabled adapter cannot route', () => {
   const registry = { version: '1', entries: [live] };
   assert.throws(() => resolveCountryCoverage(registry, [adapter], { countryCode: 'GH', productId: 'kyc', subjectType: 'person', assuranceLevel: 'standard', now }), CoverageUnavailableError);
