@@ -66,7 +66,7 @@ Trust boundaries are: integrator frontend → integrator backend → Metadusk Id
 
 - Approved production issuer and audience configuration.
 - Token lifetime, signing-key custody, rotation and compromise procedures.
-- Edge/gateway rate limiting, concurrency limits and abuse controls that do not persist identity evidence. The in-process tenant limiter is only a single-instance defense and must not be treated as a distributed quota.
+- Edge/gateway distributed rate limiting, fleet-wide concurrency limits and abuse controls that do not persist identity evidence. The in-process request and concurrency limiters are single-instance defense-in-depth only and must not be treated as distributed quotas.
 - Provider contracts and adapter-specific no-storage/no-logging review. The service best-effort scrubs the returned provider object graph but cannot control adapter logging, provider-side retention, frozen objects or provider-owned copies; contractual and implementation review remain mandatory.
 - Implement and independently test full evidence file-format/content validation, safe decoder/parser isolation and malformed/polyglot-file defenses for every approved adapter. The mandatory `validateEvidence()` gate is now enforced by the executor, but no production parser/adapter exists yet; the generic API layer still performs prefix signature sniffing only.
 - Country/product legal basis, data-transfer, provider, security and operational approvals.
