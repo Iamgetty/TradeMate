@@ -157,3 +157,28 @@ test('aborts a native stage that exceeds its bounded execution deadline', async 
   assert.equal(request.subject.reference, '');
   assert.ok(request.evidence.every(item => item.data === ''));
 });
+
+
+test('scrubs late native stage output after a timeout', async () => {
+  const request = makeRequest();
+  let resolveStage;
+  const lateResult = {
+    outcome: 'verified',
+    reasonCodes: ['DOCUMENT_VALID'],
+    rawPayload: { sensitiveValue: 'late-native-sensitive-output' },
+  };
+  lateResult.rawPayload.self = lateResult.rawPayload;
+  const stages = makeStages();
+  stages[0] = {
+    key: 'document_detection',
+    run() { return new Promise(resolve => { resolveStage = resolve; }); },
+  };
+  await assert.rejects(
+    executeNativeVerificationPipeline(request, stages, () => new Date(), 5),
+    NativeStageExecutionError,
+  );
+  resolveStage(lateResult);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(lateResult.rawPayload.sensitiveValue, '');
+  assert.deepEqual(lateResult.reasonCodes, []);
+});
