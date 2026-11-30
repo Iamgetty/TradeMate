@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { connect } from 'node:net';
 import { createVerificationServer } from '../dist/server.js';
 import { OidcTokenValidationError } from '../dist/oidc-token-validation.js';
 
@@ -136,6 +137,45 @@ test('unknown products and routes return structured 404 responses', async () => 
     assert.equal((await product.json()).error.code, 'product_not_found');
     assert.equal((await fetch(`${base}/v1/unknown`)).status, 404);
   });
+});
+
+test('rejects oversized declared bodies without draining the upload', async () => {
+  const identity = {
+    issuer: 'https://issuer.example.test', subject: 'service-account',
+    expiresAt: Math.floor(Date.now() / 1000) + 300, tenantId: 'tenant-a',
+    productIds: ['kyc'], scopes: ['verification:create'],
+  };
+  const server = createVerificationServer(approvedRuntime({
+    oidcValidator: { validate: async () => identity },
+  }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Test server did not bind a TCP port.');
+  try {
+    let received = '';
+    const response = await new Promise((resolve, reject) => {
+      const socket = connect(address.port, '127.0.0.1');
+      socket.setTimeout(5_000, () => socket.destroy(new Error('Oversized-body rejection timed out.')));
+      socket.on('data', chunk => { received += chunk.toString('latin1'); });
+      socket.once('end', () => resolve(received));
+      socket.once('close', () => resolve(received));
+      socket.once('error', error => received ? resolve(received) : reject(error));
+      socket.once('connect', () => socket.write([
+        'POST /v1/products/kyc/verifications HTTP/1.1',
+        'Host: localhost',
+        `Authorization: Bearer ${'a'.repeat(40)}`,
+        'Content-Type: application/json',
+        'Content-Length: 14680065',
+        'Connection: keep-alive',
+        '',
+        '',
+      ].join('\\r\\n')));
+    });
+    assert.match(response, /^HTTP\/1\.1 413/m);
+    assert.match(response, /connection: close/i);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
 });
 
 test('rejects malformed UTF-8 request bodies instead of parsing replacement characters', async () => {
