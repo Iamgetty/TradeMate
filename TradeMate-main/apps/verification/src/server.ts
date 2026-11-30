@@ -78,9 +78,15 @@ function sendJson(response: ServerResponse, status: number, body: unknown, headO
   response.end(headOnly ? undefined : payload);
 }
 
-function discardRequestBody(request: IncomingMessage): void {
-  // Drain rejected uploads without buffering them or invoking verification code.
-  request.resume();
+function closeRejectedRequest(request: IncomingMessage, response: ServerResponse): void {
+  // Do not drain rejected uploads: an unauthenticated or disabled endpoint must
+  // not spend unbounded bandwidth/time consuming an attacker-controlled body.
+  // Flush the small error response, then close the connection instead of
+  // allowing the unread request body to be reused on a keep-alive socket.
+  response.setHeader('connection', 'close');
+  response.once('finish', () => {
+    if (!request.destroyed) request.destroy();
+  });
 }
 
 function sendError(response: ServerResponse, status: number, code: string, message: string, id: string): void {
@@ -95,12 +101,10 @@ class InvalidRequestBodyError extends Error {}
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   const contentType = request.headers['content-type'];
   if (typeof contentType !== 'string' || !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(contentType)) {
-    request.resume();
     throw new InvalidRequestBodyError();
   }
   const contentLength = request.headers['content-length'];
   if (contentLength !== undefined && (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_REQUEST_BYTES)) {
-    request.resume();
     throw new RequestBodyTooLargeError();
   }
 
@@ -158,13 +162,13 @@ async function createVerification(
   // whether or not runtime configuration or a test-only shared-control object exists.
   // Process-local limits cannot provide fleet-wide quotas or durable replay prevention.
   if (process.env.NODE_ENV === 'production') {
-    discardRequestBody(request);
+    closeRejectedRequest(request, response);
     sendError(response, 503, 'verification_disabled_by_no_persistence_policy', 'Production verification is disabled under the strict no-persistence release policy.', id);
     return;
   }
 
   if (!runtime) {
-    discardRequestBody(request);
+    closeRejectedRequest(request, response);
     sendError(response, 503, 'verification_unavailable', 'Verification is not configured for this service instance.', id);
     return;
   }
@@ -174,12 +178,12 @@ async function createVerification(
     identity = await runtime.oidcValidator.validate(readBearerToken(request));
   } catch (error) {
     if (error instanceof OidcTokenInfrastructureError) {
-      discardRequestBody(request);
+      closeRejectedRequest(request, response);
       sendError(response, 503, 'authentication_unavailable', 'The authorization service is temporarily unavailable.', id);
       return;
     }
     if (error instanceof OidcTokenValidationError || error instanceof BearerTokenError) {
-      discardRequestBody(request);
+      closeRejectedRequest(request, response);
       response.setHeader('www-authenticate', 'Bearer realm="metadusk-identity"');
       sendError(response, 401, 'unauthorized', 'A valid bearer token is required.', id);
       return;
@@ -192,7 +196,7 @@ async function createVerification(
     authorization = authorizeStatelessVerification(identity, productId);
   } catch (error) {
     if (error instanceof StatelessAuthorizationError) {
-      discardRequestBody(request);
+      closeRejectedRequest(request, response);
       sendError(response, 403, 'forbidden', 'The token is not authorized for this product or operation.', id);
       return;
     }
@@ -203,7 +207,6 @@ async function createVerification(
   if (!rateLimit.allowed) {
     response.setHeader('retry-after', String(rateLimit.retryAfterSeconds));
     sendError(response, 429, 'rate_limit_exceeded', 'The tenant request limit has been reached. Retry after the indicated interval.', id);
-    request.resume();
     return;
   }
 
@@ -211,7 +214,6 @@ async function createVerification(
   if (!releaseConcurrency) {
     response.setHeader('retry-after', '1');
     sendError(response, 429, 'concurrency_limit_exceeded', 'The tenant or service concurrency limit has been reached. Retry shortly.', id);
-    request.resume();
     return;
   }
 
@@ -228,10 +230,12 @@ async function createVerification(
     body = await readJsonBody(request);
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {
+      closeRejectedRequest(request, response);
       sendError(response, 413, 'request_too_large', 'The verification request exceeds the permitted size.', id);
       return;
     }
     if (error instanceof InvalidRequestBodyError) {
+      closeRejectedRequest(request, response);
       sendError(response, 400, 'invalid_request', 'A valid JSON request with application/json content type is required.', id);
       return;
     }
@@ -299,14 +303,14 @@ async function route(
       await createVerification(request, response, runtime, verificationMatch[1]!, id, rateLimiter, concurrencyLimiter);
       return;
     }
-    discardRequestBody(request);
+    closeRejectedRequest(request, response);
     response.setHeader('allow', 'POST');
     sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only POST is supported for verification requests.', requestId: id } });
     return;
   }
 
   if (method !== 'GET' && method !== 'HEAD') {
-    discardRequestBody(request);
+    closeRejectedRequest(request, response);
     response.setHeader('allow', 'GET, HEAD');
     sendJson(response, 405, { error: { code: 'method_not_allowed', message: 'Only read-only catalogue, health, and configured verification endpoints are available.', requestId: id } });
     return;
@@ -400,7 +404,7 @@ export function createVerificationServer(runtime?: VerificationServerRuntime): S
   const server = createNodeServer((request, response) => {
     void route(request, response, effectiveRuntime, rateLimiter, concurrencyLimiter).catch(() => {
       if (request.aborted || response.destroyed) return;
-      discardRequestBody(request);
+      closeRejectedRequest(request, response);
       if (!response.headersSent) {
         sendJson(response, 500, { error: { code: 'internal_error', message: 'An unexpected error occurred.', requestId: requestId() } }, request.method === 'HEAD');
       } else {

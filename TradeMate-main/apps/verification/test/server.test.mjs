@@ -172,6 +172,7 @@ test('administration mutations remain disabled and verification requires an expl
     ];
     const verification = await fetch(`${base}/v1/products/kyc/verifications`, { method: 'POST' });
     assert.equal(verification.status, 503);
+    assert.equal(verification.headers.get('connection'), 'close', 'rejected uploads must not be drained on a reusable keep-alive connection');
     for (const [path, method] of requests) {
       const response = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: method === 'DELETE' ? undefined : '{}' });
       assert.equal(response.status, 405, `${method} ${path} must remain disabled`);
