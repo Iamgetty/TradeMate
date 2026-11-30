@@ -16,8 +16,20 @@ export function createTd3MrzValidationStage(extractMrz: MrzTextExtractor, refere
     async run(request, signal): Promise<NativeVerificationStageResult> {
       if (signal?.aborted) throw new OperationAbortedError();
       let text: string | null;
-      try { text = await extractMrz(request, signal); }
-      catch (error) {
+      try {
+        if (!signal) {
+          text = await extractMrz(request);
+        } else {
+          let onAbort: (() => void) | undefined;
+          const aborted = new Promise<never>((_resolve, reject) => {
+            onAbort = () => reject(new OperationAbortedError());
+            signal.addEventListener('abort', onAbort, { once: true });
+            if (signal.aborted) onAbort();
+          });
+          try { text = await Promise.race([extractMrz(request, signal), aborted]); }
+          finally { if (onAbort) signal.removeEventListener('abort', onAbort); }
+        }
+      } catch (error) {
         if (error instanceof OperationAbortedError || signal?.aborted) throw new OperationAbortedError();
         return { outcome: 'inconclusive', reasonCodes: ['DOCUMENT_UNREADABLE'] };
       }
