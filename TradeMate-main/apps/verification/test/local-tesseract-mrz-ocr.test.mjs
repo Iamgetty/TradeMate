@@ -268,3 +268,27 @@ test('verifies the pinned manifest and every file in the full local core bundle'
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('caller cancellation terminates the in-process OCR worker immediately', async () => {
+  let terminated = false;
+  const controller = new AbortController();
+  const extractor = createLocalTesseractMrzExtractor(async () => ({
+    recognize: async () => new Promise(() => {}),
+    terminate: async () => { terminated = true; },
+  }));
+  const pending = extractor(request(), controller.signal);
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, error => error.name === 'OperationAbortedError');
+  assert.equal(terminated, true);
+});
+
+test('pre-aborted isolated OCR requests never spawn a child process', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const extractor = createIsolatedLocalTesseractMrzExtractor({
+    manifestPath: '/tmp/not-used-runtime-assets.json',
+    manifestSha256: 'a'.repeat(64),
+  });
+  await assert.rejects(() => extractor(request(), controller.signal), error => error.name === 'OperationAbortedError');
+});
