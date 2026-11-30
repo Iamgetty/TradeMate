@@ -1,7 +1,8 @@
 /* Dark theme: true-black page with neutral (non-blue) surfaces.
-   Only colour variables are overridden. The #bg particle canvas, its
-   opacity and its animation are untouched, so the animation keeps running
-   on top of the black background. */
+   Only colours are overridden. The #bg particle canvas, its opacity and its
+   animation are untouched, so the animation keeps running on black. */
+
+/* 1) Theme variables */
 html[data-theme="dark"]{
   --bg:#000000;
   --navbg:#000000;
@@ -15,3 +16,34 @@ html[data-theme="dark"]{
   --dk-card:#0a0a0a;
   background:#000000!important;
 }
+
+/* 2) Cards/panels that hard-code a navy base gradient. The orange / accent
+      wash is kept; only the navy base becomes neutral black. */
+html[data-theme="dark"] .banner{background:radial-gradient(ellipse at 88% 30%,#2e1e0e,transparent 60%),linear-gradient(120deg,#101010,#080808)!important}
+html[data-theme="dark"] .fin{background:radial-gradient(ellipse at 90% 20%,#3a2210,transparent 60%),linear-gradient(120deg,#101010,#080808)!important}
+html[data-theme="dark"] .msn{background:radial-gradient(ellipse at 90% 10%,#3a2210,transparent 60%),linear-gradient(120deg,#101010,#080808)!important}
+html[data-theme="dark"] .pz{background:radial-gradient(120% 100% at 20% 0,#2a1a0c,transparent 70%),linear-gradient(135deg,#1a1a1a,#0a0a0a)!important}
+html[data-theme="dark"] .tl-cover{background:linear-gradient(135deg,#2a1608,#3b1d0c 40%,#1a1a1a 100%)!important}
+html[data-theme="dark"] .fav{background:linear-gradient(160deg,color-mix(in srgb,var(--ac) 18%,#0a0a0a),#0a0a0a 64%)!important}
+html[data-theme="dark"] .mcard{background:linear-gradient(160deg,color-mix(in srgb,var(--ac) 15%,#0a0a0a),#0a0a0a 70%)!important}
+html[data-theme="dark"] .mcard.on{background:linear-gradient(160deg,color-mix(in srgb,var(--ac) 30%,#0a0a0a),#0a0a0a 80%)!important}
+html[data-theme="dark"] .ctype{background:linear-gradient(160deg,color-mix(in srgb,var(--h) 16%,#0a0a0a),#0a0a0a 68%)!important}
+html[data-theme="dark"] .wc{background:linear-gradient(120deg,color-mix(in srgb,var(--c) 16%,#0a0a0a),#0a0a0a 70%)!important}
+html[data-theme="dark"] .cw{background:linear-gradient(135deg,#8b7bff30,#0a0a0a 70%)!important}
+html[data-theme="dark"] .tile{background:linear-gradient(150deg,color-mix(in srgb,var(--h) 30%,#080808),color-mix(in srgb,var(--h) 9%,#080808))}
+html[data-theme="dark"] .nd span,html[data-theme="dark"] .li .c{background:color-mix(in srgb,var(--c) 20%,#080808)}
+html[data-theme="dark"] .wc .ic{background:color-mix(in srgb,var(--c) 20%,#080808)!important}
+
+/* 3) Flat navy fills */
+html[data-theme="dark"] .fld,html[data-theme="dark"] .chk,html[data-theme="dark"] .fl,html[data-theme="dark"] .cd6 input{background:#060606}
+html[data-theme="dark"] .stp i{background:#0f0f0f}
+html[data-theme="dark"] .nb,html[data-theme="dark"] .ok{background:#0a0a0aee}
+html[data-theme="dark"] .nd,html[data-theme="dark"] .lgq{background:#0a0a0a}
+html[data-theme="dark"] .nav{background:#000000d9}
+html[data-theme="dark"] .ph{background:#000000ee}
+html[data-theme="dark"] .tl-scrim{background:#000000cc}
+html[data-theme="dark"] .sel option,html[data-theme="dark"] .fld select option,html[data-theme="dark"] .fld select optgroup,html[data-theme="dark"] .fl select option{background:#121212}
+
+/* 4) Inline-styled elements that hard-code navy */
+html[data-theme="dark"] [style*="background:#0d1319"]{background:#0a0a0a!important}
+html[data-theme="dark"] [style*="background:#16222a"]{background:#121212!important}
