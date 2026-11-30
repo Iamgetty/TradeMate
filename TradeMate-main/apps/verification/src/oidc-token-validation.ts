@@ -28,6 +28,7 @@ const JWKS_MAX_EXPONENT_LENGTH = 16;
 const MIN_RSA_MODULUS_BITS = 2_048;
 const MAX_CONFIGURED_ISSUERS = 64;
 const MAX_JWKS_CACHE_TTL_MS = 3_600_000;
+const UNKNOWN_KID_REFRESH_COOLDOWN_MS = 30_000;
 function decode(segment: string): Buffer {
   if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new OidcTokenValidationError();
   return Buffer.from(segment, 'base64url');
@@ -55,6 +56,7 @@ export class OidcTokenValidator {
   private readonly maxTokenLifetimeSeconds: number;
   private readonly cache = new Map<string, { expiresAt: number; keys: JwkSet['keys'] }>();
   private readonly refreshes = new Map<string, Promise<{ expiresAt: number; keys: JwkSet['keys'] }>>();
+  private readonly lastKidMissRefreshAt = new Map<string, number>();
 
   constructor(options: OidcTokenValidatorOptions) {
     if (!Array.isArray(options.issuers) || options.issuers.length === 0 || options.issuers.length > MAX_CONFIGURED_ISSUERS)
@@ -135,7 +137,18 @@ export class OidcTokenValidator {
     let cached = this.cache.get(config.issuer);
     if (!cached || cached.expiresAt <= this.now()) cached = await this.refresh(config);
     let matches = cached.keys.filter((entry) => entry.kid === kid);
-    if (matches.length === 0) { cached = await this.refresh(config); matches = cached.keys.filter((entry) => entry.kid === kid); }
+    if (matches.length === 0) {
+      // Unknown kid values are attacker-controlled. Refresh at most once per
+      // cooldown window so random kid floods cannot turn into outbound JWKS
+      // request floods. A legitimate key rotation is picked up within 30s.
+      const current = this.now();
+      const lastRefresh = this.lastKidMissRefreshAt.get(config.issuer) ?? current;
+      if (current - lastRefresh >= UNKNOWN_KID_REFRESH_COOLDOWN_MS) {
+        this.lastKidMissRefreshAt.set(config.issuer, current);
+        cached = await this.refresh(config);
+        matches = cached.keys.filter((entry) => entry.kid === kid);
+      }
+    }
     // A duplicated kid makes key selection ambiguous and must fail closed.
     if (matches.length !== 1) throw new OidcTokenValidationError();
     return matches[0]!;
@@ -200,7 +213,9 @@ export class OidcTokenValidator {
       typeof key.n === 'string' && key.n.length > 0 && key.n.length <= JWKS_MAX_MODULUS_LENGTH &&
       typeof key.e === 'string' && key.e.length > 0 && key.e.length <= JWKS_MAX_EXPONENT_LENGTH);
     if (keys.length === 0) throw new OidcTokenInfrastructureError();
-    const result = { expiresAt: this.now() + this.cacheTtlMs, keys };
+    const refreshedAt = this.now();
+    const result = { expiresAt: refreshedAt + this.cacheTtlMs, keys };
+    this.lastKidMissRefreshAt.set(config.issuer, refreshedAt);
     this.cache.set(config.issuer, result);
     return result;
   }
