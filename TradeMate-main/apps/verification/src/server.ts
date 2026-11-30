@@ -7,7 +7,7 @@ import { OidcTokenValidator, OidcTokenInfrastructureError, OidcTokenValidationEr
 import { authorizeStatelessVerification, StatelessAuthorizationError } from './stateless-authorization.js';
 import { executeStatelessVerification } from './stateless-verification.js';
 import { VerificationRequestValidationError, isVerificationKindSupportedByProduct } from './request-validation.js';
-import { CoverageUnavailableError, validateCoverageRegistry, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
+import { CoverageUnavailableError, isCoverageReviewCurrent, validateCoverageRegistry, type ApprovedProviderAdapter, type CountryCoverageRegistry } from './country-coverage.js';
 import { loadVerificationRuntimeFromEnv } from './runtime-config.js';
 import { ProviderExecutionError } from './provider-execution.js';
 import { ProviderEvidenceValidationError, type ProviderAdapter } from './provider-adapter.js';
@@ -46,6 +46,7 @@ function countReadyCoverageRoutes(runtime: VerificationServerRuntime | undefined
   if (!runtime || !Number.isFinite(now.getTime())) return 0;
   return runtime.coverageRegistry.entries.filter((entry) => {
     if (entry.status !== 'live' || Date.parse(entry.effectiveFrom) > now.getTime() ||
+        !isCoverageReviewCurrent(entry.reviewedAt, now) ||
         !entry.supportedSubjectTypes.length || !entry.assuranceLevels.length ||
         !entry.approvals.legal || !entry.approvals.providerContract || !entry.approvals.security ||
         !entry.approvals.operations || !entry.approvals.privacyAndTransfer) return false;
