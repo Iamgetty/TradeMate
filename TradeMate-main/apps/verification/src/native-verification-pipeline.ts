@@ -1,5 +1,5 @@
 import type { CreateVerificationRequest, VerificationOutcome, VerificationKind, VerificationCheckResult } from './contracts.js';
-import { runWithTimeout } from './operation-timeout.js';
+import { OperationAbortedError, runWithTimeout } from './operation-timeout.js';
 
 export type NativeVerificationStageKey = 'document_detection' | 'document_authenticity' | 'face_match' | 'liveness';
 
@@ -154,6 +154,7 @@ export async function executeNativeVerificationPipeline(
   stages: readonly NativeVerificationStage[],
   now: () => Date = () => new Date(),
   stageTimeoutMs = DEFAULT_NATIVE_STAGE_TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<VerificationCheckResult[]> {
   const required: NativeVerificationStageKey[] = ['document_detection', 'document_authenticity', 'face_match', 'liveness'];
   try {
@@ -170,8 +171,9 @@ export async function executeNativeVerificationPipeline(
       const stage = stages.find(item => item.key === key)!;
       let raw: NativeVerificationStageResult;
       try {
-        raw = await runWithTimeout(signal => stage.run(request, signal), stageTimeoutMs, clearStageOutput);
-      } catch {
+        raw = await runWithTimeout(stageSignal => stage.run(request, stageSignal), stageTimeoutMs, clearStageOutput, signal);
+      } catch (error) {
+        if (error instanceof OperationAbortedError) throw error;
         throw new NativeStageExecutionError();
       }
       let normalized: NativeVerificationStageResult;
