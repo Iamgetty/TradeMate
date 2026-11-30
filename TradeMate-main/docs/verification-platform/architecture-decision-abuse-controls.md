@@ -1,6 +1,6 @@
 # Architecture decision: abuse controls under the no-persistence rule
 
-**Status:** Proposed — owner decision required  
+**Status:** Accepted — Option A selected by product owner  
 **Date:** 2026-11-30  
 **Scope:** Metadusk Identity request quotas, replay controls and concurrency limits
 
@@ -36,14 +36,19 @@ Do not create a Durable Object namespace, deploy the Worker, provision its HMAC 
 - Obtain owner, legal/privacy and security approval before deploying any stateful backend.
 - Reassess Cloudflare Durable Objects and their SQLite storage, account plan/charges, backup/export semantics, alarms and failure behavior against the approved policy.
 
-## Required decision
+## Accepted decision — Option A
 
-The owner must select Option A or Option B. Until then:
+The product owner selected **Option A: retain strict no-persistence** on 2026-11-30.
 
-- production verification stays fail-closed;
-- no shared backend is deployed or configured;
-- the existing Worker/DO code is treated as unapproved prototype code;
-- documentation and tests must not claim distributed enforcement is operational.
+Consequences:
+
+- No database, object store, cache, durable queue, SQLite-backed Durable Object storage, persistent counters, nonce registry or concurrency lease store may be introduced for abuse controls.
+- Keep bounded process-local rate and concurrency controls as defense-in-depth. Document that these controls reset on process restart and are not fleet-wide.
+- Do not claim authenticated tenant quotas, cross-instance concurrency caps or durable replay prevention.
+- Stateless JWT validation does not provide immediate token revocation or durable replay prevention; communicate that limitation to integrators.
+- Production verification remains fail-closed/disabled until the product has a reviewed, no-persistence-compatible deployment and abuse-control posture. If a required control cannot be enforced, reject the request or keep the route disabled rather than silently bypassing it.
+- The existing Cloudflare Worker/SQLite-backed Durable Object implementation remains unapproved prototype code and must not be deployed or configured.
+- Any future proposal to relax no-persistence requires a new explicit product-owner decision plus legal/privacy and security review; this ADR does not grant that permission.
 
 ## Acceptance tests after a decision
 
