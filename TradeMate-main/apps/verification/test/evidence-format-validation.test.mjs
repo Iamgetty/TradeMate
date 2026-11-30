@@ -120,6 +120,44 @@ function createFilteredPng(filterTypes) {
   return png;
 }
 
+function createPngWithChunks(chunks) {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1, 0);
+  header.writeUInt32BE(1, 4);
+  header[8] = 8;
+  header[9] = 2;
+  const palette = Buffer.from([0, 0, 0]);
+  const pixels = deflateSync(Buffer.from([0, 0, 0, 0]));
+  const standard = {
+    IHDR: pngChunk('IHDR', header),
+    PLTE: pngChunk('PLTE', palette),
+    IDAT: pngChunk('IDAT', pixels),
+    IEND: pngChunk('IEND', Buffer.alloc(0)),
+    tEXt: pngChunk('tEXt', Buffer.from('note\\0fixture')),
+  };
+  const png = Buffer.concat([signature, ...chunks.map((name) => standard[name])]);
+  header.fill(0);
+  palette.fill(0);
+  pixels.fill(0);
+  return png;
+}
+
+test('rejects duplicate headers and palettes, split IDAT and illegal palette use', () => {
+  const cases = [
+    ['duplicate IHDR', ['IHDR', 'IHDR', 'IDAT', 'IEND']],
+    ['duplicate PLTE', ['IHDR', 'PLTE', 'PLTE', 'IDAT', 'IEND']],
+    ['split IDAT sequence', ['IHDR', 'IDAT', 'tEXt', 'IDAT', 'IEND']],
+    ['indexed color without palette', ['IHDR', 'IDAT', 'IEND']],
+    ['palette on grayscale', ['IHDR', 'PLTE', 'IDAT', 'IEND']],
+  ];
+  for (const [label, chunks] of cases) {
+    const png = createPngWithChunks(chunks);
+    assert.equal(hasValidImageContainer(png, 'image/png'), false, label);
+    png.fill(0);
+  }
+});
+
 test('reconstructs PNG scanlines using all five filter algorithms', () => {
   const png = createFilteredPng([0, 1, 2, 3, 4]);
   assert.equal(hasValidImageContainer(png, 'image/png'), true);
