@@ -60,7 +60,16 @@ jobs:
           RLS_CONTEXT_HMAC_KEY="$(openssl rand -hex 32)"
           echo "::add-mask::$RLS_CONTEXT_HMAC_KEY"
           echo "RLS_CONTEXT_HMAC_KEY=$RLS_CONTEXT_HMAC_KEY" >> "$GITHUB_ENV"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+          DO $identity_bootstrap$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
+              CREATE ROLE trademate_identity NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+            END IF;
+          END
+          $identity_bootstrap$;
+          SQL
       - name: Build API for database context integration tests
         working-directory: TradeMate-main/apps/api
         run: npm run build
