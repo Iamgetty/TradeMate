@@ -59,7 +59,7 @@ BEGIN
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_totp_login_challenge(text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.record_totp_login_failure(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.complete_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_presented_session(text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.logout_presented_session(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'trademate_identity is missing a reviewed authentication/MFA function grant.';
@@ -339,11 +339,11 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'trademate_private'
-      AND p.proname IN ('resolve_presented_session', 'touch_presented_session', 'list_presented_user_sessions', 'revoke_presented_user_session', 'logout_presented_session', 'revoke_other_presented_sessions', 'complete_password_reset', 'issue_password_login_session', 'complete_email_verification', 'complete_totp_login', 'resolve_totp_login_challenge', 'record_totp_login_failure', 'begin_totp_enrollment', 'resolve_totp_enrollment', 'complete_totp_enrollment', 'resolve_enabled_totp', 'disable_totp', 'resolve_password_login_credentials', 'resolve_presented_password_credentials', 'complete_account_deletion_cancellation', 'discard_password_reset_token', 'rollback_account_deletion_request', 'current_presented_user_id', 'issue_totp_login_challenge', 'register_password_account', 'change_presented_password', 'resend_email_verification_code', 'issue_password_reset', 'request_presented_account_deletion', 'issue_customer_identity_totp_challenge', 'resolve_customer_identity', 'resolve_customer_identity_session')
+      AND p.proname IN ('resolve_presented_session', 'touch_presented_session', 'list_presented_user_sessions', 'revoke_presented_user_session', 'logout_presented_session', 'revoke_other_presented_sessions', 'complete_password_reset', 'issue_password_login_session', 'complete_email_verification', 'complete_totp_login', 'resolve_totp_login_challenge', 'record_totp_login_failure', 'begin_totp_enrollment', 'resolve_totp_enrollment', 'complete_totp_enrollment', 'resolve_enabled_totp', 'disable_totp', 'resolve_password_login_credentials', 'resolve_presented_password_credentials', 'complete_account_deletion_cancellation', 'discard_password_reset_token', 'rollback_account_deletion_request', 'current_presented_user_id', 'issue_totp_login_challenge', 'register_password_account', 'change_presented_password', 'resend_email_verification_code', 'issue_password_reset', 'request_presented_account_deletion', 'issue_customer_identity_totp_challenge', 'complete_customer_identity_totp_login', 'resolve_customer_identity', 'resolve_customer_identity_session')
       AND p.prosecdef
       AND p.proconfig @> ARRAY['search_path=pg_catalog']
       AND pg_get_userbyid(p.proowner) = 'trademate_migrator'
-  ) <> 32 THEN
+  ) <> 33 THEN
     RAISE EXCEPTION 'Every private session operation must be SECURITY DEFINER with a fixed safe search_path and migration-role owner.';
   END IF;
 END
