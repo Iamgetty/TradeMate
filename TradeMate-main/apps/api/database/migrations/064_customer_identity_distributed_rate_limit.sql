@@ -111,6 +111,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_worker') THEN
     EXECUTE 'REVOKE ALL ON TABLE trademate_private.customer_identity_rate_limits FROM trademate_worker';
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity_login') THEN
+    EXECUTE 'REVOKE ALL ON TABLE trademate_private.customer_identity_rate_limits FROM trademate_identity_login';
+  END IF;
 END
 $identity_rate_limit_table_revoke$;
 
