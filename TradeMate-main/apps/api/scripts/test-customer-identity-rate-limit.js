@@ -41,7 +41,30 @@ async function main() {
       ),
       /Invalid customer Identity rate-limit subject digest/,
     );
-    process.stdout.write('Customer Identity distributed rate-limit concurrency and fail-closed tests passed.\\n');
+    const staleHashes = Array.from({ length: 125 }, () =>
+      createHash('sha256').update(randomBytes(32)).digest('hex'),
+    );
+    await pool.query(
+      `INSERT INTO trademate_private.customer_identity_rate_limits
+         (action, subject_hash, window_started_at, request_count, updated_at)
+       SELECT 'authentication_login', subject_hash, now() - INTERVAL '25 hours', 1, now() - INTERVAL '25 hours'
+         FROM unnest($1::text[]) AS seeded(subject_hash)`,
+      [staleHashes],
+    );
+    await pool.query(
+      'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2)',
+      ['authentication_login', subjectHash],
+    );
+    const remainingStale = await pool.query(
+      'SELECT count(*)::integer AS count FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
+      [staleHashes],
+    );
+    assert.equal(remainingStale.rows[0].count, 25, 'one request must delete no more than 100 stale counters');
+    await pool.query(
+      'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
+      [staleHashes],
+    );
+    process.stdout.write('Customer Identity distributed rate-limit concurrency, fail-closed and bounded-cleanup tests passed.\\n');
   } finally {
     await pool.query(
       'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = $1',
