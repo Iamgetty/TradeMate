@@ -3,6 +3,7 @@ DECLARE
   app_role RECORD;
   migrator_role RECORD;
   worker_role RECORD;
+  identity_role RECORD;
 BEGIN
   SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
   INTO app_role
@@ -16,7 +17,11 @@ BEGIN
   INTO worker_role
   FROM pg_roles WHERE rolname = 'trademate_worker';
 
-  IF app_role IS NULL OR migrator_role IS NULL OR worker_role IS NULL THEN
+  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
+  INTO identity_role
+  FROM pg_roles WHERE rolname = 'trademate_identity';
+
+  IF app_role IS NULL OR migrator_role IS NULL OR worker_role IS NULL OR identity_role IS NULL THEN
     RAISE EXCEPTION 'TradeMate database roles were not created.';
   END IF;
 
@@ -30,6 +35,34 @@ BEGIN
 
   IF worker_role.rolsuper OR worker_role.rolcreatedb OR worker_role.rolcreaterole OR worker_role.rolbypassrls OR NOT worker_role.rolcanlogin OR worker_role.rolinherit THEN
     RAISE EXCEPTION 'trademate_worker has excessive role attributes.';
+  END IF;
+
+  IF identity_role.rolsuper OR identity_role.rolcreatedb OR identity_role.rolcreaterole
+     OR identity_role.rolbypassrls OR identity_role.rolcanlogin OR identity_role.rolinherit THEN
+    RAISE EXCEPTION 'trademate_identity must remain a least-privilege NOLOGIN role until separately provisioned.';
+  END IF;
+
+  IF NOT has_schema_privilege('trademate_identity', 'trademate_private', 'USAGE')
+     OR has_schema_privilege('trademate_identity', 'public', 'USAGE')
+     OR has_table_privilege('trademate_identity', 'public.users', 'SELECT')
+     OR has_table_privilege('trademate_identity', 'public.user_credentials', 'SELECT')
+     OR has_table_privilege('trademate_identity', 'public.user_auth_security', 'SELECT')
+     OR has_table_privilege('trademate_identity', 'public.auth_login_challenges', 'SELECT')
+     OR has_table_privilege('trademate_identity', 'public.user_sessions', 'SELECT') THEN
+    RAISE EXCEPTION 'trademate_identity must use scoped private functions and have no direct application-table access.';
+  END IF;
+
+  IF NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_password_login_credentials(text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity_session(text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_totp_login_challenge(text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.record_totp_login_failure(text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.complete_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_presented_session(text)', 'EXECUTE')
+     OR NOT has_function_privilege('trademate_identity', 'trademate_private.logout_presented_session(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity is missing a reviewed authentication/MFA function grant.';
   END IF;
 
   IF to_regclass('trademate_private.rls_context_hmac_keys') IS NOT NULL THEN
@@ -306,11 +339,11 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'trademate_private'
-      AND p.proname IN ('resolve_presented_session', 'touch_presented_session', 'list_presented_user_sessions', 'revoke_presented_user_session', 'logout_presented_session', 'revoke_other_presented_sessions', 'complete_password_reset', 'issue_password_login_session', 'complete_email_verification', 'complete_totp_login', 'resolve_totp_login_challenge', 'record_totp_login_failure', 'begin_totp_enrollment', 'resolve_totp_enrollment', 'complete_totp_enrollment', 'resolve_enabled_totp', 'disable_totp', 'resolve_password_login_credentials', 'resolve_presented_password_credentials', 'complete_account_deletion_cancellation', 'discard_password_reset_token', 'rollback_account_deletion_request', 'current_presented_user_id', 'issue_totp_login_challenge', 'register_password_account', 'change_presented_password', 'resend_email_verification_code', 'issue_password_reset', 'request_presented_account_deletion')
+      AND p.proname IN ('resolve_presented_session', 'touch_presented_session', 'list_presented_user_sessions', 'revoke_presented_user_session', 'logout_presented_session', 'revoke_other_presented_sessions', 'complete_password_reset', 'issue_password_login_session', 'complete_email_verification', 'complete_totp_login', 'resolve_totp_login_challenge', 'record_totp_login_failure', 'begin_totp_enrollment', 'resolve_totp_enrollment', 'complete_totp_enrollment', 'resolve_enabled_totp', 'disable_totp', 'resolve_password_login_credentials', 'resolve_presented_password_credentials', 'complete_account_deletion_cancellation', 'discard_password_reset_token', 'rollback_account_deletion_request', 'current_presented_user_id', 'issue_totp_login_challenge', 'register_password_account', 'change_presented_password', 'resend_email_verification_code', 'issue_password_reset', 'request_presented_account_deletion', 'issue_customer_identity_totp_challenge', 'resolve_customer_identity', 'resolve_customer_identity_session')
       AND p.prosecdef
       AND p.proconfig @> ARRAY['search_path=pg_catalog']
       AND pg_get_userbyid(p.proowner) = 'trademate_migrator'
-  ) <> 29 THEN
+  ) <> 32 THEN
     RAISE EXCEPTION 'Every private session operation must be SECURITY DEFINER with a fixed safe search_path and migration-role owner.';
   END IF;
 END
