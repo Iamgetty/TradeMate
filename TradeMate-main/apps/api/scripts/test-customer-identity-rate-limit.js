@@ -7,6 +7,15 @@ async function main() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
   const subjectHash = createHash('sha256').update(randomBytes(32)).digest('hex');
   try {
+    const privileges = await pool.query(`
+      SELECT
+        has_table_privilege('trademate_identity', 'trademate_private.customer_identity_rate_limits', 'SELECT') AS can_read,
+        has_table_privilege('trademate_identity', 'trademate_private.customer_identity_rate_limits', 'INSERT') AS can_insert,
+        has_function_privilege('trademate_identity', 'trademate_private.consume_customer_identity_rate_limit(text,text)', 'EXECUTE') AS can_consume
+    `);
+    assert.equal(privileges.rows[0].can_read, false, 'Identity role must not read rate-limit counters directly');
+    assert.equal(privileges.rows[0].can_insert, false, 'Identity role must not write rate-limit counters directly');
+    assert.equal(privileges.rows[0].can_consume, true, 'Identity role must execute the narrow rate-limit function');
     const attempts = await Promise.all(Array.from({ length: 8 }, () =>
       pool.query(
         'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2) AS allowed',
