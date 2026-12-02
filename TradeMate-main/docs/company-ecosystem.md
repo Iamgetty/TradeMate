@@ -1,61 +1,65 @@
-# Metadusk ecosystem and corporate relationship
+# Metadusk ecosystem and TradeMate corporate relationship
 
-## Parent identity
+## Parent company
 
-**Metadusk Inc.** is the intended parent-company identity and technology ecosystem for a portfolio of technology businesses and digital products.
+**Metadusk** is the parent-company identity and global technology, cloud and digital infrastructure group.
 
-Metadusk's role is to build, own, coordinate and grow distinct ventures across technology-led markets. The ecosystem is designed to accommodate additional companies and products over time; it is not limited to the ventures listed here.
+Metadusk's approved organizational structure includes corporate functions, eight operating divisions, business branches and Metadusk-owned products. This document records the intended brand and ownership architecture; it is not proof of incorporation, registered office, shareholding or completed intellectual-property assignments.
 
-**Important legal-status note:** The founder has stated that Metadusk has not yet been incorporated and has not selected its incorporation jurisdiction. Accordingly, this document records the intended corporate and brand structure, not proof of incorporation, legal ownership, subsidiary status, registered address, or completed IP assignments. Do not describe any venture as a legally incorporated subsidiary unless that status is separately confirmed.
+## TradeMate ownership
 
-## Current ecosystem
+**TradeMate is a product owned by Metadusk.**
 
-### Deukleinz Technologies
+- Product name: **TradeMate**
+- Corporate product owner: **Metadusk**
+- Product tagline: **Trade Smart. Trade Direct.**
+- Organizational classification: Metadusk-owned product
+- Product identity: distinct and independently managed within the Metadusk portfolio
 
-A technology-solutions venture within the Metadusk ecosystem. It retains its own operating identity and is distinct from the parent brand.
+TradeMate is not a separate venture, business branch, subsidiary or operating division. It may have its own product team, platform, roadmap, business operations and commercial identity while remaining owned by Metadusk.
 
-### PharmaCore
+The phrase **“TradeMate by Metadusk”** is not the approved product naming convention. Use **TradeMate** as the product name and identify Metadusk separately as its corporate owner when context requires.
 
-A healthcare-technology venture within the Metadusk ecosystem. The founder has reported launching four medical software systems. Product names, regulatory status, markets, legal entity status and detailed product descriptions should be added only when verified.
+## Metadusk group structure
 
-### TradeMate
+The eight operating divisions are:
 
-TradeMate is a distinct global contract-first business platform in the Metadusk ecosystem. Its public endorsement is:
+1. Metadusk Cloud Services (MCS)
+2. Metadusk Identity and Verification Center (MIVC)
+3. Metadusk Authentication System (MAS)
+4. Metadusk Security Operations Center (MSOC)
+5. Metadusk Artificial Intelligence
+6. Metadusk Developer Services
+7. Metadusk Data Services
+8. Metadusk Network Services
 
-**TradeMate by Metadusk**
+MIVC contains seven specialist divisions, including Identity Center (Digital Identity Infrastructure) and Trust Services (Metadusk Trust Services).
 
-TradeMate retains its own product name, product identity and tagline:
+Metadusk's business branches include:
 
-**Trade Smart. Trade Direct.**
+- **Metadusk Technology & Workforce Services** — formerly Deu Kleinz. Its career-facing platform is the **Metadusk Career Platform**. Describe this as a career platform, not a gig platform.
+- **Metadusk Health Services** — formerly PharmaCore. Its healthcare application portfolio includes MedicAuthenticator, MediVerifier, MediSource and CareStaff Portal.
 
-TradeMate is not to be described as a conventional shopping marketplace, product checkout platform, cryptocurrency exchange, or spot/futures crypto trading platform. Its central workflow connects counterparties to discover opportunities, communicate, negotiate terms, create and manage business contracts, and confirm fulfilment.
+These branches are not operating divisions. Deu Kleinz and PharmaCore are legacy names and must not be presented as current separate ventures.
 
-TradeMate's current product scope, technical implementation, release status and roadmap are documented in the main README, architecture document and roadmap. P2P crypto and wallet capabilities remain a separate later-stage workstream and must not be conflated with the core contract workflow.
+## Product and technical ownership
 
-## Brand architecture rules
+Metadusk is the corporate product owner for products in its portfolio, including TradeMate, DuskMail, Metadusk Authenticator, Metadusk Backup, Metadusk Edge, Metadusk API, Metadusk Connect, Metadusk Intelligence, Metadusk DataSafe, Metadusk Verify, Metadusk Pass and Metadusk Directory.
 
-- Metadusk is the parent-company and ecosystem identity.
-- Deukleinz Technologies and PharmaCore retain their own distinct venture identities.
-- TradeMate retains its independent product identity and uses the approved endorsement **TradeMate by Metadusk**.
-- Do not use the superseded Nexora parent identity in current branding or documentation.
-- Do not use DEU Kleinz Technologies as the parent-company name. Deukleinz Technologies remains a separate venture in the ecosystem.
-- Do not imply that the ventures are separately incorporated subsidiaries until their legal status is verified.
-- Do not invent company registration numbers, jurisdictions, addresses, directors, ownership percentages, official domains, email addresses, or trademark registrations.
-- Additional ventures may be added as the ecosystem grows.
+Operating divisions may provide technical capabilities, infrastructure, security, identity, data, developer tooling and operational support. Supporting a product does not make a division its corporate product owner.
 
-## Intellectual property and trademark direction
+## Brand and accuracy rules
 
-The founder intends Metadusk to be the owner of the parent brand and its trademark strategy, while individual ventures and products retain their distinct brands. The founder has conducted preliminary name searches and is considering staged protection across priority jurisdictions.
+- Use **Metadusk** as the parent-company identity.
+- Use **TradeMate** as the product name; do not append “by Metadusk” as part of the brand name.
+- Do not classify TradeMate as a venture, branch, subsidiary or operating division.
+- Use **Metadusk Technology & Workforce Services** as the current branch name; Deu Kleinz is a legacy name.
+- Use **Metadusk Career Platform** as the career platform name. Do not call it a gig platform.
+- Use **Metadusk Health Services** as the current healthcare branch name; PharmaCore is a legacy name.
+- Do not use the superseded Nexora parent identity.
+- Do not invent incorporation details, registration numbers, jurisdictions, addresses, directors, ownership percentages, official domains, email addresses or trademark registrations.
+- Do not imply implementation, deployment, regulatory approval or commercial availability without evidence.
 
-This is a statement of intended direction, not legal clearance or a claim that METADUSK is registered or conclusively available worldwide. Before filing or transferring any mark, confirm the applicant entity's legal existence, ownership chain, relevant classes, jurisdictional clearance and assignment/licensing documentation with qualified trademark counsel.
+## Intellectual property and legal status
 
-## Documentation maintenance
-
-Update this file when the founder confirms:
-- incorporation jurisdiction, registration details and registered office;
-- legal relationship and ownership of each venture;
-- official company domains and contact channels;
-- directors, shareholders and IP assignments;
-- additional companies, products or approved public descriptions.
-
-Keep legal facts separate from brand strategy, plans and founder-reported product milestones.
+The corporate product-owner designation records the approved intended group structure. It does not by itself establish legal title, registered trademarks, assignments or licensing. Confirm legal entity status, ownership chain and IP documentation with qualified counsel before making legal ownership representations in contracts or filings.
