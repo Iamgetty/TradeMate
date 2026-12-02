@@ -111,6 +111,52 @@ async function main() {
     `, [tenant, identity, client, jti, Math.floor(Date.now() / 1000)]);
     assert.deepEqual(Object.values(cascade.rows[0]), [false, false, false, true], 'consent revocation must cascade to pending/code removal and issued-token revocation');
 
+    const expiredPendingHash = randomBytes(32).toString('hex');
+    await pool.query(
+      'INSERT INTO trademate_private.customer_identity_oauth_pending (tenant_id,state_hash,identity_id,expires_at,payload) VALUES ($1,$2,$3,$4,$5::jsonb)',
+      [tenant, expiredPendingHash, identity, Math.floor(Date.now() / 1000) - 1, JSON.stringify(pendingPayload)],
+    );
+    const expiredPending = await pool.query(
+      'DELETE FROM trademate_private.customer_identity_oauth_pending WHERE tenant_id=$1 AND state_hash=$2 AND identity_id=$3 AND expires_at>$4 RETURNING payload',
+      [tenant, expiredPendingHash, identity, Math.floor(Date.now() / 1000)],
+    );
+    assert.equal(expiredPending.rowCount, 0, 'expired pending consent must not be consumed');
+
+    const expiredCodeHash = randomBytes(32).toString('hex');
+    await pool.query(
+      'INSERT INTO trademate_private.customer_identity_oauth_codes (tenant_id,code_hash,identity_id,client_id,redirect_uri,expires_at,payload) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)',
+      [tenant, expiredCodeHash, identity, client, redirectUri, Math.floor(Date.now() / 1000) - 1, JSON.stringify({ ...codePayload, expiresAt: Math.floor(Date.now() / 1000) - 1 })],
+    );
+    const expiredCode = await pool.query(
+      'DELETE FROM trademate_private.customer_identity_oauth_codes WHERE tenant_id=$1 AND code_hash=$2 AND client_id=$3 AND redirect_uri=$4 AND expires_at>$5 RETURNING payload',
+      [tenant, expiredCodeHash, client, redirectUri, Math.floor(Date.now() / 1000)],
+    );
+    assert.equal(expiredCode.rowCount, 0, 'expired authorization code must not be redeemed');
+
+    const metadataId = 'mdi_app_' + randomBytes(16).toString('hex');
+    const metadataPayload = { id: metadataId, clientId: metadataId, ownerIdentityId: identity, name: 'Synthetic metadata client', status: 'active' };
+    await pool.query(
+      "INSERT INTO trademate_private.customer_identity_metadata (tenant_id,record_type,record_id,owner_id,status,payload,secret_hash) VALUES ($1,'application',$2,$3,'active',$4::jsonb,$5)",
+      [tenant, metadataId, identity, JSON.stringify(metadataPayload), randomBytes(32).toString('hex')],
+    );
+    const isolatedMetadata = await pool.query(
+      "SELECT 1 FROM trademate_private.customer_identity_metadata WHERE tenant_id=$1 AND record_type='application' AND record_id=$2",
+      [tenant + '-foreign', metadataId],
+    );
+    assert.equal(isolatedMetadata.rowCount, 0, 'application metadata must be tenant-isolated');
+
+    const audience = 'https://resource-' + randomUUID() + '.example.test/';
+    const resourceId = 'mdi_res_' + randomBytes(16).toString('hex');
+    await pool.query(
+      "INSERT INTO trademate_private.customer_identity_metadata (tenant_id,record_type,record_id,owner_id,lookup_value,status,payload) VALUES ($1,'federation',$2,$3,$4,'active',$5::jsonb)",
+      [tenant, resourceId, identity, audience, JSON.stringify({ id: resourceId, ownerIdentityId: identity, audience, status: 'active' })],
+    );
+    const duplicateAudience = await pool.query(
+      "INSERT INTO trademate_private.customer_identity_metadata (tenant_id,record_type,record_id,owner_id,lookup_value,status,payload) VALUES ($1,'federation',$2,$3,$4,'active',$5::jsonb) ON CONFLICT DO NOTHING RETURNING record_id",
+      [tenant, 'mdi_res_' + randomBytes(16).toString('hex'), identity, audience, JSON.stringify({ audience })],
+    );
+    assert.equal(duplicateAudience.rowCount, 0, 'active federation audiences must be unique within a tenant');
+
     process.stdout.write('Customer Identity metadata/OAuth schema, PKCE, atomic consumption, tenant isolation and revocation tests passed.\\n');
   } finally {
     await pool.query('DELETE FROM trademate_private.customer_identity_metadata WHERE tenant_id=$1', [tenant]).catch(() => undefined);
