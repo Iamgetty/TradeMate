@@ -2,7 +2,13 @@
 -- The no-login role is provisioned by the reviewed database security bootstrap.
 -- Its authentication method must be configured separately by the customer.
 
-GRANT USAGE ON SCHEMA trademate_private TO trademate_identity;
+DO $identity_grants$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
+    EXECUTE 'GRANT USAGE ON SCHEMA trademate_private TO trademate_identity';
+  END IF;
+END
+$identity_grants$;
 
 ALTER TABLE public.auth_login_challenges
   ADD COLUMN IF NOT EXISTS password_hash_snapshot TEXT;
@@ -251,16 +257,22 @@ REVOKE ALL ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT,
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_totp_login_challenge(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) TO trademate_identity;
+DO $identity_function_grants$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_totp_login_challenge(TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) TO trademate_identity';
+  END IF;
+END
+$identity_function_grants$;
 
 COMMENT ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) IS
   'Issues a five-minute TOTP login challenge only if the active, verified account still has the exact password hash verified by the first factor and TOTP remains enabled.';
