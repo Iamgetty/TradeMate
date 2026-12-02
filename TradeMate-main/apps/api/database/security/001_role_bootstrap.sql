@@ -23,6 +23,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_identity') THEN
     CREATE ROLE trademate_identity NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_identity_login') THEN
+    CREATE ROLE trademate_identity_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+  GRANT trademate_identity TO trademate_identity_login;
 END
 $$;
 
@@ -70,6 +74,27 @@ BEGIN
   END IF;
 END
 $identity_role_safety$;
+
+DO $identity_login_role_safety$
+DECLARE role_record RECORD;
+BEGIN
+  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
+    INTO role_record
+  FROM pg_roles
+  WHERE rolname = 'trademate_identity_login';
+  IF role_record.rolsuper
+     OR role_record.rolcreatedb
+     OR role_record.rolcreaterole
+     OR role_record.rolbypassrls
+     OR NOT role_record.rolcanlogin
+     OR role_record.rolinherit THEN
+    RAISE EXCEPTION 'trademate_identity_login must be a least-privilege NOINHERIT login role.';
+  END IF;
+  IF NOT pg_has_role('trademate_identity_login', 'trademate_identity', 'MEMBER') THEN
+    RAISE EXCEPTION 'trademate_identity_login must be a member of the restricted trademate_identity role.';
+  END IF;
+END
+$identity_login_role_safety$;
 
 -- Permit the current administrator to transfer existing object ownership.
 GRANT trademate_migrator TO CURRENT_USER;
