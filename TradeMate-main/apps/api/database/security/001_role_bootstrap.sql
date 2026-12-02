@@ -131,6 +131,44 @@ GRANT EXECUTE ON FUNCTION trademate_private.issue_password_reset(TEXT, TEXT) TO 
 GRANT EXECUTE ON FUNCTION trademate_private.request_presented_account_deletion(TEXT, TEXT, TEXT) TO trademate_app;
 GRANT EXECUTE ON FUNCTION trademate_private.current_presented_user_id() TO trademate_app;
 
+-- The bootstrap can run either before or after customer-Identity migrations.
+-- Grant only functions that already exist; migration 063 grants them when it
+-- runs after an earlier bootstrap.
+DO $identity_function_grants$
+BEGIN
+  IF to_regprocedure('trademate_private.resolve_password_login_credentials(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.issue_password_login_session(uuid,text,text,timestamptz,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_presented_session(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.logout_presented_session(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_totp_login_challenge(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_totp_login_challenge(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.record_totp_login_failure(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.complete_totp_login(text,bigint,text,timestamptz,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_customer_identity(uuid)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_customer_identity_session(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) TO trademate_identity';
+  END IF;
+END
+$identity_function_grants$;
+
 -- Transfer application tables, sequences and views to the migration owner.
 -- The app login must never own these objects.
 DO $$
