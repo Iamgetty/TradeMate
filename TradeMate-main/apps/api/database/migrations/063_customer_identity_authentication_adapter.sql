@@ -3,30 +3,8 @@
 -- A customer operator must separately provision authentication for the dedicated
 -- role through the customer's approved secret/IAM database-access process.
 
-DO $role$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
-    CREATE ROLE trademate_identity NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-  END IF;
-END
-$role$;
-
-DO $role_safety$
-DECLARE r RECORD;
-BEGIN
-  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolinherit
-    INTO r FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity';
-  IF r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolbypassrls OR r.rolinherit THEN
-    RAISE EXCEPTION 'trademate_identity has unsafe role attributes; refusing to grant access.';
-  END IF;
-END
-$role_safety$;
-
-DO $database_grant$
-BEGIN
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO trademate_identity', current_database());
-END
-$database_grant$;
+-- The no-login role is provisioned by the reviewed database security bootstrap.
+-- Its authentication method must be configured separately by the customer.
 GRANT USAGE ON SCHEMA trademate_private TO trademate_identity;
 
 CREATE OR REPLACE FUNCTION trademate_private.issue_customer_identity_totp_challenge(
