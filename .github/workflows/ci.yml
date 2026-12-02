@@ -19,6 +19,7 @@ on:
     branches:
       - main
       - redesign/persona-verification-ui
+      - feature/identity-distributed-rate-limiter
 
 permissions:
   contents: read
