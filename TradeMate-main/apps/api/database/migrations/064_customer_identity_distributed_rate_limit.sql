@@ -90,10 +90,18 @@ BEGIN
         updated_at = v_now
   RETURNING request_count INTO resulting_count;
 
-  -- Opportunistically bound retained history. The indexed cutoff avoids
-  -- retaining inactive subject digests indefinitely; no scheduled service is needed.
-  DELETE FROM trademate_private.customer_identity_rate_limits
-   WHERE updated_at < v_now - INTERVAL '24 hours';
+  -- Opportunistically bound retained history. Delete at most 100 expired
+  -- counters per request so cleanup cannot turn authentication into an
+  -- unbounded write workload under a large stale backlog.
+  DELETE FROM trademate_private.customer_identity_rate_limits AS limits
+   USING (
+     SELECT ctid
+       FROM trademate_private.customer_identity_rate_limits
+      WHERE updated_at < v_now - INTERVAL '24 hours'
+      ORDER BY updated_at
+      LIMIT 100
+   ) AS expired
+   WHERE limits.ctid = expired.ctid;
 
   RETURN resulting_count <= max_requests;
 END;
