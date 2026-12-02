@@ -192,7 +192,7 @@ export default function AuthPage() {
             <form className="auth-form" onSubmit={submit}>
               {mode === 'register' && <label>Full name<input autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="How should we call you?" minLength={2} maxLength={80} required /></label>}
               <label>Email address<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" maxLength={254} required /></label>
-              <label>Password<input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'register' ? 'At least 12 characters' : 'Your password'} minLength={mode === 'register' ? 12 : 1} maxLength={128} required /><small>{mode === 'register' ? 'Use at least 12 characters.' : 'Your password is never shown or shared.'}</small></label>
+              <label>Password<input type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 12 characters" minLength={12} maxLength={128} required /><small>Use at least 12 characters.</small></label>
               {error && <div className="auth-error" role="alert">{error}</div>}
               <button className="auth-submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create my account' : 'Sign in'} <span>↗</span></button>
             </form>
