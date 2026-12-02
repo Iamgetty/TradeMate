@@ -154,6 +154,16 @@ async function main() {
     assert.ok(normalSession.rows[0].session_id, 'password-only session should be issued when MFA remains disabled');
     await pool.query('SELECT * FROM trademate_private.logout_presented_session($1)', [normalSessionHash]);
 
+    // Accounts without a TOTP policy row are treated as MFA-disabled.
+    await pool.query('DELETE FROM public.user_auth_security WHERE user_id = $1', [userId]);
+    const noPolicySessionHash = digest('password-only-without-mfa-row-' + randomUUID());
+    const noPolicySession = await pool.query(
+      'SELECT trademate_private.issue_customer_identity_password_login_session($1, $2, $3, $4, $5, $6) AS session_id',
+      [userId, raceVerifiedHash, noPolicySessionHash, expiresAt, '127.0.0.1', 'customer-identity-mfa-test'],
+    );
+    assert.ok(noPolicySession.rows[0].session_id, 'password-only session should work when the customer has no MFA policy row');
+    await pool.query('SELECT * FROM trademate_private.logout_presented_session($1)', [noPolicySessionHash]);
+
     process.stdout.write('Customer Identity database MFA challenge, password snapshot, session, replay and one-time-use tests passed.\n');
   } finally {
     await pool.query('DELETE FROM public.users WHERE id = $1', [userId]).catch(() => undefined);
