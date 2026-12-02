@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Configure AWS credentials through dedicated GitHub OIDC role
-        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.2.1
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v4.2.1
         with:
           role-to-assume: ${{ vars.AWS_EC2_SSM_AUDIT_ROLE_ARN }}
           aws-region: eu-north-1

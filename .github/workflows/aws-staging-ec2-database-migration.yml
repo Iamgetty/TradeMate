@@ -122,7 +122,7 @@ jobs:
           fi
 
       - name: Assume the restricted AWS staging role
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           role-to-assume: ${{ vars.AWS_STAGING_PUBLISH_ROLE_ARN }}
           aws-region: eu-north-1
