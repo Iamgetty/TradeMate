@@ -45,7 +45,7 @@ AS $function$
 DECLARE
   max_requests INTEGER;
   window_seconds INTEGER;
-  current_time TIMESTAMPTZ := clock_timestamp();
+  v_now TIMESTAMPTZ := clock_timestamp();
   resulting_count INTEGER;
 BEGIN
   IF p_subject_hash IS NULL OR p_subject_hash !~ '^[0-9a-f]{64}$' THEN
@@ -75,19 +75,19 @@ BEGIN
   INSERT INTO trademate_private.customer_identity_rate_limits AS limits
     (action, subject_hash, window_started_at, request_count, updated_at)
   VALUES
-    (p_action, p_subject_hash, current_time, 1, current_time)
+    (p_action, p_subject_hash, v_now, 1, v_now)
   ON CONFLICT (action, subject_hash) DO UPDATE
     SET window_started_at = CASE
-          WHEN limits.window_started_at <= current_time - make_interval(secs => window_seconds)
-            THEN current_time
+          WHEN limits.window_started_at <= v_now - make_interval(secs => window_seconds)
+            THEN v_now
           ELSE limits.window_started_at
         END,
         request_count = CASE
-          WHEN limits.window_started_at <= current_time - make_interval(secs => window_seconds)
+          WHEN limits.window_started_at <= v_now - make_interval(secs => window_seconds)
             THEN 1
           ELSE limits.request_count + 1
         END,
-        updated_at = current_time
+        updated_at = v_now
   RETURNING request_count INTO resulting_count;
 
   -- Opportunistically bound retained history. The indexed cutoff avoids
@@ -96,7 +96,7 @@ BEGIN
    WHERE ctid IN (
      SELECT ctid
        FROM trademate_private.customer_identity_rate_limits
-      WHERE updated_at < current_time - INTERVAL '24 hours'
+      WHERE updated_at < v_now - INTERVAL '24 hours'
       ORDER BY updated_at
       LIMIT 100
    );
