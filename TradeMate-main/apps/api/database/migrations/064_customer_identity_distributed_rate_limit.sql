@@ -100,6 +100,20 @@ END;
 $function$;
 
 REVOKE ALL ON TABLE trademate_private.customer_identity_rate_limits FROM PUBLIC;
+DO $identity_rate_limit_table_revoke$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
+    EXECUTE 'REVOKE ALL ON TABLE trademate_private.customer_identity_rate_limits FROM trademate_identity';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_app') THEN
+    EXECUTE 'REVOKE ALL ON TABLE trademate_private.customer_identity_rate_limits FROM trademate_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_worker') THEN
+    EXECUTE 'REVOKE ALL ON TABLE trademate_private.customer_identity_rate_limits FROM trademate_worker';
+  END IF;
+END
+$identity_rate_limit_table_revoke$;
+
 REVOKE ALL ON FUNCTION trademate_private.consume_customer_identity_rate_limit(TEXT, TEXT) FROM PUBLIC;
 
 DO $identity_rate_limit_grant$
