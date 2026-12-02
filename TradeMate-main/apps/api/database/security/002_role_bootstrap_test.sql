@@ -4,6 +4,7 @@ DECLARE
   migrator_role RECORD;
   worker_role RECORD;
   identity_role RECORD;
+  identity_login_role RECORD;
 BEGIN
   SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
   INTO app_role
@@ -21,7 +22,11 @@ BEGIN
   INTO identity_role
   FROM pg_roles WHERE rolname = 'trademate_identity';
 
-  IF app_role IS NULL OR migrator_role IS NULL OR worker_role IS NULL OR identity_role IS NULL THEN
+  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
+  INTO identity_login_role
+  FROM pg_roles WHERE rolname = 'trademate_identity_login';
+
+  IF app_role IS NULL OR migrator_role IS NULL OR worker_role IS NULL OR identity_role IS NULL OR identity_login_role IS NULL THEN
     RAISE EXCEPTION 'TradeMate database roles were not created.';
   END IF;
 
@@ -40,6 +45,20 @@ BEGIN
   IF identity_role.rolsuper OR identity_role.rolcreatedb OR identity_role.rolcreaterole
      OR identity_role.rolbypassrls OR identity_role.rolcanlogin OR identity_role.rolinherit THEN
     RAISE EXCEPTION 'trademate_identity must remain a least-privilege NOLOGIN role until separately provisioned.';
+  END IF;
+
+  IF identity_login_role.rolsuper OR identity_login_role.rolcreatedb OR identity_login_role.rolcreaterole
+     OR identity_login_role.rolbypassrls OR NOT identity_login_role.rolcanlogin OR identity_login_role.rolinherit THEN
+    RAISE EXCEPTION 'trademate_identity_login must be a NOINHERIT, least-privilege LOGIN principal.';
+  END IF;
+  IF NOT pg_has_role('trademate_identity_login', 'trademate_identity', 'MEMBER')
+     OR NOT has_database_privilege('trademate_identity_login', current_database(), 'CONNECT')
+     OR has_table_privilege('trademate_identity_login', 'public.users', 'SELECT')
+     OR has_table_privilege('trademate_identity_login', 'public.user_credentials', 'SELECT')
+     OR has_table_privilege('trademate_identity_login', 'public.user_auth_security', 'SELECT')
+     OR has_table_privilege('trademate_identity_login', 'public.auth_login_challenges', 'SELECT')
+     OR has_table_privilege('trademate_identity_login', 'public.user_sessions', 'SELECT') THEN
+    RAISE EXCEPTION 'trademate_identity_login must authenticate only to assume the restricted identity role, with no direct application-table access.';
   END IF;
 
   IF NOT has_schema_privilege('trademate_identity', 'trademate_private', 'USAGE')
