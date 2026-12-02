@@ -1,6 +1,8 @@
 -- TradeMate PostgreSQL role bootstrap.
--- Run ONCE as the current Render database administrator after creating
--- Render-managed credentials named trademate_app, trademate_migrator and trademate_worker.
+-- Run ONCE as the database administrator after creating the application,
+-- migration and worker credentials. The dedicated trademate_identity role is
+-- created as NOLOGIN; provision its login/IAM authentication separately only
+-- after reviewing and approving the customer Identity integration.
 -- Do not run this script against production until the API is ready to use
 -- the split DATABASE_URL / MIGRATION_DATABASE_URL settings.
 --
@@ -17,6 +19,9 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_worker') THEN
     CREATE ROLE trademate_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_identity') THEN
+    CREATE ROLE trademate_identity NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
   END IF;
 END
 $$;
@@ -48,6 +53,24 @@ BEGIN
 END
 $role_safety$;
 
+DO $identity_role_safety$
+DECLARE role_record RECORD;
+BEGIN
+  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
+    INTO role_record
+  FROM pg_roles
+  WHERE rolname = 'trademate_identity';
+  IF role_record.rolsuper
+     OR role_record.rolcreatedb
+     OR role_record.rolcreaterole
+     OR role_record.rolbypassrls
+     OR role_record.rolcanlogin
+     OR role_record.rolinherit THEN
+    RAISE EXCEPTION 'trademate_identity has unsafe role attributes; refusing bootstrap.';
+  END IF;
+END
+$identity_role_safety$;
+
 -- Permit the current administrator to transfer existing object ownership.
 GRANT trademate_migrator TO CURRENT_USER;
 
@@ -69,7 +92,7 @@ GRANT USAGE ON SCHEMA public TO trademate_app;
 
 -- The resolver migration runs before this bootstrap creates the runtime role.
 -- Grant only the schema entry point and one narrowly scoped function here.
-GRANT USAGE ON SCHEMA trademate_private TO trademate_app;
+GRANT USAGE ON SCHEMA trademate_private TO trademate_app, trademate_identity;
 
 -- PostgreSQL grants EXECUTE on newly created functions to PUBLIC by default.
 -- Migrations run as trademate_migrator after this bootstrap, so close that
