@@ -6,6 +6,7 @@ async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
   const subjectHash = createHash('sha256').update(randomBytes(32)).digest('hex');
+  let staleHashes = [];
   try {
     const privileges = await pool.query(`
       SELECT
@@ -41,7 +42,7 @@ async function main() {
       ),
       /Invalid customer Identity rate-limit subject digest/,
     );
-    const staleHashes = Array.from({ length: 125 }, () =>
+    staleHashes = Array.from({ length: 125 }, () =>
       createHash('sha256').update(randomBytes(32)).digest('hex'),
     );
     await pool.query(
@@ -66,6 +67,10 @@ async function main() {
     );
     process.stdout.write('Customer Identity distributed rate-limit concurrency, fail-closed and bounded-cleanup tests passed.\\n');
   } finally {
+    await pool.query(
+      'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
+      [staleHashes],
+    ).catch(() => undefined);
     await pool.query(
       'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = $1',
       [subjectHash],
