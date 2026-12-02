@@ -43,7 +43,7 @@ BEGIN
   END IF;
 
   IF NOT has_schema_privilege('trademate_identity', 'trademate_private', 'USAGE')
-     OR has_schema_privilege('trademate_identity', 'public', 'USAGE')
+     OR has_schema_privilege('trademate_identity', 'public', 'CREATE')
      OR has_table_privilege('trademate_identity', 'public.users', 'SELECT')
      OR has_table_privilege('trademate_identity', 'public.user_credentials', 'SELECT')
      OR has_table_privilege('trademate_identity', 'public.user_auth_security', 'SELECT')
