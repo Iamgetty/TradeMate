@@ -13,6 +13,52 @@ $identity_grants$;
 ALTER TABLE public.auth_login_challenges
   ADD COLUMN IF NOT EXISTS password_hash_snapshot TEXT;
 
+CREATE OR REPLACE FUNCTION trademate_private.issue_customer_identity_password_login_session(
+  p_user_id UUID,
+  p_verified_password_hash TEXT,
+  p_token_hash TEXT,
+  p_expires_at TIMESTAMPTZ,
+  p_ip_address TEXT,
+  p_user_agent TEXT
+)
+RETURNS UUID
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+BEGIN
+  IF p_user_id IS NULL
+     OR p_verified_password_hash IS NULL
+     OR pg_catalog.length(p_verified_password_hash) < 20
+     OR pg_catalog.length(p_verified_password_hash) > 512
+     OR p_token_hash IS NULL
+     OR p_token_hash !~ '^[0-9a-f]{64}$' THEN
+    RETURN NULL;
+  END IF;
+
+  -- Serialize password-only session issuance against MFA enrollment.
+  PERFORM 1
+  FROM public.users AS u
+  JOIN public.user_credentials AS c ON c.user_id = u.id
+  JOIN public.user_auth_security AS sec ON sec.user_id = u.id
+  WHERE u.id = p_user_id
+    AND u.status = 'active'
+    AND u.email_verified_at IS NOT NULL
+    AND c.password_hash = p_verified_password_hash
+    AND sec.totp_enabled = false
+  FOR UPDATE OF u, c, sec;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN trademate_private.issue_password_login_session(
+    p_user_id, p_verified_password_hash, p_token_hash, p_expires_at, p_ip_address, p_user_agent
+  );
+END;
+$function$;
+
 DO $constraint$
 BEGIN
   IF NOT EXISTS (
@@ -191,11 +237,14 @@ REVOKE ALL ON FUNCTION trademate_private.complete_customer_identity_totp_login(T
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
 
+REVOKE ALL ON FUNCTION trademate_private.issue_customer_identity_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM trademate_identity;
+
 DO $identity_function_grants$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity';
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity';
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity';
@@ -208,6 +257,8 @@ BEGIN
 END
 $identity_function_grants$;
 
+COMMENT ON FUNCTION trademate_private.issue_customer_identity_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) IS
+  'Issues a password-only customer Identity session only when the account remains active, verified, has the same password hash and TOTP remains disabled under a row lock.';
 COMMENT ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) IS
   'Issues a five-minute TOTP login challenge only if the active, verified account still has the exact password hash verified by the first factor and TOTP remains enabled.';
 COMMENT ON FUNCTION trademate_private.complete_customer_identity_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) IS
