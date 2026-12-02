@@ -164,8 +164,8 @@ BEGIN
   IF to_regprocedure('trademate_private.resolve_password_login_credentials(text)') IS NOT NULL THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity';
   END IF;
-  IF to_regprocedure('trademate_private.issue_password_login_session(uuid,text,text,timestamptz,text,text)') IS NOT NULL THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+  IF to_regprocedure('trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamptz,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
   END IF;
   IF to_regprocedure('trademate_private.resolve_presented_session(text)') IS NOT NULL THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity';
