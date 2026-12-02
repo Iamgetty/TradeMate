@@ -102,7 +102,7 @@ GRANT trademate_migrator TO CURRENT_USER;
 DO $$
 BEGIN
   EXECUTE format(
-    'GRANT CONNECT ON DATABASE %I TO trademate_app, trademate_migrator, trademate_worker, trademate_identity',
+    'GRANT CONNECT ON DATABASE %I TO trademate_app, trademate_migrator, trademate_worker, trademate_identity, trademate_identity_login',
     current_database()
   );
 END
