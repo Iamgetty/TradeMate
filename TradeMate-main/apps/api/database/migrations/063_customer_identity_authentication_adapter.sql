@@ -28,14 +28,50 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $function$
 DECLARE
-  mfa_enabled BOOLEAN;
+  mfa_enabled BOOLEAN := false;
 BEGIN
   IF p_user_id IS NULL
      OR p_verified_password_hash IS NULL
      OR pg_catalog.length(p_verified_password_hash) < 20
      OR pg_catalog.length(p_verified_password_hash) > 512
      OR p_token_hash IS NULL
-     OR p_token_hash !~ '^[0-9a-f]{64}
+     OR p_token_hash !~ '^[0-9a-f]{64}$' THEN
+    RETURN NULL;
+  END IF;
+
+  PERFORM 1
+  FROM public.users AS u
+  JOIN public.user_credentials AS c ON c.user_id = u.id
+  WHERE u.id = p_user_id
+    AND u.status = 'active'
+    AND u.email_verified_at IS NOT NULL
+    AND c.password_hash = p_verified_password_hash
+  FOR UPDATE OF u, c;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT sec.totp_enabled
+    INTO mfa_enabled
+  FROM public.user_auth_security AS sec
+  WHERE sec.user_id = p_user_id
+  FOR UPDATE;
+
+  IF mfa_enabled THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN trademate_private.issue_password_login_session(
+    p_user_id,
+    p_verified_password_hash,
+    p_token_hash,
+    p_expires_at,
+    p_ip_address,
+    p_user_agent
+  );
+END;
+$function$;
 
 DO $constraint$
 BEGIN
