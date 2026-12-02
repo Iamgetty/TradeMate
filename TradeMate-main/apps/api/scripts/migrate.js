@@ -70,6 +70,7 @@ const MIGRATIONS = [
   '061_p2p_trade_receipt_documents.sql',
   '062_persona_verification_agreement_signatures.sql',
   '063_customer_identity_authentication_adapter.sql',
+  '064_customer_identity_distributed_rate_limit.sql',
 ];
 
 async function main() {
