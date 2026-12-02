@@ -98,6 +98,7 @@ DECLARE
   challenge public.auth_login_challenges%ROWTYPE;
   account public.users%ROWTYPE;
   security_state public.user_auth_security%ROWTYPE;
+  current_password_hash TEXT;
 BEGIN
   IF p_challenge_hash IS NULL
      OR p_challenge_hash !~ '^[0-9a-f]{64}$'
@@ -116,16 +117,26 @@ BEGIN
   SELECT c.*
   INTO challenge
   FROM public.auth_login_challenges AS c
-  JOIN public.user_credentials AS credentials ON credentials.user_id = c.user_id
   WHERE c.token_hash = p_challenge_hash
     AND c.expires_at > pg_catalog.now()
     AND c.consumed_at IS NULL
     AND c.attempts < 5
-    AND (c.password_hash_snapshot IS NULL OR c.password_hash_snapshot = credentials.password_hash)
-  FOR UPDATE OF c, credentials;
+  FOR UPDATE;
 
   IF NOT FOUND THEN
     RETURN;
+  END IF;
+
+  IF challenge.password_hash_snapshot IS NOT NULL THEN
+    SELECT credentials.password_hash
+    INTO current_password_hash
+    FROM public.user_credentials AS credentials
+    WHERE credentials.user_id = challenge.user_id
+    FOR UPDATE;
+
+    IF NOT FOUND OR current_password_hash IS DISTINCT FROM challenge.password_hash_snapshot THEN
+      RETURN;
+    END IF;
   END IF;
 
   SELECT u.*
