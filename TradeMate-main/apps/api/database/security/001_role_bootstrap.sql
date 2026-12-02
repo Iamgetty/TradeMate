@@ -6,8 +6,8 @@
 -- Do not run this script against production until the API is ready to use
 -- the split DATABASE_URL / MIGRATION_DATABASE_URL settings.
 --
--- This script does not set or print passwords. Create/manage credentials in
--- Render Dashboard > PostgreSQL > Info > Credentials.
+-- This script does not set or print passwords. Manage database credentials
+-- through the approved AWS/RDS secret or IAM authentication process.
 
 DO $$
 BEGIN
@@ -77,7 +77,7 @@ GRANT trademate_migrator TO CURRENT_USER;
 DO $$
 BEGIN
   EXECUTE format(
-    'GRANT CONNECT ON DATABASE %I TO trademate_app, trademate_migrator, trademate_worker',
+    'GRANT CONNECT ON DATABASE %I TO trademate_app, trademate_migrator, trademate_worker, trademate_identity',
     current_database()
   );
 END
