@@ -1,10 +1,7 @@
 -- Narrow customer-identity database adapter primitives.
--- This migration creates no credentials and does not enable a LOGIN role.
--- A customer operator must separately provision authentication for the dedicated
--- role through the customer's approved secret/IAM database-access process.
-
 -- The no-login role is provisioned by the reviewed database security bootstrap.
 -- Its authentication method must be configured separately by the customer.
+
 GRANT USAGE ON SCHEMA trademate_private TO trademate_identity;
 
 ALTER TABLE public.auth_login_challenges
@@ -13,7 +10,8 @@ ALTER TABLE public.auth_login_challenges
 DO $constraint$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_constraint
+    SELECT 1
+    FROM pg_catalog.pg_constraint
     WHERE conname = 'auth_login_challenges_password_hash_snapshot_length'
       AND conrelid = 'public.auth_login_challenges'::regclass
   ) THEN
@@ -96,147 +94,11 @@ DECLARE
   security_state public.user_auth_security%ROWTYPE;
 BEGIN
   IF p_challenge_hash IS NULL
-     OR p_challenge_hash !~ '^[0-9a-f]{64}
-RETURNS TABLE (
-  subject UUID,
-  email TEXT,
-  display_name TEXT,
-  account_status TEXT,
-  email_verified BOOLEAN,
-  mfa_enabled BOOLEAN
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $function$
-  SELECT u.id, u.email, u.display_name, u.status,
-         (u.email_verified_at IS NOT NULL),
-         COALESCE(s.totp_enabled, false)
-  FROM public.users AS u
-  LEFT JOIN public.user_auth_security AS s ON s.user_id = u.id
-  WHERE u.id = p_user_id
-  LIMIT 1
-$function$;
-
-CREATE OR REPLACE FUNCTION trademate_private.resolve_customer_identity_session(p_token_hash TEXT)
-RETURNS TABLE (
-  subject UUID,
-  email TEXT,
-  display_name TEXT,
-  account_status TEXT,
-  auth_time TIMESTAMPTZ,
-  expires_at TIMESTAMPTZ
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $function$
-  SELECT u.id, u.email, u.display_name, u.status, s.created_at, s.expires_at
-  FROM public.user_sessions AS s
-  JOIN public.users AS u ON u.id = s.user_id
-  WHERE p_token_hash ~ '^[0-9a-f]{64}$'
-    AND s.token_hash = p_token_hash
-    AND s.expires_at > statement_timestamp()
-    AND u.status = 'active'
-  LIMIT 1
-$function$;
-
-REVOKE ALL ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PUBLIC;
-REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
-
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_totp_login_challenge(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) TO trademate_identity;
-
-COMMENT ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) IS
-  'Issues a five-minute TOTP login challenge only if the active, verified account still has the exact password hash verified by the first factor and TOTP remains enabled.';
-COMMENT ON FUNCTION trademate_private.resolve_customer_identity(UUID) IS
-  'Returns minimal identity and authentication-policy metadata to the dedicated customer Identity role; no password or MFA secret material is returned.';
-COMMENT ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) IS
-  'Resolves an active customer session by SHA-256 digest and returns only public identity fields and persisted session timestamps.';
-
+     OR p_challenge_hash !~ '^[0-9a-f]{64}$'
      OR p_matched_counter IS NULL
      OR p_matched_counter < 0
      OR p_session_token_hash IS NULL
-     OR p_session_token_hash !~ '^[0-9a-f]{64}
-RETURNS TABLE (
-  subject UUID,
-  email TEXT,
-  display_name TEXT,
-  account_status TEXT,
-  email_verified BOOLEAN,
-  mfa_enabled BOOLEAN
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $function$
-  SELECT u.id, u.email, u.display_name, u.status,
-         (u.email_verified_at IS NOT NULL),
-         COALESCE(s.totp_enabled, false)
-  FROM public.users AS u
-  LEFT JOIN public.user_auth_security AS s ON s.user_id = u.id
-  WHERE u.id = p_user_id
-  LIMIT 1
-$function$;
-
-CREATE OR REPLACE FUNCTION trademate_private.resolve_customer_identity_session(p_token_hash TEXT)
-RETURNS TABLE (
-  subject UUID,
-  email TEXT,
-  display_name TEXT,
-  account_status TEXT,
-  auth_time TIMESTAMPTZ,
-  expires_at TIMESTAMPTZ
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $function$
-  SELECT u.id, u.email, u.display_name, u.status, s.created_at, s.expires_at
-  FROM public.user_sessions AS s
-  JOIN public.users AS u ON u.id = s.user_id
-  WHERE p_token_hash ~ '^[0-9a-f]{64}$'
-    AND s.token_hash = p_token_hash
-    AND s.expires_at > statement_timestamp()
-    AND u.status = 'active'
-  LIMIT 1
-$function$;
-
-REVOKE ALL ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PUBLIC;
-REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
-
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_totp_login_challenge(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity;
-GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) TO trademate_identity;
-
-COMMENT ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) IS
-  'Issues a five-minute TOTP login challenge only if the active, verified account still has the exact password hash verified by the first factor and TOTP remains enabled.';
-COMMENT ON FUNCTION trademate_private.resolve_customer_identity(UUID) IS
-  'Returns minimal identity and authentication-policy metadata to the dedicated customer Identity role; no password or MFA secret material is returned.';
-COMMENT ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) IS
-  'Resolves an active customer session by SHA-256 digest and returns only public identity fields and persisted session timestamps.';
-
+     OR p_session_token_hash !~ '^[0-9a-f]{64}$'
      OR p_session_expires_at IS NULL
      OR p_session_expires_at <= pg_catalog.now()
      OR p_session_expires_at > pg_catalog.now() + INTERVAL '8 days'
@@ -337,10 +199,6 @@ COMMENT ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) IS
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION trademate_private.complete_totp_login(
-  TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT
-) FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION trademate_private.resolve_customer_identity(p_user_id UUID)
 RETURNS TABLE (
   subject UUID,
@@ -389,6 +247,7 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
 
@@ -405,6 +264,8 @@ GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TE
 
 COMMENT ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) IS
   'Issues a five-minute TOTP login challenge only if the active, verified account still has the exact password hash verified by the first factor and TOTP remains enabled.';
+COMMENT ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) IS
+  'Consumes a verified TOTP challenge, requires the original password hash snapshot to remain current, advances the replay counter, creates the customer session and records audit/notification entries atomically.';
 COMMENT ON FUNCTION trademate_private.resolve_customer_identity(UUID) IS
   'Returns minimal identity and authentication-policy metadata to the dedicated customer Identity role; no password or MFA secret material is returned.';
 COMMENT ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) IS
