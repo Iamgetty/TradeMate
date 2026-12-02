@@ -157,8 +157,8 @@ BEGIN
   IF to_regprocedure('trademate_private.record_totp_login_failure(text)') IS NOT NULL THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity';
   END IF;
-  IF to_regprocedure('trademate_private.complete_totp_login(text,bigint,text,timestamptz,text,text)') IS NOT NULL THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.complete_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+  IF to_regprocedure('trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamptz,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.complete_customer_identity_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
   END IF;
   IF to_regprocedure('trademate_private.resolve_customer_identity(uuid)') IS NOT NULL THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity';
