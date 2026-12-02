@@ -13,6 +13,8 @@ The integration is split across two related but distinct Metadusk capabilities:
 
 TradeMate consumes verification outcomes from the Verification Platform. A successful DII login must never be treated as a KYC/KYB pass.
 
+Metadusk Identity is a headless, developer-installed platform with a CLI/SDK and server-to-server API; TradeMate should integrate from its backend, not embed an Identity runtime or private SDK credentials in the browser. The Verification Platform is a distinct service boundary in the Metadusk identity/compliance product family. Keep its KYC/KYB case engine, evidence handling and decision workflow separate from DII authentication and authorization. The current DII verification endpoint is not yet a production-ready substitute for a KYC/KYB provider; its readiness remains gated until runtime, issuer, jurisdiction coverage and provider adapters are configured.
+
 ## Target architecture
 
 ```text
