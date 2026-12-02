@@ -129,6 +129,31 @@ async function main() {
     );
     assert.equal(disabledChallenge.rowCount, 0, 'disabled MFA must not create a second-factor challenge');
 
+    // Simulate factor one succeeding while MFA is disabled, then MFA being enabled
+    // before session issuance. The Identity-only issuer must fail closed.
+    await pool.query('UPDATE public.user_auth_security SET totp_enabled = false, totp_secret_encrypted = NULL, totp_confirmed_at = NULL WHERE user_id = $1', [userId]);
+    const raceVerifiedHash = changedHash;
+    await pool.query('UPDATE public.user_credentials SET password_hash = $2, updated_at = now() WHERE user_id = $1', [userId, raceVerifiedHash]);
+    await pool.query('UPDATE public.user_auth_security SET totp_secret_encrypted = $2, totp_enabled = true, totp_confirmed_at = now() WHERE user_id = $1', [userId, encryptedSecret]);
+    const racedSessionHash = digest('password-only-after-mfa-enabled-' + randomUUID());
+    const racedSession = await pool.query(
+      'SELECT trademate_private.issue_customer_identity_password_login_session($1, $2, $3, $4, $5, $6) AS session_id',
+      [userId, raceVerifiedHash, racedSessionHash, expiresAt, '127.0.0.1', 'customer-identity-mfa-test'],
+    );
+    assert.equal(racedSession.rows[0].session_id, null, 'password-only login must be rejected if MFA is enabled after factor one');
+    const racedPersisted = await pool.query('SELECT 1 FROM public.user_sessions WHERE token_hash = $1', [racedSessionHash]);
+    assert.equal(racedPersisted.rowCount, 0, 'MFA-enabled account must not receive a password-only session');
+
+    // The same scoped issuer must allow password-only sessions when MFA is disabled.
+    await pool.query('UPDATE public.user_auth_security SET totp_enabled = false, totp_secret_encrypted = NULL, totp_confirmed_at = NULL WHERE user_id = $1', [userId]);
+    const normalSessionHash = digest('password-only-with-mfa-disabled-' + randomUUID());
+    const normalSession = await pool.query(
+      'SELECT trademate_private.issue_customer_identity_password_login_session($1, $2, $3, $4, $5, $6) AS session_id',
+      [userId, raceVerifiedHash, normalSessionHash, expiresAt, '127.0.0.1', 'customer-identity-mfa-test'],
+    );
+    assert.ok(normalSession.rows[0].session_id, 'password-only session should be issued when MFA remains disabled');
+    await pool.query('SELECT * FROM trademate_private.logout_presented_session($1)', [normalSessionHash]);
+
     process.stdout.write('Customer Identity database MFA challenge, password snapshot, session, replay and one-time-use tests passed.\n');
   } finally {
     await pool.query('DELETE FROM public.users WHERE id = $1', [userId]).catch(() => undefined);
