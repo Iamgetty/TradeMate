@@ -238,7 +238,13 @@ REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PU
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
 
 REVOKE ALL ON FUNCTION trademate_private.issue_customer_identity_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM trademate_identity;
+DO $identity_old_grant_revoke$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION trademate_private.issue_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM trademate_identity';
+  END IF;
+END
+$identity_old_grant_revoke$;
 
 DO $identity_function_grants$
 BEGIN
