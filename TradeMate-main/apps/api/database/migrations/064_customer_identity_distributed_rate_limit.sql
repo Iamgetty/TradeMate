@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS trademate_private.customer_identity_rate_limits (
       'mfa_enrollment_begin',
       'mfa_enrollment_confirm',
       'mfa_disable_challenge',
-      'mfa_disable_confirm'
+      'mfa_disable'
     )
   ),
   CONSTRAINT customer_identity_rate_limits_hash_check CHECK (subject_hash ~ '^[0-9a-f]{64}$'),
@@ -66,7 +66,7 @@ BEGIN
     WHEN 'mfa_enrollment_begin' THEN max_requests := 3; window_seconds := 900;
     WHEN 'mfa_enrollment_confirm' THEN max_requests := 5; window_seconds := 900;
     WHEN 'mfa_disable_challenge' THEN max_requests := 3; window_seconds := 900;
-    WHEN 'mfa_disable_confirm' THEN max_requests := 5; window_seconds := 900;
+    WHEN 'mfa_disable' THEN max_requests := 5; window_seconds := 900;
     ELSE
       RAISE EXCEPTION 'Unsupported customer Identity rate-limit action'
         USING ERRCODE = '22023';
