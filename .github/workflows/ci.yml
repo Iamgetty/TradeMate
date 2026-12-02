@@ -66,7 +66,7 @@ jobs:
           DO $identity_bootstrap$ 
           BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
-              CREATE ROLE trademate_identity NOLOGIN;
+              CREATE ROLE trademate_identity NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
             END IF;
           END
           $identity_bootstrap$;
