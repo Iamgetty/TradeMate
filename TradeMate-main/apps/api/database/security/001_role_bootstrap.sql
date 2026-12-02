@@ -1,11 +1,13 @@
 -- TradeMate PostgreSQL role bootstrap.
--- Run ONCE as the current Render database administrator after creating
--- Render-managed credentials named trademate_app, trademate_migrator and trademate_worker.
+-- Run ONCE as the database administrator after creating the application,
+-- migration and worker credentials. The dedicated trademate_identity role is
+-- created as NOLOGIN; provision its login/IAM authentication separately only
+-- after reviewing and approving the customer Identity integration.
 -- Do not run this script against production until the API is ready to use
 -- the split DATABASE_URL / MIGRATION_DATABASE_URL settings.
 --
--- This script does not set or print passwords. Create/manage credentials in
--- Render Dashboard > PostgreSQL > Info > Credentials.
+-- This script does not set or print passwords. Manage database credentials
+-- through the approved AWS/RDS secret or IAM authentication process.
 
 DO $$
 BEGIN
@@ -18,6 +20,13 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_worker') THEN
     CREATE ROLE trademate_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_identity') THEN
+    CREATE ROLE trademate_identity NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'trademate_identity_login') THEN
+    CREATE ROLE trademate_identity_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+  GRANT trademate_identity TO trademate_identity_login;
 END
 $$;
 
@@ -48,13 +57,52 @@ BEGIN
 END
 $role_safety$;
 
+DO $identity_role_safety$
+DECLARE role_record RECORD;
+BEGIN
+  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
+    INTO role_record
+  FROM pg_roles
+  WHERE rolname = 'trademate_identity';
+  IF role_record.rolsuper
+     OR role_record.rolcreatedb
+     OR role_record.rolcreaterole
+     OR role_record.rolbypassrls
+     OR role_record.rolcanlogin
+     OR role_record.rolinherit THEN
+    RAISE EXCEPTION 'trademate_identity has unsafe role attributes; refusing bootstrap.';
+  END IF;
+END
+$identity_role_safety$;
+
+DO $identity_login_role_safety$
+DECLARE role_record RECORD;
+BEGIN
+  SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolcanlogin, rolinherit
+    INTO role_record
+  FROM pg_roles
+  WHERE rolname = 'trademate_identity_login';
+  IF role_record.rolsuper
+     OR role_record.rolcreatedb
+     OR role_record.rolcreaterole
+     OR role_record.rolbypassrls
+     OR NOT role_record.rolcanlogin
+     OR role_record.rolinherit THEN
+    RAISE EXCEPTION 'trademate_identity_login must be a least-privilege NOINHERIT login role.';
+  END IF;
+  IF NOT pg_has_role('trademate_identity_login', 'trademate_identity', 'MEMBER') THEN
+    RAISE EXCEPTION 'trademate_identity_login must be a member of the restricted trademate_identity role.';
+  END IF;
+END
+$identity_login_role_safety$;
+
 -- Permit the current administrator to transfer existing object ownership.
 GRANT trademate_migrator TO CURRENT_USER;
 
 DO $$
 BEGIN
   EXECUTE format(
-    'GRANT CONNECT ON DATABASE %I TO trademate_app, trademate_migrator, trademate_worker',
+    'GRANT CONNECT ON DATABASE %I TO trademate_app, trademate_migrator, trademate_worker, trademate_identity, trademate_identity_login',
     current_database()
   );
 END
@@ -69,7 +117,7 @@ GRANT USAGE ON SCHEMA public TO trademate_app;
 
 -- The resolver migration runs before this bootstrap creates the runtime role.
 -- Grant only the schema entry point and one narrowly scoped function here.
-GRANT USAGE ON SCHEMA trademate_private TO trademate_app;
+GRANT USAGE ON SCHEMA trademate_private TO trademate_app, trademate_identity;
 
 -- PostgreSQL grants EXECUTE on newly created functions to PUBLIC by default.
 -- Migrations run as trademate_migrator after this bootstrap, so close that
@@ -107,6 +155,44 @@ GRANT EXECUTE ON FUNCTION trademate_private.resend_email_verification_code(TEXT,
 GRANT EXECUTE ON FUNCTION trademate_private.issue_password_reset(TEXT, TEXT) TO trademate_app;
 GRANT EXECUTE ON FUNCTION trademate_private.request_presented_account_deletion(TEXT, TEXT, TEXT) TO trademate_app;
 GRANT EXECUTE ON FUNCTION trademate_private.current_presented_user_id() TO trademate_app;
+
+-- The bootstrap can run either before or after customer-Identity migrations.
+-- Grant only functions that already exist; migration 063 grants them when it
+-- runs after an earlier bootstrap.
+DO $identity_function_grants$
+BEGIN
+  IF to_regprocedure('trademate_private.resolve_password_login_credentials(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_password_login_credentials(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamptz,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_password_login_session(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_presented_session(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_presented_session(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.logout_presented_session(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.logout_presented_session(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_totp_login_challenge(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_totp_login_challenge(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.record_totp_login_failure(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.record_totp_login_failure(TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamptz,text,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.complete_customer_identity_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_customer_identity(uuid)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity(UUID) TO trademate_identity';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_customer_identity_session(text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) TO trademate_identity';
+  END IF;
+END
+$identity_function_grants$;
 
 -- Transfer application tables, sequences and views to the migration owner.
 -- The app login must never own these objects.
