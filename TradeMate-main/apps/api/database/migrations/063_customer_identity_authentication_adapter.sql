@@ -187,6 +187,7 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION trademate_private.issue_customer_identity_totp_challenge(UUID, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION trademate_private.complete_customer_identity_totp_login(TEXT, BIGINT, TEXT, TIMESTAMPTZ, TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity(UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION trademate_private.resolve_customer_identity_session(TEXT) FROM PUBLIC;
 
