@@ -93,7 +93,13 @@ BEGIN
   -- Opportunistically bound retained history. The indexed cutoff avoids
   -- retaining inactive subject digests indefinitely; no scheduled service is needed.
   DELETE FROM trademate_private.customer_identity_rate_limits
-   WHERE updated_at < current_time - INTERVAL '24 hours';
+   WHERE ctid IN (
+     SELECT ctid
+       FROM trademate_private.customer_identity_rate_limits
+      WHERE updated_at < current_time - INTERVAL '24 hours'
+      ORDER BY updated_at
+      LIMIT 100
+   );
 
   RETURN resulting_count <= max_requests;
 END;
