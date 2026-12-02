@@ -139,6 +139,11 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
         run: node scripts/test-customer-identity-rate-limit.js
+      - name: Verify customer Identity metadata and OAuth/OIDC state concurrency and revocation
+        working-directory: TradeMate-main/apps/api
+        env:
+          DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
+        run: node scripts/test-customer-identity-metadata-state.js
       - name: Verify all ten contract divisions across member roles, moderation and audit rollback
         working-directory: TradeMate-main/apps/api
         env:
