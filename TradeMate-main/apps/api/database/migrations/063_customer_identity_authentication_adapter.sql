@@ -22,7 +22,11 @@ BEGIN
 END
 $role_safety$;
 
-GRANT CONNECT ON DATABASE CURRENT_DATABASE() TO trademate_identity;
+DO $database_grant$
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO trademate_identity', current_database());
+END
+$database_grant$;
 GRANT USAGE ON SCHEMA trademate_private TO trademate_identity;
 
 CREATE OR REPLACE FUNCTION trademate_private.issue_customer_identity_totp_challenge(
