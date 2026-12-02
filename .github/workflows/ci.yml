@@ -133,7 +133,6 @@ jobs:
         working-directory: TradeMate-main/apps/api
         env:
           DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
-          TOTP_ENCRYPTION_KEY: ${{ secrets.TOTP_ENCRYPTION_KEY || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }}
         run: node scripts/test-customer-identity-mfa.js
       - name: Verify all ten contract divisions across member roles, moderation and audit rollback
         working-directory: TradeMate-main/apps/api
