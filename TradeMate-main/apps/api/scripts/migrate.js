@@ -71,6 +71,7 @@ const MIGRATIONS = [
   '062_persona_verification_agreement_signatures.sql',
   '063_customer_identity_authentication_adapter.sql',
   '064_customer_identity_distributed_rate_limit.sql',
+  '065_customer_identity_metadata_oauth_state.sql',
 ];
 
 async function main() {
