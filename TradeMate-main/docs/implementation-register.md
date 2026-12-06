@@ -1,6 +1,6 @@
 # TradeMate implementation register
 
-**Canonical cross-stack status ledger.** Updated: 2026-11-25 after live source/runtime, database, Cloudflare, Render, market-feed and feature-connectivity review. Current documentation audit head: `7c320b2e4c20c09b74660217222963dd505b2913`.  
+**Canonical cross-stack status ledger.** Updated: 2026-12-06 after live AWS and Cloudflare staging review. Render was not queried. Current documentation audit head: `7c320b2e4c20c09b74660217222963dd505b2913`.  
 **Branch baseline:** `main` (deployed web runtime `app.js` byte-for-byte matches the current `main` source file; API and feed runtime acceptance is recorded separately below).  
 **Rule:** no domain is complete merely because its first component exists. Repository implementation, CI verification, staging validation and production acceptance are tracked separately.
 
@@ -43,8 +43,8 @@ Detailed feature-by-feature evidence, including all local-only controls, missing
 | Public web runtime | `https://trademate.cfd/` and `/app` return 200. Deployed `/tm/app.js?v=173` is byte-identical to `main:TradeMate-main/apps/web/public/tm/app.js`. | ✓ Runtime source parity; feature acceptance remains partial |
 | Cloudflare release routing | `trademate.cfd` and `www` are attached to `trademate-staging`; candidate `trademate` Worker is not promoted. | ◐ Staging exposed on branded domain; production promotion not performed |
 | API and database | `api.trademate.cfd/api/health` and `/api/health/database` return 200; database connected. | ✓ Live health; full API acceptance remains partial |
-| Exchange feed | AWS `feed.trademate.cfd/health` and `/ready` return 200; 5/5 exchange feeds and 75 fresh books at audit time. | ✓ Live crypto market feed; FX/MT5 not complete |
-| Feed UI routing | Deployed `tmConnectCentral()` still points to `wss://exchange-feed.onrender.com`. Render provides 8 Twelve Data reference quotes; AWS feed has FX not configured. | ◐ Render dependency remains; do not switch until AWS FX parity and WebSocket acceptance |
+| Exchange feed | AWS `feed.trademate.cfd/health` and `/ready` return 200; latest readiness reports 4/5 providers live, 63/75 books fresh, 12 stale; FX OANDA not configured (0 quotes), MT5 broadcast disabled (0 quotes). | ◐ Crypto feed partially live; not full readiness |
+| Feed UI routing | Current `apps/web/public/tm/app.js` still points central order-book and FX WebSocket clients to `wss://exchange-feed.onrender.com`; AWS `feed.trademate.cfd` is not yet feature-equivalent (4/5 providers live, 63/75 fresh, FX not configured). No Render health check was performed. | ◐ Legacy runtime dependency remains; do not switch until the user accepts FX unavailability or a real AWS FX feed is approved and WebSocket/freshness acceptance passes |
 | MT5 | AWS feed has 0 MT5 quotes; broker-connected Windows collector/token setup is incomplete. | ☐ Live ingestion not accepted |
 | NFT/OpenSea | Live NFT routes return HTTP 503 with `configured:false`; deployed web runtime lacks `OPENSEA_API_KEY`. | ☐ Provider disconnected |
 | Email | Resend runtime delivery was tested and user-confirmed. | ✓ Delivery test confirmed |
@@ -247,3 +247,11 @@ The exact narrow operations, transaction atomicity, expiry, attempt limits, repl
 - Scope is intentionally incremental: the transaction-local `app.session_token_hash` and `app.user_id` settings remain, the 39 direct `user_sessions` references in `module.ts` remain, and broad runtime table/default privileges remain. The resolver's EXECUTE grant does not by itself create trusted RLS identity or justify privilege reduction.
 - Exact-head CI for this code commit is pending. The existing real-login test already exercises valid, malformed, expired and inactive-account resolver inputs; additional API request-path and full auth lifecycle acceptance is still required.
 - Status: ✓ narrow resolver wired into request-context identity lookup at source level; ◐ exact-head CI and request-path integration acceptance pending; ☐ migrate remaining session lifecycle callers; ☐ replace broad runtime/default grants; ☐ trusted identity design and production RLS acceptance. Production RLS remains blocked. No production database, role, grant, policy, secret or deployment was changed.
+
+
+### 6 December 2026 AWS and Cloudflare refresh
+
+- Cloudflare account workers.dev subdomain is `metadusk`; deployed Workers `trademate-staging` and `trademate` exist. The staging Worker URL is `https://trademate-staging.metadusk.workers.dev`, and the custom domains `trademate.cfd` and `www.trademate.cfd` are attached to `trademate-staging`.
+- `api.trademate.cfd` and `feed.trademate.cfd` route through the `trademate-aws-staging` Cloudflare Tunnel. API health is HTTP 200. Feed health/readiness are HTTP 200 but the upstream state is degraded: 4/5 live, 63/75 books fresh, FX not configured, MT5 disabled.
+- The Cloudflare staging smoke workflow was corrected to use the actual workers.dev subdomain. The public Worker URL, API health endpoint and logo asset return HTTP 200 from the AWS staging host.
+- The compiled web bundle still references the legacy Render feed for central order-book and FX. Render was not queried. The active API CORS defaults have been updated in the current PR to allow the Cloudflare custom domains and staging Worker; the API deployment remains gated behind the staging database-migration workflow.
