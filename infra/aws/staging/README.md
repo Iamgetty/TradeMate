@@ -1,15 +1,15 @@
 # AWS backend and Cloudflare frontend foundation
 
-> **Superseded cost decision — 22 November 2026:** ECS/Fargate is removed from the active TradeMate migration roadmap because it adds recurring cost. The ECS/Fargate, ALB, NAT Gateway and related CloudFormation templates/workflows in this directory are retained as historical, un-deployed design artifacts only. **Do not execute either existing change set or provision any of these resources.** The current investigation is limited to Cloudflare Workers for the web frontend and potential reuse of the existing EC2 host plus existing RDS for backend workloads, subject to capacity/security acceptance. Keep Render online until a replacement is fully tested and explicitly approved. No new paid AWS resource is authorized.
+> **Superseded cost decision — 22 November 2026:** ECS/Fargate is removed from the active TradeMate migration roadmap because it adds recurring cost. The ECS/Fargate, ALB, NAT Gateway and related CloudFormation templates/workflows in this directory are retained as historical, un-deployed design artifacts only. **Do not execute either existing change set or provision any of these resources.** The current staging path is Cloudflare Workers for the web frontend plus the existing EC2 host and existing RDS for API/feed workloads. No ECS/Fargate or new paid AWS networking resources are authorized. Use Cloudflare and AWS for operational checks; do not use Render dashboards or Render URLs for checks. The compiled TradeMate web bundle still has a legacy Render feed URL, so complete feed retirement has not been verified. No new paid AWS resource is authorized.
 
-## Current verified staging state (25 November 2026)
+## Current verified staging state (6 December 2026)
 
 The following is a live status snapshot, not production approval:
 
 - Cloudflare Workers `trademate-staging` is the Worker currently attached to `trademate.cfd` and `www.trademate.cfd`. Both domains are enabled and tested with HTTP 200.
-- Staging workers.dev URL: `https://trademate-staging.trademate-web.workers.dev`; homepage and API proxy acceptance pass.
-- A separate Worker named `trademate` is built with the same API-origin binding and tested at `https://trademate.trademate-web.workers.dev`. It is a candidate only; custom domains remain on `trademate-staging`.
-- The API is running on the existing EC2 staging host under systemd `trademate-api.service`, release `bf0f6ef7f340ee8274c30c7883b8dbc6cef499f0`. The health route returns HTTP 200. Feed service health is HTTP 200.
+- Staging workers.dev URL: `https://trademate-staging.metadusk.workers.dev`; homepage and API proxy acceptance pass.
+- A separate Worker named `trademate` is built with the same API-origin binding and tested at `https://trademate.metadusk.workers.dev`. It is a candidate only; custom domains remain on `trademate-staging`.
+- The API is running on the existing EC2 staging host under systemd `trademate-api.service`; `https://api.trademate.cfd/api/health` returns HTTP 200. `https://feed.trademate.cfd/health` and `/ready` return HTTP 200 but the feed is degraded: 4/5 upstream providers live, 63/75 books fresh, FX provider OANDA not configured (0 quotes), and MT5 broadcast disabled (0 quotes).
 - API runtime email code now uses the TradeMate sender name and the custom-domain logo URL; the compiled release was checked on-host. The logo route returns a valid PNG.
 - Latest exact-head TradeMate CI, PostgreSQL compatibility, API deployment, and Cloudflare staging smoke runs passed. Browser acceptance passed 8/8 on both staging and the production Worker candidate.
 - The MT5 quote collector remains local CSV-only by default. The staging feed's ingestion token and runtime configuration are **not** yet in place, so do not enable collector uploads or public quote broadcast.
@@ -22,7 +22,7 @@ TradeMate uses a split-cloud architecture:
 
 - **Existing AWS resources are a candidate backend/data platform**, subject to a no-new-cost constraint and capacity/security acceptance. No new ECS/Fargate or paid networking resources are approved.
 - **Cloudflare hosts and serves the frontend** and provides DNS, WAF, DDoS protection and edge traffic controls.
-- **Render is retained as a secondary environment for staging, testing, QA and pre-release validation**. It is not the production source of truth or the primary production rollback platform.
+- **Render is not used for current operational checks.** A legacy runtime dependency remains in the compiled web bundle for central order-book and FX WebSocket data; the AWS feed is not yet feature-equivalent. No Render health check was performed.
 - **Google Cloud Platform (GCP)** is recognized in TradeMate's longer-term cloud strategy. AWS remains the primary backend/data platform for the initial migration; GCP is not a duplicate primary production stack in this phase. Any GCP workload requires a separately documented use case, security/data-flow review, operational owner and approved budget.
 
 This directory contains historical AWS backend staging design artifacts. The ECS/Fargate deployment path is not the active roadmap and must not be provisioned under the current no-new-cost decision. The existing-EC2 alternative is still under investigation and is not approved for cutover. This documentation change does not provision or modify cloud resources.
@@ -278,3 +278,12 @@ Use these values only after a fresh AWS inventory confirms the IDs and CIDRs are
 `database.yaml` remains a reusable template for a separately approved, greenfield database build. It is **not part of this existing-account deployment path**. Do not create a `trademate-staging-database` stack from it: the account already has `trademate-db`, and creating another RDS instance would duplicate cost and data. The existing RDS subnet group and instance remain unchanged. The services and migration workflows must use the existing database endpoint and the already provisioned secret values.
 
 No AWS resources have been created or modified by this repository change. CloudFormation deployment, NAT creation, security-group ingress changes, migrations, Cloudflare routing and traffic cutover remain separate gated operations.
+
+
+### Current platform and feed clarification — 6 December 2026
+
+Cloudflare account workers.dev subdomain is `metadusk`. The deployed Worker scripts are `trademate-staging` and `trademate`; custom domains `trademate.cfd` and `www.trademate.cfd` are attached to `trademate-staging`. The verified staging Worker URL is `https://trademate-staging.metadusk.workers.dev`. `api.trademate.cfd` and `feed.trademate.cfd` point through the `trademate-aws-staging` tunnel.
+
+The old smoke workflow used the nonexistent `trademate-web` workers.dev subdomain. The URL was corrected in PR #392; the Playwright E2E base URL and post-API-deploy smoke URL were also corrected in the follow-up. The correct public Worker URL, API health endpoint and logo asset return HTTP 200 from the AWS staging host.
+
+The current web bundle still uses `wss://exchange-feed.onrender.com` for central order-book and FX streams. The AWS feed's latest readiness is 4/5 providers live and 63/75 fresh books; FX is not configured and MT5 broadcast is disabled. No Render endpoint was queried. Do not switch the UI to AWS or claim Render feed retirement until the user chooses whether to accept missing FX and AWS WebSocket/freshness acceptance passes.
