@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   isAllowedMarketFeedOrigin,
   marketFeedClientIp,
@@ -85,4 +87,12 @@ test('sequence validation rejects unsafe and malformed sequence values', () => {
   assert.equal(marketFeedSequenceAction(1, 'not-a-sequence', undefined, 'incremental'), 'resync');
   assert.equal(marketFeedSequenceAction(1, '2', undefined, 'incremental'), 'resync');
   assert.equal(marketFeedSequenceAction(1, Number.MAX_SAFE_INTEGER + 1, undefined, 'incremental'), 'resync');
+});
+
+
+test('TradeMate web bundle uses the AWS feed endpoint for central and FX streams', () => {
+  const bundlePath = path.join(__dirname, '../../web/public/tm/app.js');
+  const bundle = fs.readFileSync(bundlePath, 'utf8');
+  assert.equal((bundle.match(/wss:\/\/feed\.trademate\.cfd/g) || []).length, 2);
+  assert.equal(bundle.includes('exchange-feed.onrender.com'), false);
 });
