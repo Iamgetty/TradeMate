@@ -86,17 +86,17 @@ npm test
 
 The feed service has its own health endpoint at /health. Verify the configured feed URL and upstream provider availability before expecting live quotes; do not treat cached or stale snapshots as live prices.
 
-## Render deployment topology
+## Current Cloudflare and AWS staging topology
 
-The root render.yaml Blueprint defines three services:
+The active staging frontend is Cloudflare Worker `trademate-staging` on the account's `metadusk.workers.dev` subdomain. Its verified staging URL is `https://trademate-staging.metadusk.workers.dev`; `trademate.cfd` and `www.trademate.cfd` are attached to this Worker. A separate `trademate` Worker exists as a candidate and is not promoted.
 
-1. trademate-api — NestJS API, with a health check at /api/health.
-2. trademate-web — Next.js web application.
-3. exchange-feed — separate market-data feed service, with a health check at /health.
+The API and feed hostnames, `api.trademate.cfd` and `feed.trademate.cfd`, are routed through the `trademate-aws-staging` Cloudflare Tunnel to services on the existing AWS EC2 staging host. Use Cloudflare and AWS/SSM for current operational checks. Do not use Render dashboards or Render URLs as health-check sources.
 
-The Blueprint is configuration, not proof that each service is deployed, healthy or connected. Verify each service's deployed commit, deployment result, health endpoint, required environment-variable presence, logs and service-to-service connectivity in the Render dashboard. Confirm the web/API origin and exchange-feed integration against the intended environment. Never point a production frontend at a staging API or database.
+The root `render.yaml` is retained as a historical deployment blueprint only; it is not the active hosting configuration. One legacy runtime dependency remains: the compiled web bundle still points its central order-book and FX WebSocket clients at `exchange-feed.onrender.com`. The AWS feed currently reports 4/5 upstream providers live, 63/75 books fresh, FX not configured and MT5 broadcast disabled. Do not claim complete Render retirement or switch the UI feed without an explicit decision and verified AWS WebSocket/freshness acceptance. Never substitute cached or invented prices for missing live feeds.
 
-The API Blueprint includes separate environment slots for migration and worker database credentials. Keep migration privileges separate from the API runtime credential. Do not paste secret values into source files, logs, pull requests or chat. Do not run production migrations, change production environment variables or deploy without explicit approval.
+The API health route is `https://api.trademate.cfd/api/health`; the feed health/readiness routes are `https://feed.trademate.cfd/health` and `/ready`. HTTP 200 alone does not mean every upstream market-data provider is live.
+
+The API deployment workflow is manually gated by the successful staging database-migration workflow. A main-branch merge does not itself deploy the API; the protected staging workflow sequence and environment approval remain required. Never deploy production or run production migrations without explicit approval.
 
 ## Development and release discipline
 
@@ -105,7 +105,7 @@ The API Blueprint includes separate environment slots for migration and worker d
 - Preserve the established Next.js/legacy-runtime boundary; search for existing screens, handlers and state before adding new functionality.
 - Make backend modularization incremental and compatibility-preserving; do not change endpoint contracts or authorization rules as a side effect of moving code.
 - Treat migrations as separately reviewed database changes. Clean-database CI success does not authorize a live migration.
-- A successful CI run does not prove a Render deployment is live. Verify all three services and their connections independently.
+- A successful CI run does not prove a Cloudflare Worker, tunnel, AWS API or feed deployment is live. Verify Cloudflare and AWS services independently.
 - Do not launch payment, escrow, custody or crypto/P2P financial features until the roadmap's legal, compliance, provider, threat-modelling and independent security gates are satisfied.
 
 For the authoritative product direction, security phases, current completion register and future work, see [docs/roadmap.md](docs/roadmap.md).
