@@ -10,8 +10,11 @@ const {
 
 test('market feed Origin policy allows configured TradeMate web origins', () => {
   assert.equal(isAllowedMarketFeedOrigin(undefined, ''), true);
-  assert.equal(isAllowedMarketFeedOrigin('https://trademate-web.onrender.com', ''), true);
+  assert.equal(isAllowedMarketFeedOrigin('https://trademate.cfd', ''), true);
+  assert.equal(isAllowedMarketFeedOrigin('https://www.trademate.cfd', ''), true);
+  assert.equal(isAllowedMarketFeedOrigin('https://trademate-staging.metadusk.workers.dev', ''), true);
   assert.equal(isAllowedMarketFeedOrigin('http://localhost:3000', ''), true);
+  assert.equal(isAllowedMarketFeedOrigin('https://trademate-web.onrender.com', ''), false);
   assert.equal(isAllowedMarketFeedOrigin('https://preview.example.com', 'https://preview.example.com/'), true);
 });
 
