@@ -19,14 +19,16 @@ async function bootstrap() {
   attachMarketFeed(app.getHttpServer());
   app.setGlobalPrefix('api');
 
-  // Keep the deployed TradeMate web origin allowed even if a Render env
-  // value is accidentally entered with a trailing slash or another origin.
+  // The active TradeMate web client is served by the Cloudflare staging Worker
+  // and its custom domains. Keep those origins allowed when WEB_ORIGIN is unset.
   const configuredOrigins = (process.env.WEB_ORIGIN || '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
   const allowedOrigins = new Set([
-    'https://trademate-web.onrender.com',
+    'https://trademate.cfd',
+    'https://www.trademate.cfd',
+    'https://trademate-staging.metadusk.workers.dev',
     'http://localhost:3000',
     ...configuredOrigins,
   ]);
