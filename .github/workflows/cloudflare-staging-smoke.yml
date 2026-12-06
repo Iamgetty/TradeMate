@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BASE_URL="https://trademate-staging.trademate-web.workers.dev"
+          BASE_URL="https://trademate-staging.metadusk.workers.dev"
           API_URL="https://api.trademate.cfd"
 
           retry_get() {
