@@ -136,6 +136,6 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error --max-time 20 https://api.trademate.cfd/api/health
           echo
-          curl --fail --silent --show-error --max-time 20 https://trademate-staging.trademate-web.workers.dev/api/health
+          curl --fail --silent --show-error --max-time 20 https://trademate-staging.metadusk.workers.dev/api/health
           echo
           echo "Public API and Cloudflare Worker API proxy both returned healthy responses."
