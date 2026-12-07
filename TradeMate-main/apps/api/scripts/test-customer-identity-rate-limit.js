@@ -36,7 +36,20 @@ async function main() {
       ['password_reset_request', subjectHash],
     );
     assert.equal(separateAction.rows[0].allowed, true, 'rate-limit buckets must be isolated by action');
-    const newlySupportedActions = [
+    const supportedActions = [
+      'authentication_login',
+      'authentication_mfa',
+      'password_reset_request',
+      'password_reset_complete',
+      'email_verification_request',
+      'email_verification_complete',
+      'identity_registration',
+      'session_list',
+      'session_revoke',
+      'mfa_enrollment_begin',
+      'mfa_enrollment_confirm',
+      'mfa_disable_challenge',
+      'mfa_disable',
       'mfa_login',
       'password_change',
       'organisation_session_list',
@@ -45,7 +58,7 @@ async function main() {
       'account_deletion_request',
       'account_deletion_cancel',
     ];
-    for (const action of newlySupportedActions) {
+    for (const action of supportedActions) {
       const actionHash = createHash('sha256').update(randomBytes(32)).digest('hex');
       actionHashes.push(actionHash);
       const result = await pool.query(
