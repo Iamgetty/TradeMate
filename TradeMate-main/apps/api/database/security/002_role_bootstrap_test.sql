@@ -71,18 +71,26 @@ BEGIN
     RAISE EXCEPTION 'trademate_identity must use scoped private functions and have no direct application-table access.';
   END IF;
 
+  -- Baseline role bootstrap runs before customer migration 063. Check only
+  -- functions guaranteed to exist at this stage; the customer adapter grants
+  -- are asserted below only after migration 063 has created those functions.
   IF NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_password_login_credentials(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE')
      OR has_function_privilege('trademate_identity', 'trademate_private.issue_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity(uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity_session(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_totp_login_challenge(text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.record_totp_login_failure(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_presented_session(text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.logout_presented_session(text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'trademate_identity is missing a reviewed authentication/MFA function grant.';
+    RAISE EXCEPTION 'trademate_identity is missing a reviewed baseline authentication/MFA function grant.';
+  END IF;
+
+  IF to_regprocedure('trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamptz,text,text)') IS NOT NULL THEN
+    IF NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE')
+       OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity(uuid)', 'EXECUTE')
+       OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity_session(text)', 'EXECUTE')
+       OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)', 'EXECUTE')
+       OR NOT has_function_privilege('trademate_identity', 'trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE') THEN
+      RAISE EXCEPTION 'trademate_identity is missing a reviewed customer identity adapter function grant.';
+    END IF;
   END IF;
 
   IF to_regclass('trademate_private.rls_context_hmac_keys') IS NOT NULL THEN
@@ -363,7 +371,7 @@ BEGIN
       AND p.prosecdef
       AND p.proconfig @> ARRAY['search_path=pg_catalog']
       AND pg_get_userbyid(p.proowner) = 'trademate_migrator'
-  ) <> 34 THEN
+  ) <> (CASE WHEN to_regprocedure('trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamptz,text,text)') IS NULL THEN 29 ELSE 34 END) THEN
     RAISE EXCEPTION 'Every private session operation must be SECURITY DEFINER with a fixed safe search_path and migration-role owner.';
   END IF;
 END
