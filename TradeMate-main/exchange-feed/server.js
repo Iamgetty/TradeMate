@@ -125,6 +125,7 @@ function connect(name, url, onOpen, onMessage, opts = {}) {
     let untrackIdleTimer = () => {};
     let untrackReconnectTimer = () => {};
     let openedAt = 0;
+    let idleTriggered = false;
     ws.on('open', () => {
       openedAt = Date.now();
       feedLastMessage.delete(name);
@@ -134,13 +135,14 @@ function connect(name, url, onOpen, onMessage, opts = {}) {
       // A socket can remain open while an upstream silently stops publishing.
       // Force it through the normal reconnect/backoff path after an idle window.
       idleTimer = setInterval(() => {
-        if (!shouldReconnectIdle({
+        if (idleTriggered || !shouldReconnectIdle({
           isOpen: ws.readyState === WebSocket.OPEN,
           openedAt,
           lastMessageAt: feedLastMessage.get(name),
           now: Date.now(),
           idleMs: FEED_IDLE_MS,
         })) return;
+        idleTriggered = true;
         console.warn(`[${name}] no market data for ${FEED_IDLE_MS} ms; terminating stale connection`);
         ws.terminate();
       }, Math.min(5000, FEED_IDLE_MS));
