@@ -1,6 +1,6 @@
 -- Customer-owned, cross-instance account-security rate limiting for Metadusk Identity.
--- Stores only a SHA-256 subject digest; raw email, IP, token and identity values
--- must never be supplied to this function.
+-- Stores only a customer-keyed HMAC-SHA-256 subject digest; raw email, IP, token
+-- and identity values must never be supplied to this function.
 CREATE TABLE IF NOT EXISTS trademate_private.customer_identity_rate_limits (
   action TEXT NOT NULL,
   subject_hash CHAR(64) NOT NULL,
@@ -150,6 +150,6 @@ END
 $identity_rate_limit_grant$;
 
 COMMENT ON TABLE trademate_private.customer_identity_rate_limits IS
-  'Customer-owned atomic rate-limit counters for Metadusk Identity; stores only action names and SHA-256 subject digests.';
+  'Customer-owned atomic rate-limit counters for Metadusk Identity; stores only action names and customer-keyed HMAC-SHA-256 subject digests.';
 COMMENT ON FUNCTION trademate_private.consume_customer_identity_rate_limit(TEXT, TEXT) IS
   'Atomically consumes a customer-owned fixed-window rate-limit allowance across all Identity instances; unknown actions and invalid digests fail closed.';
