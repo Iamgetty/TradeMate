@@ -22,7 +22,14 @@ CREATE TABLE IF NOT EXISTS trademate_private.customer_identity_rate_limits (
       'mfa_enrollment_begin',
       'mfa_enrollment_confirm',
       'mfa_disable_challenge',
-      'mfa_disable'
+      'mfa_disable',
+      'mfa_login',
+      'password_change',
+      'organisation_session_list',
+      'organisation_session_revoke',
+      'session_revoke_all',
+      'account_deletion_request',
+      'account_deletion_cancel'
     )
   ),
   CONSTRAINT customer_identity_rate_limits_hash_check CHECK (subject_hash ~ '^[0-9a-f]{64}$'),
@@ -67,6 +74,13 @@ BEGIN
     WHEN 'mfa_enrollment_confirm' THEN max_requests := 5; window_seconds := 900;
     WHEN 'mfa_disable_challenge' THEN max_requests := 3; window_seconds := 900;
     WHEN 'mfa_disable' THEN max_requests := 5; window_seconds := 900;
+    WHEN 'mfa_login' THEN max_requests := 5; window_seconds := 900;
+    WHEN 'password_change' THEN max_requests := 5; window_seconds := 900;
+    WHEN 'organisation_session_list' THEN max_requests := 20; window_seconds := 900;
+    WHEN 'organisation_session_revoke' THEN max_requests := 10; window_seconds := 900;
+    WHEN 'session_revoke_all' THEN max_requests := 3; window_seconds := 900;
+    WHEN 'account_deletion_request' THEN max_requests := 2; window_seconds := 86400;
+    WHEN 'account_deletion_cancel' THEN max_requests := 3; window_seconds := 900;
     ELSE
       RAISE EXCEPTION 'Unsupported customer Identity rate-limit action'
         USING ERRCODE = '22023';
