@@ -7,6 +7,7 @@ async function main() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
   const subjectHash = createHash('sha256').update(randomBytes(32)).digest('hex');
   let staleHashes = [];
+  const actionHashes = [];
   try {
     const privileges = await pool.query(`
       SELECT
@@ -45,9 +46,11 @@ async function main() {
       'account_deletion_cancel',
     ];
     for (const action of newlySupportedActions) {
+      const actionHash = createHash('sha256').update(randomBytes(32)).digest('hex');
+      actionHashes.push(actionHash);
       const result = await pool.query(
         'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2) AS allowed',
-        [action, createHash('sha256').update(randomBytes(32)).digest('hex')],
+        [action, actionHash],
       );
       assert.equal(result.rows[0].allowed, true, action + ' must be supported by the customer policy');
     }
@@ -86,6 +89,10 @@ async function main() {
     await pool.query(
       'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
       [staleHashes],
+    ).catch(() => undefined);
+    await pool.query(
+      'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
+      [actionHashes],
     ).catch(() => undefined);
     await pool.query(
       'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = $1',
