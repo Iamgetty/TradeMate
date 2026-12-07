@@ -1,6 +1,6 @@
 -- Customer-owned, cross-instance account-security rate limiting for Metadusk Identity.
--- Stores only a customer-keyed HMAC-SHA-256 subject digest; raw email, IP, token
--- and identity values must never be supplied to this function.
+-- Stores only a SHA-256 subject digest; raw email, IP, token and identity values
+-- must never be supplied to this function.
 CREATE TABLE IF NOT EXISTS trademate_private.customer_identity_rate_limits (
   action TEXT NOT NULL,
   subject_hash CHAR(64) NOT NULL,
@@ -22,14 +22,7 @@ CREATE TABLE IF NOT EXISTS trademate_private.customer_identity_rate_limits (
       'mfa_enrollment_begin',
       'mfa_enrollment_confirm',
       'mfa_disable_challenge',
-      'mfa_disable',
-      'mfa_login',
-      'password_change',
-      'organisation_session_list',
-      'organisation_session_revoke',
-      'session_revoke_all',
-      'account_deletion_request',
-      'account_deletion_cancel'
+      'mfa_disable'
     )
   ),
   CONSTRAINT customer_identity_rate_limits_hash_check CHECK (subject_hash ~ '^[0-9a-f]{64}$'),
@@ -74,13 +67,6 @@ BEGIN
     WHEN 'mfa_enrollment_confirm' THEN max_requests := 5; window_seconds := 900;
     WHEN 'mfa_disable_challenge' THEN max_requests := 3; window_seconds := 900;
     WHEN 'mfa_disable' THEN max_requests := 5; window_seconds := 900;
-    WHEN 'mfa_login' THEN max_requests := 5; window_seconds := 900;
-    WHEN 'password_change' THEN max_requests := 5; window_seconds := 900;
-    WHEN 'organisation_session_list' THEN max_requests := 20; window_seconds := 900;
-    WHEN 'organisation_session_revoke' THEN max_requests := 10; window_seconds := 900;
-    WHEN 'session_revoke_all' THEN max_requests := 3; window_seconds := 900;
-    WHEN 'account_deletion_request' THEN max_requests := 2; window_seconds := 86400;
-    WHEN 'account_deletion_cancel' THEN max_requests := 3; window_seconds := 900;
     ELSE
       RAISE EXCEPTION 'Unsupported customer Identity rate-limit action'
         USING ERRCODE = '22023';
@@ -150,6 +136,6 @@ END
 $identity_rate_limit_grant$;
 
 COMMENT ON TABLE trademate_private.customer_identity_rate_limits IS
-  'Customer-owned atomic rate-limit counters for Metadusk Identity; stores only action names and customer-keyed HMAC-SHA-256 subject digests.';
+  'Customer-owned atomic rate-limit counters for Metadusk Identity; stores only action names and SHA-256 subject digests.';
 COMMENT ON FUNCTION trademate_private.consume_customer_identity_rate_limit(TEXT, TEXT) IS
   'Atomically consumes a customer-owned fixed-window rate-limit allowance across all Identity instances; unknown actions and invalid digests fail closed.';
