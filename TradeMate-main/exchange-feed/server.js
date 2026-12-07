@@ -13,6 +13,7 @@ const { createMt5QuoteStore } = require('./mt5-quotes');
 const { createReconnectPolicy } = require('./reconnect-policy');
 const { buildReadiness } = require('./readiness');
 const { createLifecycle } = require('./lifecycle');
+const { shouldReconnectIdle } = require('./provider-idle');
 const lifecycle = createLifecycle();
 const providerAbortController = new AbortController();
 lifecycle.trackAbortController(providerAbortController);
@@ -119,13 +120,32 @@ function connect(name, url, onOpen, onMessage, opts = {}) {
     const ws = new WebSocket(url);
     const untrackSocket = lifecycle.trackSocket(ws);
     let pingTimer;
+    let idleTimer;
     let untrackPingTimer = () => {};
+    let untrackIdleTimer = () => {};
     let untrackReconnectTimer = () => {};
     let openedAt = 0;
     ws.on('open', () => {
       openedAt = Date.now();
+      feedLastMessage.delete(name);
       feedStatus.set(name, false); // count as live only after messages arrive
       console.log(`[${name}] connected; awaiting market data`);
+
+      // A socket can remain open while an upstream silently stops publishing.
+      // Force it through the normal reconnect/backoff path after an idle window.
+      idleTimer = setInterval(() => {
+        if (!shouldReconnectIdle({
+          isOpen: ws.readyState === WebSocket.OPEN,
+          openedAt,
+          lastMessageAt: feedLastMessage.get(name),
+          now: Date.now(),
+          idleMs: FEED_IDLE_MS,
+        })) return;
+        console.warn(`[${name}] no market data for ${FEED_IDLE_MS} ms; terminating stale connection`);
+        ws.terminate();
+      }, Math.min(5000, FEED_IDLE_MS));
+      untrackIdleTimer = lifecycle.trackTimer(idleTimer, clearInterval);
+
       onOpen(ws);
       if (opts.ping) {
         pingTimer = setInterval(() => ws.readyState === 1 && ws.send(opts.ping), 20000);
@@ -146,14 +166,17 @@ function connect(name, url, onOpen, onMessage, opts = {}) {
       } catch (e) { console.error(`[${name}] parse error:`, e.message); }
     });
     ws.on('error', (e) => console.error(`[${name}] error:`, e.message));
-    ws.on('close', () => {
+    ws.on('close', (code, reason) => {
       untrackSocket();
       clearInterval(pingTimer);
+      clearInterval(idleTimer);
       untrackPingTimer();
+      untrackIdleTimer();
       feedStatus.set(name, false);
       if (lifecycle.stopped || reconnectTimer) return;
       const delay = reconnect.nextDelay();
-      console.log(`[${name}] closed, reconnecting in ${delay} ms`);
+      const closeDetail = reason && reason.length ? `; reason: ${reason.toString().slice(0, 120)}` : '';
+      console.log(`[${name}] closed (code ${code}${closeDetail}), reconnecting in ${delay} ms`);
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         untrackReconnectTimer();
