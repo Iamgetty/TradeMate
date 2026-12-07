@@ -35,6 +35,22 @@ async function main() {
       ['password_reset_request', subjectHash],
     );
     assert.equal(separateAction.rows[0].allowed, true, 'rate-limit buckets must be isolated by action');
+    const newlySupportedActions = [
+      'mfa_login',
+      'password_change',
+      'organisation_session_list',
+      'organisation_session_revoke',
+      'session_revoke_all',
+      'account_deletion_request',
+      'account_deletion_cancel',
+    ];
+    for (const action of newlySupportedActions) {
+      const result = await pool.query(
+        'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2) AS allowed',
+        [action, createHash('sha256').update(randomBytes(32)).digest('hex')],
+      );
+      assert.equal(result.rows[0].allowed, true, action + ' must be supported by the customer policy');
+    }
     await assert.rejects(
       pool.query(
         'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2)',
