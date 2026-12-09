@@ -71,18 +71,38 @@ BEGIN
     RAISE EXCEPTION 'trademate_identity must use scoped private functions and have no direct application-table access.';
   END IF;
 
+  -- Bootstrap is intentionally allowed before migrations 063+; only assert
+  -- customer-Identity operations once each corresponding function exists.
   IF NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_password_login_credentials(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE')
-     OR has_function_privilege('trademate_identity', 'trademate_private.issue_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity(uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity_session(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_totp_login_challenge(text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.record_totp_login_failure(text)', 'EXECUTE')
-     OR NOT has_function_privilege('trademate_identity', 'trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_presented_session(text)', 'EXECUTE')
      OR NOT has_function_privilege('trademate_identity', 'trademate_private.logout_presented_session(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'trademate_identity is missing a reviewed authentication/MFA function grant.';
+  END IF;
+
+  IF to_regprocedure('trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamptz,text,text)') IS NOT NULL
+     AND NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity is missing the customer password-session function grant.';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_customer_identity(uuid)') IS NOT NULL
+     AND NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity is missing the customer identity resolver grant.';
+  END IF;
+  IF to_regprocedure('trademate_private.resolve_customer_identity_session(text)') IS NOT NULL
+     AND NOT has_function_privilege('trademate_identity', 'trademate_private.resolve_customer_identity_session(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity is missing the customer identity session resolver grant.';
+  END IF;
+  IF to_regprocedure('trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)') IS NOT NULL
+     AND NOT has_function_privilege('trademate_identity', 'trademate_private.issue_customer_identity_totp_challenge(uuid,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity is missing the customer TOTP challenge grant.';
+  END IF;
+  IF to_regprocedure('trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamptz,text,text)') IS NOT NULL
+     AND NOT has_function_privilege('trademate_identity', 'trademate_private.complete_customer_identity_totp_login(text,bigint,text,timestamp with time zone,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity is missing the customer TOTP completion grant.';
+  END IF;
+  IF has_function_privilege('trademate_identity', 'trademate_private.issue_password_login_session(uuid,text,text,timestamp with time zone,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trademate_identity must not execute the general application password-session function.';
   END IF;
 
   IF to_regclass('trademate_private.rls_context_hmac_keys') IS NOT NULL THEN
@@ -359,12 +379,37 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'trademate_private'
-      AND p.proname IN ('resolve_presented_session', 'touch_presented_session', 'list_presented_user_sessions', 'revoke_presented_user_session', 'logout_presented_session', 'revoke_other_presented_sessions', 'complete_password_reset', 'issue_password_login_session', 'complete_email_verification', 'complete_totp_login', 'resolve_totp_login_challenge', 'record_totp_login_failure', 'begin_totp_enrollment', 'resolve_totp_enrollment', 'complete_totp_enrollment', 'resolve_enabled_totp', 'disable_totp', 'resolve_password_login_credentials', 'resolve_presented_password_credentials', 'complete_account_deletion_cancellation', 'discard_password_reset_token', 'rollback_account_deletion_request', 'current_presented_user_id', 'issue_totp_login_challenge', 'register_password_account', 'change_presented_password', 'resend_email_verification_code', 'issue_password_reset', 'request_presented_account_deletion', 'issue_customer_identity_password_login_session', 'issue_customer_identity_totp_challenge', 'complete_customer_identity_totp_login', 'resolve_customer_identity', 'resolve_customer_identity_session')
+      AND p.proname IN ('resolve_presented_session', 'touch_presented_session', 'list_presented_user_sessions', 'revoke_presented_user_session', 'logout_presented_session', 'revoke_other_presented_sessions', 'complete_password_reset', 'issue_password_login_session', 'complete_email_verification', 'complete_totp_login', 'resolve_totp_login_challenge', 'record_totp_login_failure', 'begin_totp_enrollment', 'resolve_totp_enrollment', 'complete_totp_enrollment', 'resolve_enabled_totp', 'disable_totp', 'resolve_password_login_credentials', 'resolve_presented_password_credentials', 'complete_account_deletion_cancellation', 'discard_password_reset_token', 'rollback_account_deletion_request', 'current_presented_user_id', 'issue_totp_login_challenge', 'register_password_account', 'change_presented_password', 'resend_email_verification_code', 'issue_password_reset', 'request_presented_account_deletion')
       AND p.prosecdef
       AND p.proconfig @> ARRAY['search_path=pg_catalog']
       AND pg_get_userbyid(p.proowner) = 'trademate_migrator'
-  ) <> 34 THEN
-    RAISE EXCEPTION 'Every private session operation must be SECURITY DEFINER with a fixed safe search_path and migration-role owner.';
+  ) <> 29 THEN
+    RAISE EXCEPTION 'Every core private session operation must be SECURITY DEFINER with a fixed safe search_path and migration-role owner.';
+  END IF;
+
+  -- Customer Identity migrations add five more SECURITY DEFINER functions.
+  -- Count only functions that exist so this same assertion is valid before and
+  -- after those migrations; a present but incorrectly secured function still
+  -- fails the count.
+  IF (
+    SELECT count(*)
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'trademate_private'
+      AND p.proname IN ('issue_customer_identity_password_login_session', 'issue_customer_identity_totp_challenge', 'complete_customer_identity_totp_login', 'resolve_customer_identity', 'resolve_customer_identity_session')
+      AND p.prosecdef
+      AND p.proconfig @> ARRAY['search_path=pg_catalog']
+      AND pg_get_userbyid(p.proowner) = 'trademate_migrator'
+  ) <> (
+    SELECT count(*)
+    FROM unnest(ARRAY['issue_customer_identity_password_login_session', 'issue_customer_identity_totp_challenge', 'complete_customer_identity_totp_login', 'resolve_customer_identity', 'resolve_customer_identity_session']) AS expected(proname)
+    WHERE EXISTS (
+      SELECT 1 FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'trademate_private' AND p.proname = expected.proname
+    )
+  ) THEN
+    RAISE EXCEPTION 'Every installed customer Identity function must be SECURITY DEFINER with a fixed safe search_path and migration-role owner.';
   END IF;
 END
 $$;
