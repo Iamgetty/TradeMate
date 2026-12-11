@@ -19,21 +19,11 @@ if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
   exit 1
 fi
 
-# The default is the isolated staging Worker. Production promotion must set
-# TRADEMATE_WORKER_NAME=trademate explicitly in its separate, disabled trigger.
-npx --yes vinext@1.4.0 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none --no-prerender --name="$WORKER_NAME"
-
-# Keep the Node/Render Next.js config unchanged in the repository; the
-# Cloudflare build uses the same ephemeral standalone-output adjustment as CI.
-python - <<'PY'
-from pathlib import Path
-path = Path("next.config.mjs")
-source = path.read_text()
-setting = "  output: 'standalone'," + chr(10)
-if source.count(setting) != 1:
-    raise SystemExit("Expected exactly one standalone output setting in next.config.mjs")
-path.write_text(source.replace(setting, ""))
-PY
+# Use the exact build implementation exercised by CI. It initializes vinext
+# with --no-install, replaces the obsolete @cloudflare/vite-plugin@beta tag,
+# installs dependencies, builds the Worker bundle and verifies its entrypoint.
+# This avoids maintaining a second, divergent vinext initialization path here.
+bash scripts/cloudflare-build.sh
 
 # The generated Wrangler config is explicitly named for the selected Worker.
 # cf deploy does not support --keep-vars, so restore the ASSETS and API-origin
