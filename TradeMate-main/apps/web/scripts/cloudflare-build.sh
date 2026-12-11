@@ -8,9 +8,25 @@ if [[ ! -f package.json || "$(node -p "require('./package.json').name")" != "tra
 fi
 # Initialize vinext's native Cloudflare integration in the disposable
 # Workers Builds checkout. This generates vite.config.ts and cloudflare.config.ts.
-npx --yes vinext@1.4.0 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none --no-prerender --name=trademate
-# Next standalone output is for Node/Render. Remove it only from this
-# ephemeral Cloudflare checkout; the tracked Next config remains unchanged.
+# Skip vinext's install phase: vinext 1.4.0 currently writes the obsolete
+# @cloudflare/vite-plugin@beta dist-tag, which npm no longer resolves.
+npx --yes vinext@1.4.0 init --platform=cloudflare --cdn-cache=none --data-cache=none --image-optimization=none --no-prerender --name=trademate --no-install
+# Pin the supported v2 release-candidate range before npm resolves packages.
+# This follows vinext's current upstream dependency contract and avoids a
+# mutable npm dist-tag.
+node <<'NODE'
+const fs = require('node:fs');
+const path = 'package.json';
+const manifest = JSON.parse(fs.readFileSync(path, 'utf8'));
+const plugin = '@cloudflare/vite-plugin';
+if (!manifest.devDependencies || manifest.devDependencies[plugin] !== 'beta') {
+  throw new Error(`Expected vinext init to declare ${plugin}@beta; refusing an unexpected dependency state.`);
+}
+manifest.devDependencies[plugin] = '^2.0.0-rc.0';
+fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+NODE
+# Next standalone output is for Node-hosted deployments. Remove it only from
+# this ephemeral Cloudflare checkout; the tracked Next config remains unchanged.
 python - <<'PY'
 from pathlib import Path
 path = Path("next.config.mjs")
