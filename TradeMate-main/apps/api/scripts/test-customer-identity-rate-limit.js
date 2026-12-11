@@ -7,6 +7,7 @@ async function main() {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8 });
   const subjectHash = createHash('sha256').update(randomBytes(32)).digest('hex');
   let staleHashes = [];
+  const actionHashes = [];
   try {
     const privileges = await pool.query(`
       SELECT
@@ -35,6 +36,37 @@ async function main() {
       ['password_reset_request', subjectHash],
     );
     assert.equal(separateAction.rows[0].allowed, true, 'rate-limit buckets must be isolated by action');
+    const supportedActions = [
+      'authentication_login',
+      'authentication_mfa',
+      'password_reset_request',
+      'password_reset_complete',
+      'email_verification_request',
+      'email_verification_complete',
+      'identity_registration',
+      'session_list',
+      'session_revoke',
+      'mfa_enrollment_begin',
+      'mfa_enrollment_confirm',
+      'mfa_disable_challenge',
+      'mfa_disable',
+      'mfa_login',
+      'password_change',
+      'organisation_session_list',
+      'organisation_session_revoke',
+      'session_revoke_all',
+      'account_deletion_request',
+      'account_deletion_cancel',
+    ];
+    for (const action of supportedActions) {
+      const actionHash = createHash('sha256').update(randomBytes(32)).digest('hex');
+      actionHashes.push(actionHash);
+      const result = await pool.query(
+        'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2) AS allowed',
+        [action, actionHash],
+      );
+      assert.equal(result.rows[0].allowed, true, action + ' must be supported by the customer policy');
+    }
     await assert.rejects(
       pool.query(
         'SELECT trademate_private.consume_customer_identity_rate_limit($1, $2)',
@@ -70,6 +102,10 @@ async function main() {
     await pool.query(
       'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
       [staleHashes],
+    ).catch(() => undefined);
+    await pool.query(
+      'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = ANY($1::text[])',
+      [actionHashes],
     ).catch(() => undefined);
     await pool.query(
       'DELETE FROM trademate_private.customer_identity_rate_limits WHERE subject_hash = $1',

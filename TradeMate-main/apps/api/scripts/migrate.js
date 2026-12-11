@@ -72,6 +72,7 @@ const MIGRATIONS = [
   '063_customer_identity_authentication_adapter.sql',
   '064_customer_identity_distributed_rate_limit.sql',
   '065_customer_identity_metadata_oauth_state.sql',
+  '066_customer_identity_rate_limit_contract.sql',
 ];
 
 async function main() {
