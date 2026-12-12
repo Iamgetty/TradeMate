@@ -59,16 +59,28 @@ jobs:
         run: |
           set -euo pipefail
           STACK_NAME="trademate-staging-foundation"
+          EXISTING_VPC_ID="vpc-09fcbb52e99d9ddf1"
+          EXISTING_DATABASE_SECURITY_GROUP_ID="sg-0b8c91288a83085e3"
+
+          DATABASE_SECURITY_GROUP_VPC_ID="$(aws ec2 describe-security-groups \
+            --group-ids "$EXISTING_DATABASE_SECURITY_GROUP_ID" \
+            --query 'SecurityGroups[0].VpcId' --output text \
+            --region eu-north-1)"
+          if [[ "$DATABASE_SECURITY_GROUP_VPC_ID" != "$EXISTING_VPC_ID" ]]; then
+            echo "::error::The configured database security group does not belong to the expected TradeMate VPC."
+            exit 1
+          fi
+
           CHANGE_SET_NAME="${STACK_NAME}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           PARAMETERS_FILE="$RUNNER_TEMP/trademate-cfn-parameters.json"
 
           # JSON preserves the comma-separated subnet IDs as one string value.
-          cat > "$PARAMETERS_FILE" <<'PARAMETERS'
+          cat > "$PARAMETERS_FILE" <<PARAMETERS
           [
             {"ParameterKey":"EnvironmentName","ParameterValue":"trademate-staging"},
-            {"ParameterKey":"ExistingVpcId","ParameterValue":"vpc-09fcbb52e99d9ddf1"},
+            {"ParameterKey":"ExistingVpcId","ParameterValue":"${EXISTING_VPC_ID}"},
             {"ParameterKey":"NatPublicSubnetId","ParameterValue":"subnet-0f0650548512fe17f"},
-            {"ParameterKey":"ExistingDatabaseSecurityGroupId","ParameterValue":"sg-0b8c91288a83085e"},
+            {"ParameterKey":"ExistingDatabaseSecurityGroupId","ParameterValue":"${EXISTING_DATABASE_SECURITY_GROUP_ID}"},
             {"ParameterKey":"ExistingDatabaseSubnetIds","ParameterValue":"subnet-0f0650548512fe17f,subnet-0b06dab6a814e941d,subnet-0f2479f01e7482953"},
             {"ParameterKey":"AppAvailabilityZoneA","ParameterValue":"eu-north-1a"},
             {"ParameterKey":"AppAvailabilityZoneB","ParameterValue":"eu-north-1b"},
