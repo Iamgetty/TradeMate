@@ -1,0 +1,325 @@
+name: Verification platform validation
+
+on:
+  push:
+    branches: [feat/standalone-verification-platform]
+    paths:
+      - 'TradeMate-main/apps/verification/**'
+      - 'TradeMate-main/packages/verification-cli/**'
+      - 'TradeMate-main/packages/verification-sdk/**'
+      - 'TradeMate-main/docs/verification-platform/**'
+      - '.github/workflows/verification-platform.yml'
+
+permissions:
+  contents: read
+
+# Queue branch runs instead of cancelling in-progress qualification jobs.
+concurrency:
+  group: verification-platform-${{ github.ref_name }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  verification-image-security:
+    name: Container image SBOM, vulnerability scan and build attestation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+      - name: Verify pinned Distroless runtime signature
+        run: |
+          cosign verify "gcr.io/distroless/nodejs24-debian12:nonroot@sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a" \
+            --certificate-oidc-issuer https://accounts.google.com \
+            --certificate-identity keyless@distroless.iam.gserviceaccount.com
+      - name: Build verification image without publishing
+        working-directory: TradeMate-main
+        run: docker build --pull --file apps/verification/Dockerfile --tag metadusk-identity:security .
+      - name: Generate SPDX image SBOM
+        uses: anchore/sbom-action@55dc4ee22412511ee8c3142cbea40418e6cec693
+        with:
+          image: metadusk-identity:security
+          format: spdx-json
+          output-file: ${{ runner.temp }}/metadusk-identity-image.spdx.json
+          syft-version: v1.20.0
+          upload-artifact: false
+      - name: Validate generated image SBOM
+        run: node -e "const s=require(process.env.RUNNER_TEMP+'/metadusk-identity-image.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Preserve image SBOM for security triage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metadusk-image-sbom
+          path: ${{ runner.temp }}/metadusk-identity-image.spdx.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Scan image for OS and application vulnerabilities
+        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec
+        with:
+          image-ref: metadusk-identity:security
+          version: v0.76.2
+          cache: false
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+          format: table
+          timeout: 10m
+      - name: Export exact scanned image archive
+        run: docker save metadusk-identity:security --output "${{ runner.temp }}/metadusk-identity-image.tar"
+      - name: Attest scanned image archive provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-path: |
+            ${{ runner.temp }}/metadusk-identity-image.tar
+            ${{ runner.temp }}/metadusk-identity-image.spdx.json
+      - name: Verify image archive and SBOM build attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify "${{ runner.temp }}/metadusk-identity-image.tar" --repo "${{ github.repository }}"
+          gh attestation verify "${{ runner.temp }}/metadusk-identity-image.spdx.json" --repo "${{ github.repository }}"
+      - name: Record scanned image archive digest
+        run: sha256sum "${{ runner.temp }}/metadusk-identity-image.tar" "${{ runner.temp }}/metadusk-identity-image.spdx.json"
+      - name: Upload image SBOM and scanned image archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metadusk-image-security
+          path: |
+            ${{ runner.temp }}/metadusk-identity-image.spdx.json
+            ${{ runner.temp }}/metadusk-identity-image.tar
+          if-no-files-found: error
+          retention-days: 14
+
+  verification-sbom:
+    name: Generate dependency SBOMs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Validate systemd parser and no-persistence unit syntax
+        run: |
+          sudo groupadd --system metadusk-api
+          sudo useradd --system --no-create-home --gid metadusk-api --shell /usr/sbin/nologin metadusk-api
+          sudo groupadd --system metadusk-parser
+          sudo useradd --system --no-create-home --gid metadusk-parser --shell /usr/sbin/nologin metadusk-parser
+          sudo install -d -o root -g root -m 0755 /opt/metadusk/identity/bin /opt/metadusk/identity/apps/verification/dist
+          sudo touch /opt/metadusk/identity/bin/evidence-parser-launcher /opt/metadusk/identity/bin/node /opt/metadusk/identity/apps/verification/dist/evidence-validation-child.js
+          sudo chmod 0755 /opt/metadusk/identity/bin/evidence-parser-launcher /opt/metadusk/identity/bin/node
+          export SYSTEMD_UNIT_PATH="$GITHUB_WORKSPACE/TradeMate-main/apps/verification/deploy/systemd:/etc/systemd/system:/usr/lib/systemd/system"
+          systemd-analyze verify TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser.socket TradeMate-main/apps/verification/deploy/systemd/metadusk-evidence-parser@.service
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.3
+      - name: Generate service dependency SBOM
+        working-directory: TradeMate-main/apps/verification
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=spdx > metadusk-identity-service.spdx.json
+          node -e "const s=require('./metadusk-identity-service.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Generate SDK dependency SBOM
+        working-directory: TradeMate-main/packages/verification-sdk
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=spdx > metadusk-identity-sdk.spdx.json
+          node -e "const s=require('./metadusk-identity-sdk.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Generate CLI dependency SBOM
+        working-directory: TradeMate-main/packages/verification-cli
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=spdx > metadusk-identity-cli.spdx.json
+          node -e "const s=require('./metadusk-identity-cli.spdx.json'); if(s.spdxVersion!=='SPDX-2.3'||!Array.isArray(s.packages)||s.packages.length===0) process.exit(1)"
+      - name: Upload dependency SBOMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: metadusk-dependency-sboms
+          path: |
+            TradeMate-main/apps/verification/metadusk-identity-service.spdx.json
+            TradeMate-main/packages/verification-sdk/metadusk-identity-sdk.spdx.json
+            TradeMate-main/packages/verification-cli/metadusk-identity-cli.spdx.json
+          if-no-files-found: error
+          retention-days: 14
+
+  verification-service:
+    name: Verification service typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.3
+      - name: Install service dependencies
+        working-directory: TradeMate-main/apps/verification
+        run: npm ci --no-audit --no-fund
+      - name: Install deterministic synthetic fixture renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
+      - name: Typecheck and run service tests
+        working-directory: TradeMate-main/apps/verification
+        run: npm test
+      - name: Package offline Tesseract assets and qualify real OCR
+        working-directory: TradeMate-main/apps/verification
+        env:
+          METADUSK_TESSERACT_CORE_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/tesseract.js-core
+          METADUSK_TESSERACT_ENG_SOURCE: ${{ github.workspace }}/TradeMate-main/apps/verification/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz
+          METADUSK_TESSERACT_ASSET_OUTPUT: ${{ runner.temp }}/metadusk-tesseract-runtime
+        run: |
+          METADUSK_TESSERACT_ENG_SHA256="$(sha256sum "$METADUSK_TESSERACT_ENG_SOURCE" | cut -d ' ' -f1)"
+          export METADUSK_TESSERACT_ENG_SHA256
+          package_output="$(npm run package:ocr-assets)"
+          printf '%s\n' "$package_output"
+          manifest_digest="$(printf '%s\n' "$package_output" | sed -n 's/^METADUSK_TESSERACT_ASSET_MANIFEST_SHA256=//p' | tail -n 1)"
+          test -n "$manifest_digest"
+          METADUSK_TESSERACT_QUALIFICATION=1 \
+            METADUSK_TESSERACT_ASSET_MANIFEST_PATH="$METADUSK_TESSERACT_ASSET_OUTPUT/runtime-assets.json" \
+            METADUSK_TESSERACT_ASSET_MANIFEST_SHA256="$manifest_digest" \
+            node --test test/local-tesseract-real-engine.test.mjs
+
+  verification-cli:
+    name: Verification CLI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.3
+      - name: Install CLI dependencies
+        working-directory: TradeMate-main/packages/verification-cli
+        run: npm ci --no-audit --no-fund
+      - name: Run CLI tests
+        working-directory: TradeMate-main/packages/verification-cli
+        run: npm test
+
+  verification-sdk:
+    name: Metadusk Identity TypeScript SDK tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.22.3
+      - name: Install SDK dependencies
+        working-directory: TradeMate-main/packages/verification-sdk
+        run: npm ci --no-audit --no-fund
+      - name: Build and test SDK
+        working-directory: TradeMate-main/packages/verification-sdk
+        run: npm test
+      - name: Verify standalone release boundary and package archives
+        working-directory: TradeMate-main
+        run: node apps/verification/scripts/verify-release-boundary.mjs
+
+  verification-container-smoke:
+    name: Hardened container build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install deterministic synthetic fixture renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core
+      - name: Build API image without publishing
+        run: docker build --file apps/verification/Dockerfile --tag metadusk-identity:smoke .
+        working-directory: TradeMate-main
+      - name: Verify runtime Node.js version
+        run: |
+          version="$(docker run --rm --entrypoint /nodejs/bin/node metadusk-identity:smoke -p 'process.versions.node')"
+          test "$version" = "24.22.3"
+      - name: Start read-only, non-root container
+        run: |
+          docker run --detach --rm --name metadusk-identity-smoke \
+            --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+            --memory 768m --memory-swap 768m --cpus 1 --pids-limit 128 \
+            --security-opt no-new-privileges --cap-drop ALL --ulimit core=0:0 \
+            metadusk-identity:smoke
+      - name: Validate health, catalogue, and disabled verification fail-closed without network access
+        run: |
+          for _ in $(seq 1 30); do
+            if docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "fetch('http://127.0.0.1:8080/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then break; fi
+            sleep 2
+          done
+          docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "
+            const base='http://127.0.0.1:8080';
+            const run=async()=>{
+              const ready=await fetch(base+'/health/ready');
+              if(!ready.ok) throw new Error('readiness failed');
+              const products=await fetch(base+'/v1/products');
+              const catalogue=await products.json();
+              if(!products.ok || !Array.isArray(catalogue.products)) throw new Error('catalogue failed');
+              const verification=await fetch(base+'/v1/products/kyc/verifications',{method:'POST'});
+              if(verification.status!==503) throw new Error('verification must remain disabled');
+            };
+            run().catch(()=>process.exit(1));
+          "
+      - name: Qualify bounded runtime under synthetic concurrency in isolated network namespace
+        working-directory: TradeMate-main
+        run: |
+          docker exec -i --user 65532:65532 --env METADUSK_QUALIFICATION_BASE_URL=http://127.0.0.1:8080 metadusk-identity-smoke /nodejs/bin/node --input-type=module < apps/verification/scripts/qualify-container-runtime.mjs
+      - name: Qualify native parser launcher with synthetic evidence and OS limits
+        working-directory: TradeMate-main
+        run: |
+          synthetic_png="$(node --input-type=module -e "import { createSyntheticMrzPng } from './apps/verification/test/synthetic-mrz-png.mjs'; process.stdout.write(createSyntheticMrzPng().toString('base64'))")"
+          node_path="$(docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -p 'process.execPath')"
+          docker exec --user 65532:65532 metadusk-identity-smoke /app/evidence-parser-launcher "$node_path" -e "
+            const fs=require('node:fs');
+            const limits=fs.readFileSync('/proc/self/limits','utf8');
+            const status=fs.readFileSync('/proc/self/status','utf8');
+            for (const p of [/^Max cpu time\\s+2\\s+2\\s+seconds\\s*$/m,/^Max file size\\s+0\\s+0\\s+bytes\\s*$/m,/^Max open files\\s+64\\s+64\\s+files\\s*$/m,/^Max core file size\\s+0\\s+0\\s+bytes\\s*$/m]) if(!p.test(limits)) process.exit(1);
+            if(!/^NoNewPrivs:\\s+1$/m.test(status) || !/^Seccomp:\\s+2$/m.test(status) || !/^Seccomp_filters:\\s+[1-9][0-9]*$/m.test(status)) process.exit(1);
+            if(process.env.LANG!=='C' || process.env.TZ!=='UTC' || Object.keys(process.env).some(key=>!['LANG','TZ'].includes(key))) process.exit(1);
+          "
+          echo "parser rlimits, seccomp and environment verified"
+          docker exec --user 65532:65532 metadusk-identity-smoke /nodejs/bin/node -e "
+            const {spawn}=require('node:child_process');
+            const child=spawn('/app/evidence-parser-launcher',[process.execPath,'-e',\"const fs=require('node:fs');try{if(fs.fstatSync(3).isFIFO())process.exit(1)}catch{}process.exit(0)\"],{stdio:['ignore','ignore','ignore','pipe']});
+            child.stdio[3].end();
+            child.once('error',()=>process.exit(1));
+            child.once('close',code=>process.exit(code===0?0:1));
+          "
+          echo "inherited descriptor closure verified"
+          docker exec --user 65532:65532 metadusk-identity-smoke /app/evidence-parser-launcher "$node_path" -e "
+            const net=require('node:net');
+            const probe=(host)=>new Promise((resolve,reject)=>{
+              const socket=net.createConnection({host,port:9});
+              socket.once('error',error=>error.code==='EPERM'?resolve():reject(new Error(host+' returned '+error.code)));
+              socket.once('connect',()=>reject(new Error(host+' unexpectedly connected')));
+              setTimeout(()=>reject(new Error(host+' probe timed out')),250).unref();
+            });
+            Promise.all([probe('127.0.0.1'),probe('::1')]).then(()=>process.exit(0)).catch(()=>process.exit(1));
+          "
+          echo "IPv4 and IPv6 network denial verified"
+          docker exec --user 65532:65532 --env "METADUSK_SYNTHETIC_PNG=$synthetic_png" --env METADUSK_PARSER_ALLOW_INLINE_CHILD=true metadusk-identity-smoke /nodejs/bin/node --input-type=module -e "
+            import { validateEvidenceInIsolatedProcess } from '/app/apps/verification/dist/evidence-validation-process.js';
+            const valid=await validateEvidenceInIsolatedProcess([{type:'selfie',mediaType:'image/png',data:process.env.METADUSK_SYNTHETIC_PNG}]);
+            if(!valid) process.exit(1);
+          "
+          echo "synthetic evidence parser passed"
+      - name: Check post-load container memory headroom
+        run: |
+          memory_pct=$(docker stats --no-stream --format '{{.MemPerc}}' metadusk-identity-smoke | tr -d '%')
+          awk -v value="$memory_pct" 'BEGIN { if (value >= 90) exit 1 }'
+      - name: Stop qualification container
+        if: always()
+        run: docker stop metadusk-identity-smoke >/dev/null 2>&1 || true
