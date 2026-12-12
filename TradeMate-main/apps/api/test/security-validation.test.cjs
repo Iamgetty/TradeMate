@@ -209,7 +209,7 @@ test('production API environment requires runtime PostgreSQL, TOTP key and signe
     DATABASE_URL: 'postgres://trade_user:placeholder@localhost:5432/trademate',
     TOTP_ENCRYPTION_KEY: 'a'.repeat(64),
     RLS_CONTEXT_HMAC_KEY: 'b'.repeat(64),
-    WEB_ORIGIN: 'https://trademate-web.onrender.com',
+    WEB_ORIGIN: 'https://trademate.cfd',
   });
   assert.equal(valid.NODE_ENV, 'production');
   assert.throws(() => validateEnvironment({

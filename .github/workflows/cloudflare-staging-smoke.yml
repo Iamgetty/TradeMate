@@ -69,6 +69,6 @@ jobs:
         working-directory: TradeMate-main/apps/web
         env:
           CI: "true"
-          TRADEMATE_E2E_BASE_URL: https://trademate-staging.trademate-web.workers.dev
+          TRADEMATE_E2E_BASE_URL: https://trademate-staging.metadusk.workers.dev
         run: npx playwright test e2e/app-shell.spec.ts
 

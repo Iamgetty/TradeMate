@@ -62,7 +62,12 @@ function marketFeedSequenceAction(
   return next === current + 1 ? 'apply' : 'resync';
 }
 
-const DEFAULT_MARKET_FEED_ORIGINS = ['https://trademate-web.onrender.com', 'http://localhost:3000'];
+const DEFAULT_MARKET_FEED_ORIGINS = [
+  'https://trademate.cfd',
+  'https://www.trademate.cfd',
+  'https://trademate-staging.metadusk.workers.dev',
+  'http://localhost:3000',
+];
 
 function isAllowedMarketFeedOrigin(origin: string | undefined, configuredOrigins = process.env.WEB_ORIGIN || ''): boolean {
   if (!origin) return true;
