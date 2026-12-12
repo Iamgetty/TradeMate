@@ -21,7 +21,7 @@ export const registerBodySchema = z.object({
 
 export const loginBodySchema = z.object({
   email: z.string().trim().email('Email or password is incorrect.').max(254),
-  password: z.string().min(1, 'Email or password is incorrect.').max(128),
+  password: z.string().min(12, 'Email or password is incorrect.').max(128),
 }).strict();
 
 export const displayNameBodySchema = z.object({
