@@ -1,4 +1,5 @@
 const { readFile, readdir } = require('node:fs/promises');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { Pool } = require('pg');
 
@@ -73,6 +74,7 @@ const MIGRATIONS = [
   '064_customer_identity_distributed_rate_limit.sql',
   '065_customer_identity_metadata_oauth_state.sql',
   '066_customer_identity_rate_limit_contract.sql',
+  '067_customer_identity_tenant_rls.sql',
 ];
 
 async function main() {
@@ -120,27 +122,38 @@ async function main() {
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         migration_name TEXT PRIMARY KEY,
+        checksum TEXT,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )
     `);
+    await client.query('ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT');
 
     for (const migrationName of MIGRATIONS) {
       const existing = await client.query(
-        'SELECT 1 FROM schema_migrations WHERE migration_name = $1',
+        'SELECT checksum FROM schema_migrations WHERE migration_name = $1',
         [migrationName],
       );
 
+      const migrationPath = path.join(__dirname, '..', 'database', 'migrations', migrationName);
+      const sql = await readFile(migrationPath, 'utf8');
+      const checksum = createHash('sha256').update(sql, 'utf8').digest('hex');
+
       if (existing.rowCount > 0) {
-        console.log(`Migration already applied: ${migrationName}`);
+        const recordedChecksum = existing.rows[0].checksum;
+        if (recordedChecksum && recordedChecksum !== checksum) {
+          throw new Error(`Applied migration checksum mismatch: ${migrationName}`);
+        }
+        if (!recordedChecksum && Number(migrationName.slice(0, 3)) >= 67) {
+          throw new Error(`Migration ${migrationName} is missing its required SHA-256 checksum record.`);
+        }
+        console.log(`Migration already applied: ${migrationName}${recordedChecksum ? ' (checksum verified)' : ' (legacy record; checksum unavailable)'}`);
         continue;
       }
 
-      const migrationPath = path.join(__dirname, '..', 'database', 'migrations', migrationName);
-      const sql = await readFile(migrationPath, 'utf8');
       await client.query(sql);
       await client.query(
-        'INSERT INTO schema_migrations (migration_name) VALUES ($1)',
-        [migrationName],
+        'INSERT INTO schema_migrations (migration_name, checksum) VALUES ($1, $2)',
+        [migrationName, checksum],
       );
       console.log(`Migration applied successfully: ${migrationName}`);
     }

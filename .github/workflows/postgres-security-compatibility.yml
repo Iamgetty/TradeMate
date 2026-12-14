@@ -53,13 +53,27 @@ jobs:
           RLS_CONTEXT_HMAC_KEY="$(openssl rand -hex 32)"
           echo "::add-mask::$RLS_CONTEXT_HMAC_KEY"
           echo "RLS_CONTEXT_HMAC_KEY=$RLS_CONTEXT_HMAC_KEY" >> "$GITHUB_ENV"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+          DO $identity_bootstrap$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'trademate_identity') THEN
+              CREATE ROLE trademate_identity NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+            END IF;
+          END
+          $identity_bootstrap$;
+          SQL
       - name: Apply migrations to clean PostgreSQL
         working-directory: TradeMate-main/apps/api
         env:
           DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
           NODE_ENV: test
         run: npm run db:migrate
+      - name: Verify DII customer metadata tenant RLS on PostgreSQL
+        working-directory: TradeMate-main/apps/api
+        env:
+          DII_CUSTOMER_RLS_TEST_DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
+        run: npm run test:dii-customer-rls
       - name: Verify routine migrations cannot rotate the RLS HMAC verifier key
         working-directory: TradeMate-main/apps/api
         env:
