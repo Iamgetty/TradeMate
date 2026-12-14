@@ -83,6 +83,11 @@ jobs:
         env:
           RLS_PILOT_TEST_DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
         run: node scripts/test-migration-hmac-key-immutability.js
+      - name: Verify DII customer metadata tenant RLS on PostgreSQL
+        working-directory: TradeMate-main/apps/api
+        env:
+          DII_CUSTOMER_RLS_TEST_DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
+        run: npm run test:dii-customer-rls
       - name: Verify Sports Transfer identity, consent, mandate and guardian constraints
         working-directory: TradeMate-main/apps/api
         env:
