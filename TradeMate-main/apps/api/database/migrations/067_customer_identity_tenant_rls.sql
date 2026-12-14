@@ -28,6 +28,8 @@ CREATE POLICY customer_identity_tenant_access_self
   USING (db_role = current_user);
 
 GRANT SELECT ON TABLE trademate_private.customer_identity_tenant_access TO trademate_identity;
+GRANT SELECT ON TABLE public.schema_migrations TO trademate_identity;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.schema_migrations FROM trademate_identity;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
   ON TABLE trademate_private.customer_identity_tenant_access FROM trademate_identity;
 
