@@ -48,6 +48,15 @@ async function main() {
     assert.deepEqual(role.rows[0], {
       rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false,
     });
+    const migrationChecksum = await admin.query(
+      "SELECT checksum FROM public.schema_migrations WHERE migration_name='067_customer_identity_tenant_rls.sql'",
+    );
+    assert.equal(migrationChecksum.rowCount, 1, 'migration 067 must be recorded');
+    assert.equal(
+      migrationChecksum.rows[0].checksum,
+      '6eb2ba8ecfd1f3fd41ad23f28c1b33b09c8a8402c805814efe5a9b3dcf0e6528',
+      'migration 067 must match the reviewed SHA-256 checksum',
+    );
 
     const existingMapping = await admin.query(
       'SELECT tenant_id FROM trademate_private.customer_identity_tenant_access WHERE db_role=$1',
