@@ -176,7 +176,7 @@ jobs:
           set -euo pipefail
           DII_DIR="$RUNNER_TEMP/metadusk-dii"
           git clone --depth 1 --branch feat/delegated-positive-registration-lifecycle-runner-2026-12-18 https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
-          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "0f326ea2f1bf0f387689432abe498f6eb0f768e7"
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "0c47b83e2ea11321cef6fa16c54e3f8c321ddb64"
 
           cd "$DII_DIR/apps/identity-core"
           npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
@@ -212,8 +212,10 @@ jobs:
           export IDENTITY_DELEGATED_CONFORMANCE_HARNESS_CONFIG_FILE="$HARNESS_CONFIG"
           node scripts/run-customer-identity-registration-lifecycle-conformance.mjs
 
-          LEFTOVER_COUNT="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users WHERE email LIKE 'dii-%@conformance.example.test' OR (email LIKE 'deleted+%@deleted.invalid' AND display_name LIKE 'Deleted user %')")"
-          test "$LEFTOVER_COUNT" = "0"
+          RAW_IDENTITY_COUNT="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users WHERE email LIKE 'dii-%@conformance.example.test'")"
+          test "$RAW_IDENTITY_COUNT" = "0"
+          ANONYMIZED_SECRET_RESIDUE="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users u WHERE u.email LIKE 'deleted+%@deleted.invalid' AND (u.status <> 'closed' OR EXISTS (SELECT 1 FROM public.user_sessions s WHERE s.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_credentials c WHERE c.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_preferences p WHERE p.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_notifications n WHERE n.user_id = u.id) OR EXISTS (SELECT 1 FROM public.email_verification_codes v WHERE v.user_id = u.id) OR EXISTS (SELECT 1 FROM public.password_reset_tokens r WHERE r.user_id = u.id) OR EXISTS (SELECT 1 FROM public.auth_login_challenges a WHERE a.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_auth_security m WHERE m.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_deletion_requests d WHERE d.user_id = u.id AND d.cancellation_token_hash IS NOT NULL))")"
+          test "$ANONYMIZED_SECRET_RESIDUE" = "0"
       - name: Test RLS pilot connection-target guard
         working-directory: TradeMate-main/apps/api
         run: node --test test/test-rls-pilot-safety.test.cjs
