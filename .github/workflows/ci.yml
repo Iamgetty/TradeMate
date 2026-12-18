@@ -168,6 +168,54 @@ jobs:
         env:
           ACCOUNT_DELETION_TEST_DATABASE_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
         run: node scripts/test-account-deletion-worker.js
+      - name: Run DII delegated registration and lifecycle conformance against TradeMate PostgreSQL
+        working-directory: TradeMate-main/apps/api
+        env:
+          TRADEMATE_TEST_ADMIN_URL: postgres://postgres:trademate_test@localhost:5432/trademate_test
+        run: |
+          set -euo pipefail
+          DII_DIR="$RUNNER_TEMP/metadusk-dii"
+          git clone --depth 1 --branch feat/delegated-positive-registration-lifecycle-runner-2026-12-18 https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "97f3113623a442df4980e7df3bcfb9e375052718"
+
+          cd "$DII_DIR/apps/identity-core"
+          npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
+
+          APP_PASSWORD="$(openssl rand -hex 32)"
+          IDENTITY_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$APP_PASSWORD"
+          echo "::add-mask::$IDENTITY_PASSWORD"
+          psql "$TRADEMATE_TEST_ADMIN_URL" -v ON_ERROR_STOP=1 -v app_password="$APP_PASSWORD" -v identity_password="$IDENTITY_PASSWORD" <<'SQL'
+          ALTER ROLE trademate_app PASSWORD :'app_password';
+          ALTER ROLE trademate_identity_login PASSWORD :'identity_password';
+          SQL
+
+          umask 077
+          HARNESS_CONFIG="$RUNNER_TEMP/dii-trademate-harness.json"
+          trap 'rm -f "$HARNESS_CONFIG"' EXIT
+          export APP_PASSWORD IDENTITY_PASSWORD HARNESS_CONFIG
+          node <<'NODE'
+          const fs = require('node:fs');
+          const config = {
+            adminDatabaseUrl: process.env.TRADEMATE_TEST_ADMIN_URL,
+            appDatabaseUrl: `postgres://trademate_app:${process.env.APP_PASSWORD}@localhost:5432/trademate_test`,
+            identityDatabaseUrl: `postgres://trademate_identity_login:${process.env.IDENTITY_PASSWORD}@localhost:5432/trademate_test`,
+          };
+          fs.writeFileSync(process.env.HARNESS_CONFIG, JSON.stringify(config), { flag: 'wx', mode: 0o600 });
+          NODE
+
+          export NODE_ENV=test
+          export DII_CONFORMANCE_EXECUTION_APPROVED=true
+          export IDENTITY_ALLOW_CONFORMANCE_WRITES=true
+          export IDENTITY_CONFORMANCE_TENANT_ID=mdi-conformance-trademate-ci
+          export IDENTITY_DELEGATED_CONFORMANCE_HARNESS_MODULE="$DII_DIR/apps/identity-core/conformance/trademate-customer-identity-harness.mjs"
+          export IDENTITY_DELEGATED_CONFORMANCE_HARNESS_CONFIG_FILE="$HARNESS_CONFIG"
+          node conformance/run-customer-identity-registration-lifecycle-conformance.mjs
+
+          RAW_IDENTITY_COUNT="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users WHERE email LIKE 'dii-%@conformance.example.test'")"
+          test "$RAW_IDENTITY_COUNT" = "0"
+          ANONYMIZED_SECRET_RESIDUE="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users u WHERE u.email LIKE 'deleted+%@deleted.invalid' AND (u.status <> 'closed' OR EXISTS (SELECT 1 FROM public.user_sessions s WHERE s.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_credentials c WHERE c.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_preferences p WHERE p.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_notifications n WHERE n.user_id = u.id) OR EXISTS (SELECT 1 FROM public.email_verification_codes v WHERE v.user_id = u.id) OR EXISTS (SELECT 1 FROM public.password_reset_tokens r WHERE r.user_id = u.id) OR EXISTS (SELECT 1 FROM public.auth_login_challenges a WHERE a.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_auth_security m WHERE m.user_id = u.id) OR EXISTS (SELECT 1 FROM public.user_deletion_requests d WHERE d.user_id = u.id AND d.cancellation_token_hash IS NOT NULL))")"
+          test "$ANONYMIZED_SECRET_RESIDUE" = "0"
       - name: Test RLS pilot connection-target guard
         working-directory: TradeMate-main/apps/api
         run: node --test test/test-rls-pilot-safety.test.cjs
