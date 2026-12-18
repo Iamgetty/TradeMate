@@ -176,9 +176,9 @@ jobs:
           set -euo pipefail
           DII_DIR="$RUNNER_TEMP/metadusk-dii"
           git clone --no-checkout https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
-          git -C "$DII_DIR" fetch --depth 1 origin d38c70c8c44bf8029ced1851b0c847bc3edb77c4
+          git -C "$DII_DIR" fetch --depth 1 origin 83602d3c140747e76ec0a4225476921452af4dd2
           git -C "$DII_DIR" checkout --detach FETCH_HEAD
-          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "d38c70c8c44bf8029ced1851b0c847bc3edb77c4"
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "83602d3c140747e76ec0a4225476921452af4dd2"
 
           cd "$DII_DIR/apps/identity-core"
           npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
