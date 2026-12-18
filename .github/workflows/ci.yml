@@ -176,7 +176,7 @@ jobs:
           set -euo pipefail
           DII_DIR="$RUNNER_TEMP/metadusk-dii"
           git clone --depth 1 --branch feat/delegated-positive-registration-lifecycle-runner-2026-12-18 https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
-          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "0c47b83e2ea11321cef6fa16c54e3f8c321ddb64"
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "391ec3731bc4989523d4a7f42b389e1092053d9f"
 
           cd "$DII_DIR/apps/identity-core"
           npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
@@ -210,7 +210,7 @@ jobs:
           export IDENTITY_CONFORMANCE_TENANT_ID=mdi-conformance-trademate-ci
           export IDENTITY_DELEGATED_CONFORMANCE_HARNESS_MODULE="$DII_DIR/apps/identity-core/conformance/trademate-customer-identity-harness.mjs"
           export IDENTITY_DELEGATED_CONFORMANCE_HARNESS_CONFIG_FILE="$HARNESS_CONFIG"
-          node scripts/run-customer-identity-registration-lifecycle-conformance.mjs
+          node conformance/run-customer-identity-registration-lifecycle-conformance.mjs
 
           RAW_IDENTITY_COUNT="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users WHERE email LIKE 'dii-%@conformance.example.test'")"
           test "$RAW_IDENTITY_COUNT" = "0"
