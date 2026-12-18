@@ -175,7 +175,10 @@ jobs:
         run: |
           set -euo pipefail
           DII_DIR="$RUNNER_TEMP/metadusk-dii"
-          git clone --depth 1 --branch feat/delegated-positive-registration-lifecycle-runner-2026-12-18 https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
+          git clone --no-checkout https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
+          git -C "$DII_DIR" fetch --depth 1 origin d38c70c8c44bf8029ced1851b0c847bc3edb77c4
+          git -C "$DII_DIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "d38c70c8c44bf8029ced1851b0c847bc3edb77c4"
 
           cd "$DII_DIR/apps/identity-core"
           npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
@@ -191,6 +194,7 @@ jobs:
 
           umask 077
           HARNESS_CONFIG="$RUNNER_TEMP/dii-trademate-harness.json"
+          trap 'rm -f "$HARNESS_CONFIG"' EXIT
           export APP_PASSWORD IDENTITY_PASSWORD HARNESS_CONFIG
           node <<'NODE'
           const fs = require('node:fs');
@@ -212,7 +216,6 @@ jobs:
 
           LEFTOVER_COUNT="$(psql "$TRADEMATE_TEST_ADMIN_URL" -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.users WHERE email LIKE 'dii-%@conformance.example.test' OR (email LIKE 'deleted+%@deleted.invalid' AND display_name LIKE 'Deleted user %')")"
           test "$LEFTOVER_COUNT" = "0"
-          rm -f "$HARNESS_CONFIG"
       - name: Test RLS pilot connection-target guard
         working-directory: TradeMate-main/apps/api
         run: node --test test/test-rls-pilot-safety.test.cjs
