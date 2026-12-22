@@ -4,7 +4,7 @@
 // and calls onUpdate once per second with plain data for YOUR own screens.
 //
 // const feed = createFeedClient({
-//   url: 'wss://your-feed.onrender.com',
+//   url: 'wss://feed.trademate.cfd',
 //   base: 'BTC', quote: 'USDT',
 //   onUpdate(d) { /* render Book / Trades with your own components */ },
 // });
