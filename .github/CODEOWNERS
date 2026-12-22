@@ -1,0 +1,8 @@
+# Security-sensitive TradeMate and Metadusk Identity paths.
+# Repository rules must enable required CODEOWNERS review for this file to gate merges.
+.github/workflows/ @Iamgetty
+.github/dependabot.yml @Iamgetty
+TradeMate-main/apps/verification/ @Iamgetty
+TradeMate-main/packages/verification-sdk/ @Iamgetty
+TradeMate-main/packages/verification-cli/ @Iamgetty
+TradeMate-main/docs/verification-platform/ @Iamgetty
