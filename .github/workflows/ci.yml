@@ -180,8 +180,12 @@ jobs:
         run: |
           set -euo pipefail
           DII_DIR="$RUNNER_TEMP/metadusk-dii"
-          git clone --depth 1 --branch main https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
-          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "555f3c17cb2e5421742c02816721e0ace559cad5"
+          DII_CONFORMANCE_SHA="d110304d8aa10e62a47d38da6ded47d80d6cecd0"
+          git init "$DII_DIR"
+          git -C "$DII_DIR" remote add origin https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git
+          git -C "$DII_DIR" fetch --depth 1 origin "$DII_CONFORMANCE_SHA"
+          git -C "$DII_DIR" checkout --detach FETCH_HEAD
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "$DII_CONFORMANCE_SHA"
 
           cd "$DII_DIR/apps/identity-core"
           npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
