@@ -56,8 +56,11 @@ test('registration rejects short passwords, invalid email and unexpected keys', 
   }).success, false);
 });
 
-test('login rejects malformed and overlong credentials', () => {
-  assert.equal(loginBodySchema.safeParse({ email: 'bad', password: 'secret' }).success, false);
+test('login enforces the 12 to 128 character password policy', () => {
+  assert.equal(loginBodySchema.safeParse({ email: 'bad', password: 'x'.repeat(12) }).success, false);
+  assert.equal(loginBodySchema.safeParse({ email: 'trader@example.com', password: 'x'.repeat(11) }).success, false);
+  assert.equal(loginBodySchema.safeParse({ email: 'trader@example.com', password: 'x'.repeat(12) }).success, true);
+  assert.equal(loginBodySchema.safeParse({ email: 'trader@example.com', password: 'x'.repeat(128) }).success, true);
   assert.equal(loginBodySchema.safeParse({ email: 'trader@example.com', password: 'x'.repeat(129) }).success, false);
 });
 
