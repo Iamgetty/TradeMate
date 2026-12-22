@@ -175,8 +175,8 @@ jobs:
         run: |
           set -euo pipefail
           DII_DIR="$RUNNER_TEMP/metadusk-dii"
-          git clone --depth 1 --branch feat/delegated-positive-registration-lifecycle-runner-2026-12-18 https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
-          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "97f3113623a442df4980e7df3bcfb9e375052718"
+          git clone --depth 1 --branch main https://github.com/Iamgetty/Metadusk-Identification-and-Verification-Center.git "$DII_DIR"
+          test "$(git -C "$DII_DIR" rev-parse HEAD)" = "555f3c17cb2e5421742c02816721e0ace559cad5"
 
           cd "$DII_DIR/apps/identity-core"
           npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
